@@ -1,0 +1,150 @@
+/* Pantalla completa */
+.screen {
+    height: 100vh;
+    display: grid;
+    place-items: center;
+    background: #f4f7fb;
+}
+
+/* Caja 700x700 */
+.box {
+    width: 700px;
+    height: 700px;
+    padding: 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #ffffff;
+    position: relative;
+}
+
+/* top-right menu */
+.top-actions {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+}
+.menu-btn {
+    color: #6b7c93;
+}
+.menu-btn:hover {
+    color: #14b5d9;
+}
+
+/* Header */
+.header {
+    text-align: center;
+}
+.logo {
+    margin: 0 auto 10px;
+    background: rgba(20, 181, 217, 0.1);
+    border: 1px solid rgba(20, 181, 217, 0.25);
+}
+.title {
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+}
+.subtitle {
+    font-size: 13px;
+    color: #6b7c93;
+}
+.header-actions {
+    margin-top: 14px;
+    display: flex;
+    justify-content: center;
+}
+
+/* LIST area with thin scroll */
+.list {
+    flex: 1;
+    margin-top: 18px;
+    padding-right: 6px;
+    overflow: auto;
+}
+.list::-webkit-scrollbar {
+    width: 6px;
+}
+.list::-webkit-scrollbar-track {
+    background: transparent;
+}
+.list::-webkit-scrollbar-thumb {
+    background: rgba(20, 181, 217, 0.35);
+    border-radius: 999px;
+}
+.list::-webkit-scrollbar-thumb:hover {
+    background: rgba(20, 181, 217, 0.55);
+}
+
+/* item */
+.item {
+    border-color: #e6edf2;
+    background: #fbfdff;
+    margin-bottom: 12px;
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+.item:hover {
+    transform: translateY(-1px);
+    border-color: rgba(20, 181, 217, 0.35);
+    box-shadow: 0 10px 22px rgba(15, 23, 42, 0.08);
+}
+.item-inner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px;
+}
+.item-inne2 {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px;
+}
+.avatar {
+    background: linear-gradient(135deg, #14b5d9, #6fd3ea);
+    color: #fff;
+    font-weight: 800;
+}
+
+.meta {
+    flex: 1;
+    min-width: 0;
+}
+.name {
+    font-weight: 800;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.email {
+    font-size: 12px;
+    color: #6b7c93;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.del {
+    color: #6b7c93;
+}
+.del:hover {
+    color: #ef4444;
+}
+.chev {
+    color: rgba(31, 41, 51, 0.55);
+}
+
+/* Footer */
+.footer {
+    display: flex;
+    justify-content: space-between;
+    padding-top: 10px;
+    border-top: 1px solid #e6edf2;
+}

@@ -1,0 +1,37 @@
+import {TKRoutes} from "@apptypes/routes/tk";
+import {TKType} from "@apptypes/tk/TKType";
+import {useUiStore} from "@/store/ui";
+import {useTKStore} from "~/store/tk/tk.store";
+import {VistaProjectEnum} from "~/store/tk/tk.store";
+
+export const TKTaskService = () =>{
+    const { $api } = useNuxtApp();
+    const useUi    = useUiStore();
+    const {setVistaProject} = useTKStore()
+
+    const addUser = async (payload:{user_id:number,rol:string, task_id:number, project_id:number|null, es_responsable:boolean}) => {
+        const url = TKRoutes.task_user_add;
+
+        useUi.setLoadGlobal(true)
+        try {
+            // @ts-ignore
+            const { data } = await $api.post(url, {
+                user_id: payload.user_id,
+                rol: payload.rol,
+                task_id: payload.task_id,
+                project_id: payload.project_id,
+                es_responsable: payload.es_responsable
+            })
+            useUi.notify('Usuario agregado exitosamente','success');
+            setVistaProject(VistaProjectEnum.index)
+        }catch (e){
+            useUi.notify('Hubo un error al registrar el usuario','error')
+        }finally {
+            useUi.setLoadGlobal(false)
+        }
+    }
+
+    return{
+        addUser
+    }
+}

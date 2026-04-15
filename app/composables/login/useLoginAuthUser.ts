@@ -1,0 +1,44 @@
+export type LoginResponse = {
+    success: {
+        token: string
+    },
+    user:{
+        usuario: string,
+        tipo_usuario_id: number,
+        email: string,
+        cod_verificacion?: string
+    }
+}
+import {useAuthStore} from "@/store/auth.store";
+export function useLoginAuthUser(){
+    const { $api } = useNuxtApp()
+    const login = async (email: string, password: string): Promise<LoginResponse> => {
+        // @ts-ignore
+        const { data } = await $api.post("login", { email, password });
+        const auth = useAuthStore();
+        auth.saveDataAuth({
+            usuario: data.user.usuario,
+            idUser: data.user.id,
+        });
+        localStorage.setItem("idUser", data.user.id)
+        return data;
+    };
+
+    const saveToken = (token: string) => {
+        const clean = token.startsWith("Bearer ")
+            ? token.replace("Bearer ", "")
+            : token;
+
+        localStorage.setItem("auth_token", clean);
+    };
+
+    const logout = () => {
+        localStorage.removeItem("auth_token");
+    };
+
+    return{
+        logout,
+        login,
+        saveToken
+    }
+}
