@@ -114,7 +114,7 @@ const selectConversation = async (payload: { id: number; type: VistaTaskInboxEnu
 <style scoped>
 .task-inbox-shell {
   width: 100%;
-  min-height: calc(100vh - 150px);
+  min-height: 100vh;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.06);
   background: #1f2430;
@@ -123,7 +123,7 @@ const selectConversation = async (payload: { id: number; type: VistaTaskInboxEnu
 .task-inbox-grid {
   display: grid;
   grid-template-columns: 380px minmax(0, 1fr);
-  min-height: calc(100vh - 150px);
+  min-height: 100vh;
 }
 
 .task-chat-panel {

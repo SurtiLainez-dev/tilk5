@@ -1,32 +1,55 @@
 <template>
   <div class="task-messages-wrap">
-    <div >
-      <div class="boxInfo" :style="{height: '926px',background: vistaProject === VistaProjectEnum.new_task ? '#FFF' : 'transparent'}">
-        <TaskIndex :task="Task" v-if="vistaProject === VistaProjectEnum.index" />
-        <TaskCheckList :task="Task" v-if="vistaProject === VistaProjectEnum.checklist" />
-        <TaskDocuments :task="Task" v-if="vistaProject === VistaProjectEnum.documents"/>
-        <ProjectActivities :activities="Task.activities" v-if="vistaProject === VistaProjectEnum.activities"/>
-        <ProjectComments :comments="Task.comments" v-if="vistaProject === VistaProjectEnum.comments" @save-comment="saveProjectComment"/>
-        <TaskListUser  :current-user-id="userId" :task="Task" v-if="vistaProject === VistaProjectEnum.users_list" />
-        <TaskEditBasic :task="Task" v-if="vistaProject === VistaProjectEnum.edit" />
-        <TaskAuditor :task="Task" :current-user-id="userId" v-if="vistaProject === VistaProjectEnum.auditar"/>
+    <div class="task-messages-layout">
+
+      <!-- CONTENIDO -->
+      <div
+          class="boxInfo"
+          :style="{ background: vistaProject === VistaProjectEnum.new_task ? '#FFF' : 'transparent' }"
+      >
+        <TaskIndex v-if="vistaProject === VistaProjectEnum.index" :task="Task" />
+        <TaskCheckList v-if="vistaProject === VistaProjectEnum.checklist" :task="Task" />
+        <TaskDocuments v-if="vistaProject === VistaProjectEnum.documents" :task="Task" />
+        <ProjectActivities v-if="vistaProject === VistaProjectEnum.activities" :activities="Task.activities" />
+        <ProjectComments v-if="vistaProject === VistaProjectEnum.comments" :comments="Task.comments" @save-comment="saveProjectComment"/>
+        <TaskListUser v-if="vistaProject === VistaProjectEnum.users_list" :task="Task" :current-user-id="userId" />
+        <TaskEditBasic v-if="vistaProject === VistaProjectEnum.edit" :task="Task" />
+        <TaskAuditor v-if="vistaProject === VistaProjectEnum.auditar" :task="Task" :current-user-id="userId" />
       </div>
 
-      <v-layout style="height: 56px;">
-        <v-bottom-navigation v-model="value" :bg-color="color" mode="shift">
-          <v-btn @click="setVistaProject(VistaProjectEnum.index)"><v-icon>mdi-view-dashboard</v-icon><span>Inicio</span></v-btn>
-          <v-btn @click="setVistaProject(VistaProjectEnum.checklist)"><v-icon>mdi-format-list-checkbox</v-icon><span>Check List</span></v-btn>
-          <v-btn @click="setVistaProject(VistaProjectEnum.documents)"><v-icon>mdi-file-cloud</v-icon><span>Documentos</span></v-btn>
-          <v-btn @click="setVistaProject(VistaProjectEnum.activities)"><v-icon>mdi-view-list</v-icon><span>Actividad</span></v-btn>
-          <v-btn @click="setVistaProject(VistaProjectEnum.comments)"><v-icon>mdi-comment-multiple</v-icon><span>Comentarios</span></v-btn>
-          <v-btn v-if="Task.status?.nombre !== 'CERRADA POR EL USUARIO' && Task.status?.nombre !== 'COMPLETADA'" @click="setVistaProject(VistaProjectEnum.users_list)"><v-icon>mdi-account-group</v-icon><span>Integrantes</span></v-btn>
-          <v-btn v-if="TaskAssined == userId && Task.status?.nombre !== 'CERRADA POR EL USUARIO' && Task.status?.nombre !== 'COMPLETADA'" @click="setVistaProject(VistaProjectEnum.edit)">
-            <v-icon>mdi-clipboard-edit</v-icon>
-            <span>Editar</span>
+      <!-- BARRA ABAJO -->
+      <div class="task-bottom-bar">
+        <v-bottom-navigation
+            v-model="value"
+            mode="shift"
+            class="task-bottom-nav"
+        >
+          <v-btn @click="setVistaProject(VistaProjectEnum.index)">
+            <v-icon>mdi-view-dashboard</v-icon><span>Inicio</span>
           </v-btn>
-          <v-btn v-if="TaskAudor1 == userId && Task.status?.nombre === 'CERRADA POR EL USUARIO'" @click="setVistaProject(VistaProjectEnum.auditar)"><v-icon>mdi-check-all</v-icon><span>Auditar</span></v-btn>
+
+          <v-btn @click="setVistaProject(VistaProjectEnum.checklist)">
+            <v-icon>mdi-format-list-checkbox</v-icon><span>Check List</span>
+          </v-btn>
+
+          <v-btn @click="setVistaProject(VistaProjectEnum.documents)">
+            <v-icon>mdi-file-cloud</v-icon><span>Documentos</span>
+          </v-btn>
+
+          <v-btn @click="setVistaProject(VistaProjectEnum.activities)">
+            <v-icon>mdi-view-list</v-icon><span>Actividad</span>
+          </v-btn>
+
+          <v-btn @click="setVistaProject(VistaProjectEnum.comments)">
+            <v-icon>mdi-comment-multiple</v-icon><span>Comentarios</span>
+          </v-btn>
+
+          <v-btn v-if="TaskAssined == userId" @click="setVistaProject(VistaProjectEnum.edit)">
+            <v-icon>mdi-clipboard-edit</v-icon><span>Editar</span>
+          </v-btn>
         </v-bottom-navigation>
-      </v-layout>
+      </div>
+
     </div>
   </div>
 </template>
@@ -80,62 +103,49 @@ const saveProjectComment = async (payload: {
 </script>
 
 <style scoped>
+/* CONTENEDOR PRINCIPAL */
 .task-messages-wrap {
   flex: 1;
-  overflow-y: auto;
-  background:
-      radial-gradient(circle at 1px 1px, rgba(120, 120, 120, 0.06) 1px, transparent 0);
-  background-size: 18px 18px;
-}
-.boxInfo{
-  padding: 20px 24px;
-}
-.task-messages-bg {
-  max-width: 980px;
-  margin: 0 auto;
-}
-
-.date-chip-wrap {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 18px;
-}
-.task-messages-wrap {
-  flex: 1;
-  background:
-      radial-gradient(circle at 1px 1px, rgba(120, 120, 120, 0.06) 1px, transparent 0);
-  background-size: 18px 18px;
+  min-height: 0;
+  height: 100%;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
-.task-messages-bg {
-  max-width: 980px;
-  margin: 0 auto;
+/* LAYOUT INTERNO */
+.task-messages-layout {
   height: 100%;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  min-height: 0;
 }
 
-/* 🔥 AQUÍ VA EL SCROLL REAL */
+/* CONTENIDO SCROLL */
 .boxInfo {
-  height: 926px; /* la altura fija que tú quieres */
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   padding: 20px 24px 12px;
 }
 
-/* barra inferior fija debajo */
+/* BARRA CONTENEDORA */
 .task-bottom-bar {
   height: 56px;
   flex-shrink: 0;
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
-  background: #fff;
+  overflow: hidden;
 }
 
-.empty-project-view {
-  color: #6b7280;
-  text-align: center;
-  padding: 40px 16px;
+/* 🔥 AQUÍ ESTÁ LA CLAVE 🔥 */
+.task-bottom-nav {
+  position: relative !important;   /* evita flotante */
+  inset: auto !important;
+  width: 100% !important;          /* SOLO ancho del padre */
+  max-width: 100% !important;
+  height: 56px !important;
+
+  box-shadow: none !important;
+  border-radius: 0 !important;
 }
 </style>

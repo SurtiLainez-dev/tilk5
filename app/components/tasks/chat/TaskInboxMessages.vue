@@ -1,16 +1,9 @@
 <template>
   <div class="task-messages-wrap">
     <div >
-
-
-<!--      <TaskInboxMessageBubble-->
-<!--          v-for="msg in messages"-->
-<!--          :key="msg.id"-->
-<!--          :message="msg"-->
-<!--      />-->
-      <div class="boxInfo" :style="{height: '926px',background: vistaProject === VistaProjectEnum.new_task ? '#FFF' : 'transparent'}">
+      <div class="boxInfo" :style="{background: vistaProject === VistaProjectEnum.new_task ? '#FFF' : 'transparent'}">
         <ProjectActivities :activities="Project.activities" v-if="vistaProject === VistaProjectEnum.activities" />
-        <ProjectNewTask :id="Project.id" :usuarios="Project.project_users" v-if="vistaProject === VistaProjectEnum.new_task" />
+        <ProjectNewTask :usuarios="Project.project_users" v-if="vistaProject === VistaProjectEnum.new_task" />
         <ProjectTasks :tasks="Project.tasks"   v-if="vistaProject === VistaProjectEnum.tasks"/>
         <ProjectIndex :project="Project" v-if="vistaProject === VistaProjectEnum.index"/>
         <ProjectUsersList :project="Project" v-if="vistaProject === VistaProjectEnum.users_list"/>
@@ -124,9 +117,9 @@ const saveProjectComment = async (payload: {
   overflow: hidden;
 }
 
-/* 🔥 AQUÍ VA EL SCROLL REAL */
+
 .boxInfo {
-  height: 926px; /* la altura fija que tú quieres */
+  height: 89vh;
   overflow-y: auto;
   overflow-x: hidden;
   padding: 20px 24px 12px;

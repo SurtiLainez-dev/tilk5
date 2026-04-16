@@ -1,5 +1,5 @@
 <template>
-  <div class="task-inbox-page" style="margin-top: 50px">
+  <div class="task-inbox-page">
     <TaskInboxLayout />
   </div>
 </template>

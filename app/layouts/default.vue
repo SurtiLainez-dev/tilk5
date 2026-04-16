@@ -118,6 +118,25 @@ function closeTab(id: string) {
 
 onMounted(() => {
   tabsStore.initDefault();
+
+  const currentPath = router.currentRoute.value.fullPath;
+
+  // 🔥 SI ENTRA DIRECTO POR URL (otra pestaña)
+  if (currentPath.startsWith("/apps/tk")) {
+    const id = tabsStore.openTab({
+      appKey: "tk",
+      title: "TK",
+      icon: "mdi-format-list-checks",
+      keepAlive: true,
+      closable: true,
+      params: {
+        path: currentPath
+      }
+    });
+
+    tabsStore.setActive(id);
+    return;
+  }
   tabsStore.onTabClosed((tab) => tabState.clear(tab.id));
 
   tabsStore.initDefault();

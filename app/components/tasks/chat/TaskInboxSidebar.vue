@@ -6,7 +6,6 @@
       </div>
 
       <div class="toolbar-icons">
-        <v-btn icon="mdi-alpha-t" @click="useUi.setSide()" variant="text" density="comfortable" />
         <v-btn icon="mdi-reload" @click="getInbox" variant="text" density="comfortable" />
         <v-btn icon="mdi-card-plus" variant="text" @click="setVistaInbox('new_recordatorio')" density="comfortable" />
         <v-btn icon="mdi-plus" variant="text" @click="setVistaInbox('new_task')" density="comfortable" />

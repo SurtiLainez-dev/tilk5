@@ -145,7 +145,7 @@ const apps: LauncherApp[] = [
     description: "Tareas, tickets y seguimiento",
     color: "violet",
     disable: false,
-    external_window: false,
+    external_window: true,
     params: { path: "/apps/tk" },
   },
   {

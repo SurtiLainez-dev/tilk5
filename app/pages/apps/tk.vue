@@ -2,15 +2,16 @@
 <!--  <TKShell style="margin-top: 20px" :tab-id="tabId">-->
 <!--    <NuxtPage />-->
 <!--  </TKShell>-->
-  <v-row no-gutters>
-    <v-col cols="1"></v-col>
-    <v-col cols="10"><Inbox/></v-col>
-    <v-col cols="1"></v-col>
-  </v-row>
+  <div style="background-color: #1ec31e">
+    <Inbox/>
+  </div>
 </template>
 
 <script setup lang="ts">
 import Inbox from "~/components/tasks/inbox.vue";
+definePageMeta({
+  layout: 'tk'
+})
 defineProps<{
   tabId: string;
   params?: Record<string, any>;
