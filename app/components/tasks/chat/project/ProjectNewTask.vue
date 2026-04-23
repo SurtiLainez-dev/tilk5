@@ -241,22 +241,24 @@ const removeChecklist = (i: number) => {
 }
 
 const submit = async () => {
-  const payload = {
-    project_id: props.id,
-    assigned_to_user_id: form.assigned_to_user_id,
-    auditor_id: form.auditor_id,
-    t_k_task_type_id: form.type_id,
-    t_k_task_category_id: form.category_id,
-    t_k_task_priority_id: form.priority_id,
-    t_k_task_status_id: form.status_id,
-    tag_ids: form.tags,
-    titulo: form.titulo,
-    detalle: form.detalle || null,
-    es_checklist: form.es_checklist,
-    checklist: form.checklist,
-    fecha_limite: form.fecha_limite || null,
-    es_recordatorio: false,
-  }
+
+
+  // const payload = {
+  //   project_id: props.id,
+  //   assigned_to_user_id: form.assigned_to_user_id,
+  //   auditor_id: form.auditor_id,
+  //   t_k_task_type_id: form.type_id,
+  //   t_k_task_category_id: form.category_id,
+  //   t_k_task_priority_id: form.priority_id,
+  //   t_k_task_status_id: form.status_id,
+  //   tag_ids: form.tags,
+  //   titulo: form.titulo,
+  //   detalle: form.detalle || null,
+  //   es_checklist: form.es_checklist,
+  //   checklist: form.checklist,
+  //   fecha_limite: form.fecha_limite || null,
+  //   es_recordatorio: false,
+  // }
 
   try {
     await saveTaskFromProject(payload)

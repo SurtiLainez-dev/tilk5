@@ -8,7 +8,7 @@ export type ArticuloType = {
     referencia_fabricante: string | null,
     codigo_barras: string | null,
     codigo_proveedor: string | null,
-    nombre_articul: string,
+    nombre_articulo: string,
     descripcion_corta: string,
     sub_familia_articulo_id: number,
     codigo_sistema: string,

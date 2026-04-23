@@ -2,6 +2,12 @@ import type { ClientesResponse} from "@/types/response/ventas/ClientesReponse";
 import type {ClienteType} from "@/types/api/cliente/ClienteType";
 import type {AjusteCuentaType} from "@/services/ventas/ajustes.service";
 import type {AllDireccionesTypeResponse} from "@/store/direcciones.store";
+import {
+    ProcesoTraspasoIdResponse,
+    ProcesoTraspasoResponse,
+    ProcesoTraspasoType
+} from "@apptypes/response/sac/ProcesoTraspasoResponse";
+import {MotocicletaResponse} from "@apptypes/response/inventario/MotocicletaResponse";
 export type TilkRegistrys = {
     perfiles:{
         payload: null,
@@ -22,6 +28,18 @@ export type TilkRegistrys = {
     direcciones:{
         payload: null,
         response: AllDireccionesTypeResponse
+    },
+    sac_traspasos:{
+        payload: null,
+        response: ProcesoTraspasoResponse
+    },
+    sac_traspaso_id:{
+        payload: {id:string},
+        response: ProcesoTraspasoIdResponse
+    },
+    inventario_moto:{
+        payload:{id:string},
+        response: MotocicletaResponse
     }
 }
 

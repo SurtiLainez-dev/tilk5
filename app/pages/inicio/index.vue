@@ -111,12 +111,12 @@ const apps: LauncherApp[] = [
     external_window: false,
   },
   {
-    key: "mail",
-    title: "Correo",
+    key: "sac",
+    title: "SAC",
     icon: "mdi-email-outline",
-    description: "Gestión de correos",
+    description: "Panel de SAC",
     color: "slate",
-    disable: true,
+    disable: false,
     external_window: false,
   },
   {

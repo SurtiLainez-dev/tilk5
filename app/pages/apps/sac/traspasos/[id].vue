@@ -1,0 +1,885 @@
+<template>
+  <div class="traspaso-detalle-page" v-if="Traspaso">
+    <div class="page-head">
+      <div>
+        <div class="page-kicker">Sac · Traspasos</div>
+        <h1 class="page-title">
+          {{ Traspaso?.cod ? `Traspaso ${Traspaso.cod}` : 'Detalle del traspaso' }}
+        </h1>
+        <p class="page-subtitle">
+          Revise la información general, la motocicleta, la venta relacionada,
+          documentos y seguimiento del caso.
+        </p>
+      </div>
+
+      <div class="page-head-actions">
+        <v-btn
+            variant="tonal"
+            color="primary"
+            prepend-icon="mdi-arrow-left"
+            @click="goBack"
+        >
+          Volver
+        </v-btn>
+      </div>
+    </div>
+
+    <v-row>
+      <v-col cols="12" xl="8">
+        <v-card class="detail-card" rounded="xl" elevation="0">
+          <div class="section-head">
+            <div>
+              <div class="section-title">Información general</div>
+              <div class="section-subtitle">
+                Datos principales del proceso de traspaso.
+              </div>
+            </div>
+
+            <v-chip
+                :color="getEstadoColor(Traspaso?.estado)"
+                variant="tonal"
+                size="large"
+                label
+                class="font-weight-bold"
+            >
+              {{ Traspaso?.estado || 'Sin estado' }}
+            </v-chip>
+          </div>
+
+          <v-row class="mt-1">
+            <v-col cols="12" md="6">
+              <div class="info-item">
+                <div class="info-label">Código</div>
+                <div class="info-value">{{ Traspaso?.cod || '—' }}</div>
+              </div>
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <div class="info-item">
+                <div class="info-label">UUID</div>
+                <div class="info-value break-all">{{ Traspaso?.uuid || '—' }}</div>
+              </div>
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <div class="info-item">
+                <div class="info-label">Solicitante</div>
+                <div class="info-value">{{ Traspaso?.nombre_solicitante || '—' }}</div>
+              </div>
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <div class="info-item">
+                <div class="info-label">Estado</div>
+                <div class="info-value">{{ Traspaso?.estado || '—' }}</div>
+              </div>
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <div class="info-item">
+                <div class="info-label">Creado</div>
+                <div class="info-value">{{ formatFechaHora(Traspaso?.created_at) }}</div>
+              </div>
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <div class="info-item">
+                <div class="info-label">Actualizado</div>
+                <div class="info-value">{{ formatFechaHora(Traspaso?.updated_at) }}</div>
+              </div>
+            </v-col>
+          </v-row>
+        </v-card>
+
+        <v-card class="detail-card mt-4" rounded="xl" elevation="0">
+          <div class="section-head">
+            <div>
+              <div class="section-title">Motocicleta y venta</div>
+              <div class="section-subtitle">
+                Información relacionada al artículo y a la venta original.
+              </div>
+            </div>
+          </div>
+
+          <v-row class="mt-1">
+            <v-col cols="12">
+              <button class="linked-card linked-card--blue" @click="newTabMoto">
+                <div class="linked-card__icon">
+                  <v-icon size="28">mdi-motorbike</v-icon>
+                </div>
+
+                <div class="linked-card__content">
+                  <div class="linked-card__label">Motocicleta</div>
+                  <div class="linked-card__title">
+                    {{ Traspaso.motocicleta.remision_articulo.articulo.modelo }}
+                  </div>
+                  <div class="linked-card__subtitle">
+                    Placa: {{ Traspaso?.motocicleta?.placa || '—' }} ·
+                    Chasis: {{ Traspaso?.motocicleta?.chasis || '—' }} ·
+                    Motor: {{ Traspaso?.motocicleta?.motor || '—' }} ·
+                    Color: {{ Traspaso?.motocicleta?.color || '—' }}
+                  </div>
+                </div>
+
+                <div class="linked-card__action">
+                  <v-icon>mdi-chevron-right</v-icon>
+                </div>
+              </button>
+            </v-col>
+
+            <v-col cols="12">
+              <button class="linked-card linked-card--blue" @click="goToVenta">
+                <div class="linked-card__icon">
+                  <v-icon size="28">mdi-cash-register</v-icon>
+                </div>
+
+                <div class="linked-card__content">
+                  <div class="linked-card__label">Venta</div>
+                  <div class="linked-card__title">
+                    {{ getVentaTitulo() }}
+                  </div>
+                  <div class="linked-card__subtitle">
+                    Cliente: {{ Traspaso.venta.cliente.nombres}} {{Traspaso.venta.cliente.apellidos}}·
+                    Total: {{ formatMoney(Traspaso?.venta?.total) }} ·
+                    Saldo actual: {{ formatMoney(Traspaso?.venta?.saldo_actual) }}
+                  </div>
+                </div>
+
+                <div class="linked-card__action">
+                  <v-icon>mdi-chevron-right</v-icon>
+                </div>
+              </button>
+            </v-col>
+          </v-row>
+        </v-card>
+
+        <v-card class="detail-card mt-4" rounded="xl" elevation="0">
+          <div class="section-head">
+            <div>
+              <div class="section-title">Contacto</div>
+              <div class="section-subtitle">
+                Información de contacto del solicitante.
+              </div>
+            </div>
+          </div>
+
+          <v-row class="mt-1">
+            <v-col cols="12" md="6">
+              <div class="info-item">
+                <div class="info-label">Teléfono</div>
+                <div class="info-value">{{ formatTelefono() }}</div>
+              </div>
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <div class="info-item">
+                <div class="info-label">Email</div>
+                <div class="info-value">{{ Traspaso?.email || '—' }}</div>
+              </div>
+            </v-col>
+          </v-row>
+        </v-card>
+
+        <v-card class="detail-card mt-4" rounded="xl" elevation="0">
+          <div class="section-head">
+            <div>
+              <div class="section-title">Fechas del proceso</div>
+              <div class="section-subtitle">
+                Seguimiento del avance del caso.
+              </div>
+            </div>
+          </div>
+
+          <v-row class="mt-1">
+            <v-col cols="12" md="6">
+              <div class="info-item">
+                <div class="info-label">Fecha enviado</div>
+                <div class="info-value">{{ formatFecha(Traspaso?.fecha_enviado) }}</div>
+              </div>
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <div class="info-item">
+                <div class="info-label">Fecha enviado al IP</div>
+                <div class="info-value">{{ formatFecha(Traspaso?.fecha_enviado_ip) }}</div>
+              </div>
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <div class="info-item">
+                <div class="info-label">Fecha recibido</div>
+                <div class="info-value">{{ formatFecha(Traspaso?.fecha_recibido) }}</div>
+              </div>
+            </v-col>
+
+            <v-col cols="12" md="6">
+              <div class="info-item">
+                <div class="info-label">Fecha entregado</div>
+                <div class="info-value">{{ formatFecha(Traspaso?.fecha_entregado) }}</div>
+              </div>
+            </v-col>
+          </v-row>
+        </v-card>
+
+        <v-card class="detail-card mt-4" rounded="xl" elevation="0">
+          <div class="section-head">
+            <div>
+              <div class="section-title">Comentarios</div>
+              <div class="section-subtitle">
+                Historial de observaciones del proceso.
+              </div>
+            </div>
+          </div>
+
+          <div v-if="comentarios.length" class="comments-list mt-2">
+            <div
+                v-for="(comentario, index) in comentarios"
+                :key="comentario.id || index"
+                class="comment-item"
+            >
+              <div class="comment-avatar">
+                <v-icon size="18">mdi-comment-text-outline</v-icon>
+              </div>
+
+              <div class="comment-body">
+                <div class="comment-top">
+                  <div class="comment-author">
+                    {{ comentario.usuario_nombre || comentario.usuario || 'Sistema' }}
+                  </div>
+                  <div class="comment-date">
+                    {{ formatFechaHora(comentario.created_at || comentario.fecha) }}
+                  </div>
+                </div>
+
+                <div class="comment-text">
+                  {{ comentario.comentario || comentario.texto || 'Sin comentario' }}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div v-else class="empty-box mt-2">
+            <v-icon size="34" class="mb-2">mdi-comment-outline</v-icon>
+            <div class="empty-box__title">Sin comentarios</div>
+            <div class="empty-box__text">
+              Este traspaso todavía no tiene comentarios registrados.
+            </div>
+          </div>
+        </v-card>
+      </v-col>
+
+      <v-col cols="12" xl="4">
+        <v-card class="detail-card sticky-card" rounded="xl" elevation="0">
+          <div class="section-head">
+            <div>
+              <div class="section-title">Documentos</div>
+              <div class="section-subtitle">
+                Archivos asociados al caso.
+              </div>
+            </div>
+          </div>
+
+          <div class="docs-list mt-3">
+            <button class="doc-item" @click="openFile(Traspaso?.url_identidad)">
+              <div class="doc-item__left">
+                <v-icon size="20">mdi-card-account-details-outline</v-icon>
+                <span>Identidad</span>
+              </div>
+              <v-icon size="18">mdi-open-in-new</v-icon>
+            </button>
+
+            <button class="doc-item" @click="openFile(Traspaso?.url_rtn)">
+              <div class="doc-item__left">
+                <v-icon size="20">mdi-file-document-outline</v-icon>
+                <span>RTN o IP 800</span>
+              </div>
+              <v-icon size="18">mdi-open-in-new</v-icon>
+            </button>
+
+            <button class="doc-item" @click="openFile(Traspaso?.url_domicilio)">
+              <div class="doc-item__left">
+                <v-icon size="20">mdi-home-city-outline</v-icon>
+                <span>Comprobante de domicilio</span>
+              </div>
+              <v-icon size="18">mdi-open-in-new</v-icon>
+            </button>
+
+            <button class="doc-item" @click="openFile(Traspaso?.url_boleta)">
+              <div class="doc-item__left">
+                <v-icon size="20">mdi-receipt-text-outline</v-icon>
+                <span>Boleta de matrícula</span>
+              </div>
+              <v-icon size="18">mdi-open-in-new</v-icon>
+            </button>
+
+            <button class="doc-item" @click="openFile(Traspaso?.hoja_entrega)">
+              <div class="doc-item__left">
+                <v-icon size="20">mdi-file-check-outline</v-icon>
+                <span>Hoja de entrega</span>
+              </div>
+              <v-icon size="18">mdi-open-in-new</v-icon>
+            </button>
+          </div>
+        </v-card>
+
+        <v-card class="detail-card mt-4" rounded="xl" elevation="0">
+          <div class="section-head">
+            <div>
+              <div class="section-title">Resumen rápido</div>
+              <div class="section-subtitle">
+                Datos relevantes del caso.
+              </div>
+            </div>
+          </div>
+
+          <div class="summary-list mt-3">
+            <div class="summary-item">
+              <span class="summary-label">Código</span>
+              <span class="summary-value">{{ Traspaso?.cod || '—' }}</span>
+            </div>
+
+            <div class="summary-item">
+              <span class="summary-label">Estado</span>
+              <span class="summary-value">{{ Traspaso?.estado || '—' }}</span>
+            </div>
+
+            <div class="summary-item">
+              <span class="summary-label">Solicitante</span>
+              <span class="summary-value">{{ Traspaso?.nombre_solicitante || '—' }}</span>
+            </div>
+
+            <div class="summary-item">
+              <span class="summary-label">Venta</span>
+              <span class="summary-value">{{ getVentaTitulo() }}</span>
+            </div>
+
+            <div class="summary-item">
+              <span class="summary-label">Sucursal venta</span>
+              <span class="summary-value">{{ Traspaso?.venta?.sucursal?.nombre || '—' }}</span>
+            </div>
+          </div>
+        </v-card>
+      </v-col>
+    </v-row>
+  </div>
+  <div class="traspaso-detalle-page" v-else><span>esperando....</span></div>
+</template>
+
+<script setup lang="ts">
+import { useTabsStore } from "~/store/tabs.store"
+import { useTilkPestanasStore } from "~/store/tilk.store"
+import { computed, watchEffect } from "vue"
+import { useGoInOrNew } from "~/composables/useGoInOrNew"
+import {useUiStore} from "~/store/ui";
+
+const { goInOrNew } = useGoInOrNew()
+const route = useRoute()
+const tabs = useTabsStore()
+const tilk = useTilkPestanasStore()
+const useUi = useUiStore();
+
+const tabId = computed(() => tabs.activeId)
+const id = computed(() => String(route.params.id || ""))
+const payload = computed(() => ({ id: id.value }))
+
+const st = computed(() => {
+  if (!tabId.value || !id.value) return null
+  return tilk.getState(tabId.value, "sac_traspaso_id", payload.value)
+})
+
+const Traspaso = computed(() => st.value?.data?.traspaso ?? null)
+
+const comentarios = computed(() => {
+  const raw = Traspaso.value?.comentarios
+
+  if (!raw) return []
+
+  if (Array.isArray(raw)) return raw
+
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  }
+
+  return []
+})
+
+onMounted(async () => {
+  await cargarDetalle()
+})
+
+async function cargarDetalle() {
+  if (!tabId.value || !id.value) return
+  await tilk.fetchData(tabId.value, "sac_traspaso_id", payload.value)
+}
+
+watchEffect(() => {
+  if (!Traspaso.value?.cod || !tabId.value) return
+  tabs.updateTitle(tabId.value, `Traspaso #${Traspaso.value.cod}`)
+})
+
+function getVentaTitulo() {
+  if (Traspaso.value?.venta?.cod) return Traspaso.value.venta.cod
+  if (Traspaso.value?.venta_id) return `Venta #${Traspaso.value.venta_id}`
+  return "Sin venta"
+}
+
+function formatTelefono() {
+  const area = Traspaso.value?.area_telefonica ? `+${Traspaso.value.area_telefonica}` : ""
+  const tel = Traspaso.value?.num_telefono || ""
+  return `${area} ${tel}`.trim() || "—"
+}
+
+function formatFecha(value?: string | null) {
+  if (!value) return "—"
+
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return value
+
+  return new Intl.DateTimeFormat("es-HN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(d)
+}
+
+function formatFechaHora(value?: string | null) {
+  if (!value) return "—"
+
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return value
+
+  return new Intl.DateTimeFormat("es-HN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(d)
+}
+
+function formatMoney(value?: number | string | null) {
+  const n = Number(value || 0)
+  return new Intl.NumberFormat("es-HN", {
+    style: "currency",
+    currency: "HNL"
+  }).format(n)
+}
+
+function getEstadoColor(estado?: string) {
+  const value = String(estado || "").toUpperCase()
+
+  if (value === "CREADO") return "grey-darken-1"
+  if (value === "REENVIADO") return "orange-darken-2"
+  if (value === "CASO ENVIADO") return "blue-darken-2"
+  if (value === "CASO RETORNADO EXITOSAMENTE") return "purple-darken-2"
+  if (value === "CASO ENVIADO AL IP") return "cyan-darken-2"
+  if (value === "LISTO PARA ENTREGA") return "amber-darken-2"
+  if (value === "ENTREGADO") return "green-darken-2"
+  if (value.includes("NO PROCEDE")) return "red-darken-2"
+
+  return "primary"
+}
+
+async function goBack() {
+  await navigateTo("/apps/sac/traspasos")
+}
+
+async function goToVenta() {
+  if (!Traspaso.value?.venta_id) return
+  await navigateTo(`/apps/sac/ventas/${Traspaso.value.venta_id}`)
+}
+
+const openFile = async (path?: string | null) =>{
+  if (!path) return
+  console.log(path)
+  const url = await useUi.leerDocumentoS3(path)
+  window.open(url, "_blank")
+}
+
+const newTabMoto = () => {
+  if (!Traspaso.value?.motocicleta?.chasis) return
+
+  goInOrNew(null, {
+    appKey: "tilk",
+    path: `/apps/tilk/inventario/motocicletas/${Traspaso.value.motocicleta.chasis}`,
+    title: `Motocicleta #${Traspaso.value.motocicleta.chasis}`,
+    params: { moto: Traspaso.value.motocicleta.chasis },
+  })
+}
+</script>
+
+
+<style scoped>
+.traspaso-detalle-page {
+  width: 100%;
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.page-head-actions {
+  flex: 0 0 auto;
+}
+
+.page-kicker {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(255, 140, 0, 0.12);
+  color: #d97706;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  margin-bottom: 12px;
+}
+
+.page-title {
+  font-size: clamp(28px, 3vw, 38px);
+  line-height: 1.1;
+  font-weight: 800;
+  color: #16324f;
+  margin-bottom: 10px;
+}
+
+.page-subtitle {
+  max-width: 760px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: rgba(15, 23, 42, 0.72);
+}
+
+.detail-card {
+  padding: 22px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 14px 35px rgba(15, 23, 42, 0.05);
+}
+
+.section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.section-title {
+  font-size: 22px;
+  font-weight: 800;
+  color: #16324f;
+  margin-bottom: 4px;
+}
+
+.section-subtitle {
+  font-size: 14px;
+  line-height: 1.6;
+  color: rgba(15, 23, 42, 0.68);
+}
+
+.info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.info-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  font-weight: 800;
+  color: rgba(15, 23, 42, 0.5);
+}
+
+.info-value {
+  font-size: 15px;
+  line-height: 1.6;
+  font-weight: 600;
+  color: #16324f;
+}
+
+.break-all {
+  word-break: break-all;
+}
+
+.linked-card {
+  width: 100%;
+  border: none;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 20px;
+  transition: .2s ease;
+  cursor: pointer;
+}
+
+.linked-card--blue {
+  background: linear-gradient(135deg, rgba(15,79,151,0.10) 0%, rgba(15,79,151,0.05) 100%);
+  border: 1px solid rgba(15, 79, 151, 0.16);
+}
+
+.linked-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+}
+
+.linked-card__icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 79, 151, 0.14);
+  color: #0f4f97;
+  flex: 0 0 auto;
+}
+
+.linked-card__content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.linked-card__label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  font-weight: 800;
+  color: rgba(15, 79, 151, 0.7);
+  margin-bottom: 6px;
+}
+
+.linked-card__title {
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 800;
+  color: #16324f;
+  margin-bottom: 4px;
+}
+
+.linked-card__subtitle {
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgba(15, 23, 42, 0.68);
+}
+
+.linked-card__action {
+  color: #0f4f97;
+}
+
+.comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.comment-item {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 18px;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.comment-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 140, 0, 0.12);
+  color: #ff8c00;
+  flex: 0 0 auto;
+}
+
+.comment-body {
+  flex: 1 1 auto;
+}
+
+.comment-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.comment-author {
+  font-size: 14px;
+  font-weight: 800;
+  color: #16324f;
+}
+
+.comment-date {
+  font-size: 12px;
+  color: rgba(15, 23, 42, 0.55);
+}
+
+.comment-text {
+  font-size: 14px;
+  line-height: 1.7;
+  color: rgba(15, 23, 42, 0.76);
+}
+
+.empty-box {
+  padding: 24px 16px;
+  text-align: center;
+  border-radius: 18px;
+  background: #f8fafc;
+  border: 1px dashed rgba(15, 23, 42, 0.10);
+  color: rgba(15, 23, 42, 0.6);
+}
+
+.empty-box__title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #16324f;
+  margin-bottom: 4px;
+}
+
+.empty-box__text {
+  font-size: 13px;
+}
+
+.docs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.doc-item {
+  width: 100%;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  background: #f8fafc;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.doc-item:hover {
+  background: #f1f5f9;
+}
+
+.doc-item__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #16324f;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed rgba(15, 23, 42, 0.08);
+}
+
+.summary-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  font-weight: 800;
+  color: rgba(15, 23, 42, 0.5);
+}
+
+.summary-value {
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 600;
+  color: #16324f;
+  word-break: break-word;
+}
+
+.sticky-card {
+  position: sticky;
+  top: 88px;
+}
+
+@media (max-width: 1280px) {
+  .sticky-card {
+    position: static;
+    top: auto;
+  }
+}
+
+@media (max-width: 960px) {
+  .page-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .detail-card {
+    padding: 18px;
+  }
+
+  .section-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .comment-top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 600px) {
+  .page-title {
+    font-size: 28px;
+  }
+
+  .page-subtitle {
+    font-size: 14px;
+  }
+
+  .detail-card {
+    padding: 16px;
+  }
+
+  .section-title {
+    font-size: 20px;
+  }
+
+  .linked-card {
+    padding: 14px;
+  }
+
+  .linked-card__title {
+    font-size: 16px;
+  }
+
+  .linked-card__subtitle {
+    font-size: 12px;
+  }
+}
+</style>

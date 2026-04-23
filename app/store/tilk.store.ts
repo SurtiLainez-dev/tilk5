@@ -4,6 +4,9 @@ import type { TilkRegistrys, TilkPestanaStoreKey } from "@/types/storesRegistros
 import { PerfilesService } from "@/services/ventas/perfiles.service";
 import {AjustesService} from "@/services/ventas/ajustes.service";
 import {useDireccionesStore} from "@/store/direcciones.store";
+import {TraspasosService} from "~/services/sac/traspasos/traspasos.service";
+import {MotocicletaService} from "@app/services/ventas/motocicleta.service";
+
 
 type TilkTabState<T> = {
     data: T | null;
@@ -66,7 +69,6 @@ export const useTilkPestanasStore = defineStore("tilk_p_s", {
         ): Promise<void> {
             const cacheId = makeCacheId(tabId, String(key), payload);
             const st = this.ensure<TilkRegistrys[K]["response"]>(cacheId, { tabId, key: String(key) });
-
             const ttlMs = opts?.ttlMs ?? 30_001;
             const Tforce = opts?.force ?? false;
             const now = Date.now();
@@ -89,9 +91,13 @@ export const useTilkPestanasStore = defineStore("tilk_p_s", {
                     perfiles_id: (p) => PerfilesService().getPerfil(p.id),
                     ajustes: () => AjustesService().getAjustesCuentas(),
                     ajuste_id: (p) => AjustesService().getAjusteCuenta(p.id),
-                    direcciones: () => useDireccionesStore().loadAllDirecciones()
+                    direcciones: () => useDireccionesStore().loadAllDirecciones(),
+                    sac_traspasos: () => TraspasosService().getDataTraspasos(),
+                    sac_traspaso_id: (p) => TraspasosService().getDataTraspaso(p.id),
+                    inventario_moto: (p) => MotocicletaService().getDataMotocicleta(p.id)
                 };
-
+                console.log("tilk store")
+                console.log(payload)
                 st.data = await handlers[key](payload as any);
                 st.loaded = true;
                 st.lastFetchAt = now;
@@ -107,6 +113,8 @@ export const useTilkPestanasStore = defineStore("tilk_p_s", {
             key: K,
             payload: TilkRegistrys[K]["payload"]
         ): TilkTabState<TilkRegistrys[K]["response"]> {
+            console.log("leyendo state")
+            console.log(payload)
             const cacheId = makeCacheId(tabId, String(key), payload);
             return this.ensure<TilkRegistrys[K]["response"]>(cacheId, { tabId, key: String(key) });
         },

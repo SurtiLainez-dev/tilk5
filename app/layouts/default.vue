@@ -6,6 +6,7 @@
     <SideReportes :tab-id="activeTab.id" v-if="activeTab?.appKey === 'reportes'" />
     <ContabilidadSide :tab-id="activeTab.id" v-if="activeTab?.appKey === 'contabilidad'" />
     <DireccionesSide :tab-id="activeTab.id" v-if="activeTab?.appKey === 'direcciones'" />
+    <SacSide :tab-id="activeTab.id" v-if="activeTab?.appKey === 'sac'"/>
     <!--    <TKApp :tab-id="activeTab.id" v-if="activeTab?.appKey === 'tk'"/>-->
 
     <v-main class="main-layout">
@@ -75,9 +76,11 @@ import SideReportes from "@/components/layouts/SideReportes.vue";
 import ContabilidadApp from "@/pages/apps/contabilidad.vue";
 import ContabilidadSide from "@/components/layouts/Sides/ContabilidadSide.vue";
 import DireccionesApp from "@/pages/apps/direcciones";
+import SacApp from "@/pages/apps/sac.vue"
 import DireccionesSide from "@/components/layouts/Sides/DireccionesSide.vue";
-import TKApp from "@/pages/apps/tk";
-import TKSides from "@/components/layouts/Sides/TKSides.vue";
+import TKApp from "~/pages/apps/tk";
+import TKSides from "~/components/layouts/Sides/TKSides.vue";
+import SacSide from "~/components/layouts/Sides/SacSide.vue";
 
 const ventasStore = useVentasStore();
 
@@ -100,7 +103,7 @@ const resolverComponent = (appKey: string) => {
     case "welcome": return WelcomeApp;
     case "tilk": return TilkApp;
     case "reportes": return ReportesApp;
-    case "email": return EmailApp;
+    case "sac": return SacApp;
     case "todo": return TodoApp;
     case "contabilidad": return ContabilidadApp;
     case "direcciones": return DireccionesApp;
@@ -161,6 +164,7 @@ watch(
                         t.appKey === "direcciones" ? "/apps/direcciones" :
                             t.appKey === "tk" ? "/apps/tk" :
                                 t.appKey === "welcome" ? "/inicio" :
+                                    t.appKey === "sac" ? "/apps/sac" :
                                     "/inicio";
 
         tabsStore.setTabPath(t.id, init);

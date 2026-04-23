@@ -5,7 +5,7 @@ export type AppKey =
     | "welcome"
     | "tilk"
     | "drive"
-    | "mail"
+    | "sac"
     | "chat"
     | "cash"
     | "contabilidad"
