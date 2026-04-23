@@ -12,7 +12,7 @@ const loading = ref(false)
 const formValid = ref(false)
 
 const form = reactive({
-  identidad: '0201199801010',
+  identidad: '',
   fechaNacimiento: ''
 })
 
