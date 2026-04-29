@@ -64,7 +64,7 @@
             <v-col cols="12" md="6">
               <div class="info-item">
                 <div class="info-label">Solicitante</div>
-                <div class="info-value">{{ Traspaso?.nombre_solicitante || '—' }}</div>
+                <div class="info-value">{{ Traspaso?.nombre_solicitante || '—' }} - <span>{{Traspaso?.tipo}}</span></div>
               </div>
             </v-col>
 
@@ -111,7 +111,7 @@
                 <div class="linked-card__content">
                   <div class="linked-card__label">Motocicleta</div>
                   <div class="linked-card__title">
-                    {{ Traspaso.motocicleta.remision_articulo.articulo.modelo }}
+                    {{ Traspaso?.motocicleta?.remision_articulo?.articulo?.modelo || 'Sin modelo' }}
                   </div>
                   <div class="linked-card__subtitle">
                     Placa: {{ Traspaso?.motocicleta?.placa || '—' }} ·
@@ -139,13 +139,39 @@
                     {{ getVentaTitulo() }}
                   </div>
                   <div class="linked-card__subtitle">
-                    Cliente: {{ Traspaso.venta.cliente.nombres}} {{Traspaso.venta.cliente.apellidos}}·
+                    Cliente:
+                    {{ Traspaso?.venta?.cliente?.nombres || '' }}
+                    {{ Traspaso?.venta?.cliente?.apellidos || '' }} ·
                     Total: {{ formatMoney(Traspaso?.venta?.total) }} ·
                     Saldo actual: {{ formatMoney(Traspaso?.venta?.saldo_actual) }}
                   </div>
                 </div>
 
                 <div class="linked-card__action">
+                  <v-icon>mdi-chevron-right</v-icon>
+                </div>
+              </button>
+            </v-col>
+
+            <v-col cols="12" v-if="Traspaso?.estado === 'REENVIADO' || Traspaso?.estado === 'CREADO'">
+              <button class="linked-card linked-card--orange" @click="openRevisionModal">
+                <div class="linked-card__icon linked-card__icon--orange">
+                  <v-icon size="28">mdi-clipboard-check-outline</v-icon>
+                </div>
+
+                <div class="linked-card__content">
+                  <div class="linked-card__label linked-card__label--orange">
+                    Revisión del caso
+                  </div>
+                  <div class="linked-card__title">
+                    Aceptar / Rechazar
+                  </div>
+                  <div class="linked-card__subtitle">
+                    Marque el traspaso como recibido si todo está correcto, o seleccione una razón de no procede.
+                  </div>
+                </div>
+
+                <div class="linked-card__action linked-card__action--orange">
                   <v-icon>mdi-chevron-right</v-icon>
                 </div>
               </button>
@@ -231,40 +257,29 @@
             </div>
           </div>
 
-          <div v-if="comentarios.length" class="comments-list mt-2">
-            <div
-                v-for="(comentario, index) in comentarios"
-                :key="comentario.id || index"
-                class="comment-item"
-            >
-              <div class="comment-avatar">
-                <v-icon size="18">mdi-comment-text-outline</v-icon>
+          <v-card class="detail-card mt-4" rounded="xl" elevation="0">
+            <div class="section-head">
+              <div>
+                <div class="section-title">Comentarios</div>
               </div>
+            </div>
 
-              <div class="comment-body">
-                <div class="comment-top">
-                  <div class="comment-author">
-                    {{ comentario.usuario_nombre || comentario.usuario || 'Sistema' }}
-                  </div>
-                  <div class="comment-date">
-                    {{ formatFechaHora(comentario.created_at || comentario.fecha) }}
-                  </div>
-                </div>
-
+            <div v-if="Traspaso?.proceso_traspaso_comentarios?.length">
+              <div
+                  v-for="(item, index) in Traspaso.proceso_traspaso_comentarios"
+                  :key="item.id || index"
+                  class="mb-2"
+              >
                 <div class="comment-text">
-                  {{ comentario.comentario || comentario.texto || 'Sin comentario' }}
+                  {{ item.comentario }}
                 </div>
               </div>
             </div>
-          </div>
 
-          <div v-else class="empty-box mt-2">
-            <v-icon size="34" class="mb-2">mdi-comment-outline</v-icon>
-            <div class="empty-box__title">Sin comentarios</div>
-            <div class="empty-box__text">
-              Este traspaso todavía no tiene comentarios registrados.
+            <div v-else>
+              <span>Sin comentarios</span>
             </div>
-          </div>
+          </v-card>
         </v-card>
       </v-col>
 
@@ -361,8 +376,86 @@
         </v-card>
       </v-col>
     </v-row>
+
+    <v-dialog v-model="revisionDialog" max-width="620" persistent>
+      <v-card class="revision-modal" rounded="xl" elevation="0">
+        <div class="modal-head">
+          <div>
+            <div class="modal-kicker">Revisión del traspaso</div>
+            <div class="modal-title">Aceptar / Rechazar caso</div>
+            <div class="modal-subtitle">
+              Seleccione el resultado de la revisión y agregue un comentario.
+            </div>
+          </div>
+
+          <v-btn
+              icon="mdi-close"
+              variant="text"
+              :disabled="sendingRevision"
+              @click="closeRevisionModal"
+          />
+        </div>
+
+        <v-form ref="revisionFormRef" @submit.prevent="enviarRevision">
+          <v-row>
+            <v-col cols="12">
+              <v-select
+                  v-model="revisionForm.estado"
+                  :items="revisionEstados"
+                  item-title="label"
+                  item-value="value"
+                  label="Resultado"
+                  variant="outlined"
+                  density="comfortable"
+                  prepend-inner-icon="mdi-clipboard-check-outline"
+                  :rules="[rules.required]"
+                  hide-details="auto"
+              />
+            </v-col>
+
+            <v-col cols="12">
+              <v-textarea
+                  v-model="revisionForm.comentario"
+                  label="Comentario"
+                  placeholder="Agregue una observación sobre la revisión del caso"
+                  variant="outlined"
+                  density="comfortable"
+                  prepend-inner-icon="mdi-comment-text-outline"
+                  rows="4"
+                  auto-grow
+                  :rules="[rules.required]"
+                  hide-details="auto"
+              />
+            </v-col>
+          </v-row>
+
+          <div class="modal-actions">
+            <v-btn
+                variant="tonal"
+                color="grey-darken-1"
+                :disabled="sendingRevision"
+                @click="closeRevisionModal"
+            >
+              Cerrar
+            </v-btn>
+
+            <v-btn
+                color="primary"
+                type="submit"
+                :loading="sendingRevision"
+                prepend-icon="mdi-send"
+            >
+              Enviar
+            </v-btn>
+          </div>
+        </v-form>
+      </v-card>
+    </v-dialog>
   </div>
-  <div class="traspaso-detalle-page" v-else><span>esperando....</span></div>
+
+  <div class="traspaso-detalle-page" v-else>
+    <span>esperando....</span>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -370,13 +463,17 @@ import { useTabsStore } from "~/store/tabs.store"
 import { useTilkPestanasStore } from "~/store/tilk.store"
 import { computed, watchEffect } from "vue"
 import { useGoInOrNew } from "~/composables/useGoInOrNew"
-import {useUiStore} from "~/store/ui";
+import { useUiStore } from "~/store/ui"
+import { TraspasosService} from "~/services/sac/traspasos/traspasos.service";
+
 
 const { goInOrNew } = useGoInOrNew()
 const route = useRoute()
 const tabs = useTabsStore()
 const tilk = useTilkPestanasStore()
-const useUi = useUiStore();
+const useUi = useUiStore()
+const { $api } = useNuxtApp()
+const {switchEstadoTraspaso} = TraspasosService();
 
 const tabId = computed(() => tabs.activeId)
 const id = computed(() => String(route.params.id || ""))
@@ -388,6 +485,34 @@ const st = computed(() => {
 })
 
 const Traspaso = computed(() => st.value?.data?.traspaso ?? null)
+
+const revisionDialog = ref(false)
+const sendingRevision = ref(false)
+const revisionFormRef = ref()
+
+const revisionForm = reactive({
+  estado: "",
+  comentario: ""
+})
+
+const revisionEstados = [
+  {
+    label: "TRASPASO RECIBIDO",
+    value: "TRASPASO RECIBIDO"
+  },
+  {
+    label: "NO PROCEDE - VENTA NO CANCELADA",
+    value: "NO PROCEDE - VENTA NO CANCELADA"
+  },
+  {
+    label: "NO PROCEDE - FALTA DOCUMENTACION",
+    value: "NO PROCEDE - FALTA DOCUMENTACION"
+  }
+]
+
+const rules = {
+  required: (v: any) => !!v || "Este campo es requerido"
+}
 
 const comentarios = computed(() => {
   const raw = Traspaso.value?.comentarios
@@ -414,13 +539,39 @@ onMounted(async () => {
 
 async function cargarDetalle() {
   if (!tabId.value || !id.value) return
-  await tilk.fetchData(tabId.value, "sac_traspaso_id", payload.value)
+  await tilk.fetchData(tabId.value, "sac_traspaso_id", payload.value, { force: true })
 }
 
 watchEffect(() => {
   if (!Traspaso.value?.cod || !tabId.value) return
   tabs.updateTitle(tabId.value, `Traspaso #${Traspaso.value.cod}`)
 })
+
+function openRevisionModal() {
+  revisionForm.estado = ""
+  revisionForm.comentario = ""
+  revisionDialog.value = true
+}
+
+function closeRevisionModal() {
+  if (sendingRevision.value) return
+  revisionDialog.value = false
+}
+
+async function enviarRevision() {
+  const result = await revisionFormRef.value?.validate()
+
+  if (!result?.valid) return
+
+  sendingRevision.value = true
+  revisionDialog.value = false;
+  const payload = {
+    id: Traspaso.value.id,
+    comentario: revisionForm.comentario,
+    estado: revisionForm.estado
+  }
+  switchEstadoTraspaso(payload)
+}
 
 function getVentaTitulo() {
   if (Traspaso.value?.venta?.cod) return Traspaso.value.venta.cod
@@ -480,6 +631,7 @@ function getEstadoColor(estado?: string) {
   if (value === "CASO ENVIADO AL IP") return "cyan-darken-2"
   if (value === "LISTO PARA ENTREGA") return "amber-darken-2"
   if (value === "ENTREGADO") return "green-darken-2"
+  if (value === "TRASPASO RECIBIDO") return "green"
   if (value.includes("NO PROCEDE")) return "red-darken-2"
 
   return "primary"
@@ -494,9 +646,8 @@ async function goToVenta() {
   await navigateTo(`/apps/sac/ventas/${Traspaso.value.venta_id}`)
 }
 
-const openFile = async (path?: string | null) =>{
+const openFile = async (path?: string | null) => {
   if (!path) return
-  console.log(path)
   const url = await useUi.leerDocumentoS3(path)
   window.open(url, "_blank")
 }
@@ -512,7 +663,6 @@ const newTabMoto = () => {
   })
 }
 </script>
-
 
 <style scoped>
 .traspaso-detalle-page {
@@ -631,6 +781,11 @@ const newTabMoto = () => {
   border: 1px solid rgba(15, 79, 151, 0.16);
 }
 
+.linked-card--orange {
+  background: linear-gradient(135deg, rgba(255,140,0,0.13) 0%, rgba(255,140,0,0.05) 100%);
+  border: 1px solid rgba(255, 140, 0, 0.22);
+}
+
 .linked-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
@@ -648,6 +803,11 @@ const newTabMoto = () => {
   flex: 0 0 auto;
 }
 
+.linked-card__icon--orange {
+  background: rgba(255, 140, 0, 0.16);
+  color: #d97706;
+}
+
 .linked-card__content {
   flex: 1 1 auto;
   min-width: 0;
@@ -660,6 +820,10 @@ const newTabMoto = () => {
   font-weight: 800;
   color: rgba(15, 79, 151, 0.7);
   margin-bottom: 6px;
+}
+
+.linked-card__label--orange {
+  color: rgba(217, 119, 6, 0.9);
 }
 
 .linked-card__title {
@@ -678,6 +842,10 @@ const newTabMoto = () => {
 
 .linked-card__action {
   color: #0f4f97;
+}
+
+.linked-card__action--orange {
+  color: #d97706;
 }
 
 .comments-list {
@@ -825,6 +993,53 @@ const newTabMoto = () => {
   top: 88px;
 }
 
+.revision-modal {
+  padding: 22px;
+}
+
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.modal-kicker {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(255, 140, 0, 0.12);
+  color: #d97706;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  margin-bottom: 10px;
+}
+
+.modal-title {
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 900;
+  color: #16324f;
+  margin-bottom: 6px;
+}
+
+.modal-subtitle {
+  font-size: 14px;
+  line-height: 1.6;
+  color: rgba(15, 23, 42, 0.68);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}
+
 @media (max-width: 1280px) {
   .sticky-card {
     position: static;
@@ -874,12 +1089,25 @@ const newTabMoto = () => {
     padding: 14px;
   }
 
+  .linked-card__icon {
+    width: 48px;
+    height: 48px;
+  }
+
   .linked-card__title {
     font-size: 16px;
   }
 
   .linked-card__subtitle {
     font-size: 12px;
+  }
+
+  .modal-actions {
+    flex-direction: column-reverse;
+  }
+
+  .modal-actions .v-btn {
+    width: 100%;
   }
 }
 </style>

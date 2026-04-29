@@ -53,16 +53,17 @@
           />
         </TaskInboxSidebarSection>
 
-<!--        <TaskInboxSidebarSection title="Tareas">-->
-<!--          <TaskInboxListItem-->
-<!--              v-for="item in directItems"-->
-<!--              :key="item.id"-->
-<!--              :item="item"-->
-<!--              :active="item.id === activeId"-->
-<!--              mode="dark"-->
-<!--              @click="$emit('select', item.id)"-->
-<!--          />-->
-<!--        </TaskInboxSidebarSection>-->
+        <TaskInboxSidebarSection title="Tareas">
+          <TaskInboxListItem
+              v-for="item in tasksSinProyecto"
+              :key="item.id"
+              :item="item"
+              type="task"
+              :active="item.id === activeId"
+              mode="dark"
+              @select-project="$emit('select', {id:item.id, type:'task'})"
+          />
+        </TaskInboxSidebarSection>
       </div>
 
       <div v-else-if="vista === 'admin'">
@@ -79,10 +80,11 @@ import TaskInboxSidebarSection from './TaskInboxSidebarSection.vue'
 import EspacioTrabajoSidebar from "~/components/tasks/admin/EspacioTrabajoSidebar.vue";
 import {useTKStore} from "@/store/tk/tk.store";
 
+
 import { storeToRefs } from 'pinia'
 import {useUiStore} from "~/store/ui";
 const tkStore = useTKStore()
-const { vista, Projects } = storeToRefs(tkStore)
+const { vista, Projects, Tasks } = storeToRefs(tkStore)
 const { setVistaPrincipal, getInbox , setVistaInbox} = tkStore
 const usuario = localStorage.getItem("usuario")
 const useUi = useUiStore();
@@ -99,9 +101,11 @@ const props = defineProps<{
   items: any[]
   activeId: number
 }>()
-
+const tasksSinProyecto = computed(() => {
+  return Tasks.value.filter((item: any) => !item.project_id)
+})
 defineEmits<{
-  (e: 'select', id: number): void
+  (e: 'select', id: number, type: 'project' | 'task'): void
 }>()
 
 const channelItems = computed(() =>

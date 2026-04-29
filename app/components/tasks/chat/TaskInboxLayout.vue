@@ -86,7 +86,7 @@ const loading = ref(false);
 
 const selectConversation = async (payload: { id: number; type: VistaTaskInboxEnum }) => {
   activeConversationId.value = payload.id;
-
+  console.log(payload)
   loading.value = true
   try {
     if (payload.type === VistaTaskInboxEnum.project){

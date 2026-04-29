@@ -6,16 +6,17 @@
         color="deep-purple-accent-4"
     >
       <v-tab :value="1">Creados/Reenviados</v-tab>
-      <v-tab :value="2">Enviados</v-tab>
-      <v-tab :value="3">Retornados Exi.</v-tab>
-      <v-tab :value="4">Casos en el IP</v-tab>
-      <v-tab :value="5">Para Entrega</v-tab>
+      <v-tab :value="2">Listos para Lote</v-tab>
+      <v-tab :value="3">Enviados</v-tab>
+      <v-tab :value="4">Retornados Exi.</v-tab>
+      <v-tab :value="5">Casos en el IP</v-tab>
+      <v-tab :value="6">Para Entrega</v-tab>
     </v-tabs>
 
     <v-tabs-window v-model="tab">
       <v-tabs-window-item :value="1">
         <v-container fluid>
-          <TraspasosRecibidos @open-row="goToTraspaso" :items="Traspasos || []"/>
+          <TraspasosRecibidos @open-row="goToTraspaso" @reload="loadData" :items="Traspasos || []"/>
         </v-container>
       </v-tabs-window-item>
     </v-tabs-window>

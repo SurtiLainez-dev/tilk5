@@ -54,7 +54,6 @@
             class="traspaso-card"
             elevation="0"
             rounded="xl"
-            disabled
             @click="goToReenviarCaso"
         >
           <div class="traspaso-card__icon-wrap traspaso-card__icon-wrap--blue">
@@ -131,7 +130,7 @@ async function goToNuevoCaso() {
 }
 
 async function goToReenviarCaso() {
-  await navigateTo('/surtilainez/microservicios/traspasos/reenviar')
+  await navigateTo('/surtilainez/microservicios/traspasos/casos')
 }
 
 async function goToEstadoCaso() {

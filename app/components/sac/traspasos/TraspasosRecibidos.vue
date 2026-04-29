@@ -29,7 +29,16 @@
             hide-details
             clearable
             class="tr-search"
-        />
+        >
+          <template #append-inner>
+            <v-icon
+                icon="mdi-reload"
+                class="cursor-pointer"
+                color="indigo"
+                @click="emit('reload')"
+            />
+          </template>
+        </v-text-field>
 
         <v-chip class="tr-chip-count" size="large" label>
           {{ filteredItems.length }} resultados
@@ -158,6 +167,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'open-row', event: MouseEvent, item: TraspasoItem): void
+  (e: 'reload'): void
   (e: 'ver', item: TraspasoItem): void
   (e: 'detalle', item: TraspasoItem): void
 }>()

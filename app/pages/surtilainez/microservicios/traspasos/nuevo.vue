@@ -457,6 +457,7 @@ async function submitForm() {
     formData.append('email', form.email)
     formData.append('venta', motoSeleccionada.value.venta)
     formData.append('identidadstring', session.value.identidad);
+    formData.append('tipo', form.tipo_traspaso);
     appendFile(formData, 'identidad', form.file_identidad)
     appendFile(formData, 'rtn_ip800', form.file_rtn_ip800)
     appendFile(formData, 'comprobante_domicilio', form.file_comprobante_domicilio)

@@ -162,7 +162,8 @@ export type TKProjetsInboxResType = {
     id: number,
     nombre: string,
     estado: string,
-    color: string
+    color: string,
+    project_id?: null
 }
 export type TKTasksInboxResType = {
     id: number,

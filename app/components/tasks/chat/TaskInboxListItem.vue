@@ -1,11 +1,14 @@
 <template>
-  <div class="project-accordion" :class="{ active, dark: mode === 'dark' }">
+  <div
+      class="project-accordion"
+      :class="{ active, dark: mode === 'dark', 'is-task': type === 'task' }"
+  >
     <div class="project-shell">
       <!-- ZONA IZQUIERDA: ABRE PROYECTO -->
       <button
           type="button"
           class="project-main"
-          @click="$emit('select-project', item)"
+          @click="$emit('select-project', item, type)"
       >
         <div class="project-left">
           <v-avatar size="40" class="project-avatar" :color="item.color || '#5865f2'">
@@ -30,7 +33,7 @@
             </div>
           </div>
 
-          <div class="project-subtitle-row">
+          <div class="project-subtitle-row" v-if="type === 'project'">
             <span class="project-subtitle text-truncate">
               {{ item.tasks?.length || 0 }} tareas relacionadas
             </span>
@@ -40,6 +43,7 @@
 
       <!-- ZONA DERECHA: SOLO DESPLIEGA -->
       <button
+          v-if="type === 'project'"
           type="button"
           class="project-toggle"
           @click.stop="toggleTasks"
@@ -125,8 +129,8 @@ const showStatusDot = computed(() => props.item.group !== "channels")
 </script>
 
 <style scoped>
-.project-accordion {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+.project-accordion.is-task .project-shell {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .project-shell {
