@@ -1,5 +1,6 @@
 import {MotocicletaType} from "@apptypes/api/inventario/MotocicletaType";
 import {VentaType} from "@apptypes/api/venta/VentaType";
+import {ColoniaType} from "@apptypes/api/cliente/ClienteType";
 
 export type ProcesoTraspasoResponse ={
     data:{
@@ -35,7 +36,8 @@ export type ProcesoTraspasoType = {
     email: string,
     hoja_entrega: string | null,
     motocicleta: MotocicletaType,
-    venta: VentaType
+    venta: VentaType,
+    colonia?: ColoniaType
 }
 
 export enum ProcesoTraspasoEstadosEnum{

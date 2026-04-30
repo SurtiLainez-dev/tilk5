@@ -7,16 +7,22 @@
     >
       <v-tab :value="1">Creados/Reenviados</v-tab>
       <v-tab :value="2">Listos para Lote</v-tab>
-      <v-tab :value="3">Enviados</v-tab>
-      <v-tab :value="4">Retornados Exi.</v-tab>
-      <v-tab :value="5">Casos en el IP</v-tab>
-      <v-tab :value="6">Para Entrega</v-tab>
+      <v-tab :value="3">Lotes Creados</v-tab>
+      <v-tab :value="4">Enviados</v-tab>
+      <v-tab :value="5">Retornados Exi.</v-tab>
+      <v-tab :value="6">Casos en el IP</v-tab>
+      <v-tab :value="7">Para Entrega</v-tab>
     </v-tabs>
 
     <v-tabs-window v-model="tab">
       <v-tabs-window-item :value="1">
         <v-container fluid>
           <TraspasosRecibidos @open-row="goToTraspaso" @reload="loadData" :items="Traspasos || []"/>
+        </v-container>
+      </v-tabs-window-item>
+      <v-tabs-window-item :value="2">
+        <v-container fluid>
+          <TraspasosListos  @crear-lote="crearLoteTraspasos" @open-row="goToTraspaso" @reload="loadData" :items="Traspasos || []"/>
         </v-container>
       </v-tabs-window-item>
     </v-tabs-window>
@@ -31,6 +37,7 @@ import { useTabsStore } from "~/store/tabs.store"
 import TraspasosRecibidos from "~/components/sac/traspasos/TraspasosRecibidos.vue";
 import { useGoInOrNew } from "~/composables/useGoInOrNew";
 import {ProcesoTraspasoType} from "@apptypes/response/sac/ProcesoTraspasoResponse";
+import TraspasosListos from "~/components/sac/traspasos/TraspasosListos.vue";
 
 const { goInOrNew } = useGoInOrNew();
 const tab = ref(null)
@@ -58,6 +65,9 @@ const goToTraspaso = (e:MouseEvent,item: ProcesoTraspasoType)=>{
     icon: 'mdi-account',
     params: { traspasoId: item.uuid },
   })
+}
+const crearLoteTraspasos = (items:[]) =>{
+  console.log(items)
 }
 </script>
 

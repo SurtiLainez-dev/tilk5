@@ -68,7 +68,7 @@
                 {{ item.nombre_solicitante || 'Sin nombre' }}
               </div>
               <div class="tr-main-subtitle">
-                {{ item.email || 'Sin email' }}
+                {{ item.venta.cliente.nombres}} {{item.venta.cliente.apellidos}}
               </div>
             </div>
           </template>
@@ -181,7 +181,6 @@ const headers = [
   { title: 'Solicitante', key: 'nombre_solicitante', sortable: true },
   { title: 'Motocicleta', key: 'motocicleta', sortable: false },
   { title: 'Estado', key: 'estado', sortable: true },
-  { title: 'Teléfono', key: 'telefono', sortable: false },
   { title: 'Fecha', key: 'created_at', sortable: true },
   { title: '', key: 'actions', sortable: false, align: 'end' as const }
 ]
@@ -223,20 +222,12 @@ const filteredItems = computed(() => {
 const totalSolicitados = computed(() => filteredByEstado.value.length)
 
 function getMotoLabel(item: TraspasoItem) {
-  if (item.motocicleta_label) return item.motocicleta_label
 
-  if (item.motocicleta?.label) return item.motocicleta.label
-  if (item.motocicleta?.modelo) return item.motocicleta.modelo
-
-  if (item.motocicleta_id) return `Moto #${item.motocicleta_id}`
-
-  return 'Sin motocicleta'
+  return item.motocicleta.remision_articulo.articulo.modelo+ ' '+item.motocicleta.remision_articulo.articulo.marca.nombre + ' #'+item.motocicleta.placa
 }
 
 function getVentaLabel(item: TraspasoItem) {
-  if (item.venta_label) return item.venta_label
-  if (item.venta_id) return `Venta #${item.venta_id}`
-  return 'Sin venta'
+  return '#'+item.venta.cod+' - '+item.venta.sucursal.nombre
 }
 
 function formatTelefono(item: TraspasoItem) {

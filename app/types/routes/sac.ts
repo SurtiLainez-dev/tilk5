@@ -3,5 +3,6 @@ export const SacRoutes = {
     traspaso_id: (id:string)=>{
         return `microservicios/traspaso/${id}`
     },
-    traspaso_switch: 'traspasos/switch_estado'
+    traspaso_switch: 'traspasos/switch_estado',
+    traspaso_update_dir: 'traspasos/update_dir'
 }

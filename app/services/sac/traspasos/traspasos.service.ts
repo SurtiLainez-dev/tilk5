@@ -43,9 +43,26 @@ export const TraspasosService = () =>{
         }
     }
 
+    const submitUpdateDireccionOnTraspaso = async (payload:{id: number, colonia_id:number}) =>{
+        const url = SacRoutes.traspaso_update_dir;
+        useUi.setLoadGlobal(true);
+        try {
+            // @ts-ignore
+            const { data } = await $api.post(url, payload)
+
+            useUi.notify('Se actualizo el traspaso correctamente','success')
+            useUi.setLoadGlobal(false);
+            navigateTo('/apps/sac/traspasos')
+        } catch (error: any) {
+            useUi.notify('Hubo un error al actualizar','error')
+            useUi.setLoadGlobal(false);
+        }
+    }
+
     return{
         getDataTraspasos,
         getDataTraspaso,
-        switchEstadoTraspaso
+        switchEstadoTraspaso,
+        submitUpdateDireccionOnTraspaso
     }
 }

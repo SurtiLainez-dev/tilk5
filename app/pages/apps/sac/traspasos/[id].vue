@@ -49,6 +49,12 @@
           <v-row class="mt-1">
             <v-col cols="12" md="6">
               <div class="info-item">
+                <div class="info-label">Sucursal</div>
+                <div class="info-value">{{ Traspaso?.venta.sucursal.nombre || '—' }}</div>
+              </div>
+            </v-col>
+            <v-col cols="12" md="6">
+              <div class="info-item">
                 <div class="info-label">Código</div>
                 <div class="info-value">{{ Traspaso?.cod || '—' }}</div>
               </div>
@@ -61,6 +67,14 @@
               </div>
             </v-col>
 
+
+            <v-col cols="12" md="6">
+              <div class="info-item">
+                <div class="info-label">Nombre del Cliente</div>
+                <div class="info-value">{{ Traspaso?.venta.cliente.nombres || '—' }} {{Traspaso?.venta.cliente.apellidos}}</div>
+              </div>
+            </v-col>
+
             <v-col cols="12" md="6">
               <div class="info-item">
                 <div class="info-label">Solicitante</div>
@@ -70,8 +84,8 @@
 
             <v-col cols="12" md="6">
               <div class="info-item">
-                <div class="info-label">Estado</div>
-                <div class="info-value">{{ Traspaso?.estado || '—' }}</div>
+                <div class="info-label">Cod. de Venta</div>
+                <div class="info-value">{{ Traspaso?.venta.cod || '—' }}</div>
               </div>
             </v-col>
 
@@ -175,6 +189,90 @@
                   <v-icon>mdi-chevron-right</v-icon>
                 </div>
               </button>
+            </v-col>
+
+            <v-col cols="12" v-if="Traspaso?.estado !== 'REENVIADO' || Traspaso?.estado !== 'CREADO'">
+              <button class="linked-card linked-card--orange" @click="descargarPDF">
+                <div class="linked-card__icon linked-card__icon--orange">
+                  <v-icon size="28">mdi-file</v-icon>
+                </div>
+
+                <div class="linked-card__content">
+                  <div class="linked-card__label linked-card__label--orange">
+                    Generación Archivo para el IP
+                  </div>
+                  <div class="linked-card__title">
+                    Ver Archivo
+                  </div>
+                  <div class="linked-card__subtitle">
+                    Este es el documento que se tiene que imprimir antes de mandarlo al bufete
+                  </div>
+                </div>
+
+                <div class="linked-card__action linked-card__action--orange">
+                  <v-icon>mdi-chevron-right</v-icon>
+                </div>
+              </button>
+            </v-col>
+          </v-row>
+        </v-card>
+
+        <v-card class="detail-card mt-4" rounded="xl" elevation="0">
+          <div class="section-head">
+            <div>
+              <div class="section-title">Dirección</div>
+              <div class="section-subtitle">
+                Dirección del solicitante. Tiene que concordar con el comprobante de domicilio. Si la colonia, ciudad no existe, comunicar a IT para agregarlo
+              </div>
+              <v-divider></v-divider>
+              <div class="section-title" v-if="Traspaso?.colonia" style="color: #6b7280">{{Traspaso?.colonia.ciudade.municipio.departamento.nombre}} > {{Traspaso?.colonia.ciudade.municipio.nombre}} >
+                {{Traspaso?.colonia.ciudade.nombres}} > {{Traspaso?.colonia.nombre}}</div>
+            </div>
+          </div>
+
+          <v-row class="mt-1">
+            <v-col cols="12">
+              <v-autocomplete
+                  v-model="direccionSeleccionada"
+                  v-model:search="direccionSearch"
+                  :items="direccionesItems"
+                  :loading="loading"
+                  item-title="label"
+                  item-value="colonia_id"
+                  label="Agregar nueva dirección"
+                  placeholder="Escriba mínimo 4 caracteres: colonia o ciudad"
+                  variant="outlined"
+                  density="comfortable"
+                  prepend-inner-icon="mdi-map-marker-outline"
+                  clearable
+                  hide-details="auto"
+                  no-filter
+                  return-object
+              >
+                <!-- ITEM -->
+                <template #item="{ props, item }">
+                  <v-list-item v-bind="props" class="direccion-option">
+
+                    <v-list-item-subtitle class="direccion-option-subtitle">
+                      {{ item.raw.municipio }} · {{ item.raw.departamento }}
+                    </v-list-item-subtitle>
+
+                  </v-list-item>
+                </template>
+
+                <!-- NO DATA -->
+                <template #no-data>
+                  <div class="pa-4 text-medium-emphasis">
+                    Escriba al menos 6 caracteres para buscar.
+                  </div>
+                </template>
+              </v-autocomplete>
+            </v-col>
+          </v-row>
+          <v-row v-if="direccionSeleccionada" class="mt-1">
+            <v-col class="d-flex justify-end">
+              <v-btn variant="tonal" @click="enviarDir"
+                     color="green">Actualizar Dirección</v-btn>
             </v-col>
           </v-row>
         </v-card>
@@ -372,6 +470,11 @@
               <span class="summary-label">Sucursal venta</span>
               <span class="summary-value">{{ Traspaso?.venta?.sucursal?.nombre || '—' }}</span>
             </div>
+
+            <div class="summary-item">
+              <span class="summary-label">Placa</span>
+              <span class="summary-value">{{ Traspaso?.motocicleta.placa || '—' }}</span>
+            </div>
           </div>
         </v-card>
       </v-col>
@@ -459,21 +562,27 @@
 </template>
 
 <script setup lang="ts">
+import { computed, watchEffect } from "vue"
+import { PDFDocument, rgb, StandardFonts } from "pdf-lib"
 import { useTabsStore } from "~/store/tabs.store"
 import { useTilkPestanasStore } from "~/store/tilk.store"
-import { computed, watchEffect } from "vue"
 import { useGoInOrNew } from "~/composables/useGoInOrNew"
 import { useUiStore } from "~/store/ui"
-import { TraspasosService} from "~/services/sac/traspasos/traspasos.service";
-
+import { TraspasosService } from "~/services/sac/traspasos/traspasos.service"
+import {DireccionesService} from "~/services/direcciones.service";
 
 const { goInOrNew } = useGoInOrNew()
+const {fecthGlobal, loading} = DireccionesService();
 const route = useRoute()
 const tabs = useTabsStore()
 const tilk = useTilkPestanasStore()
 const useUi = useUiStore()
-const { $api } = useNuxtApp()
-const {switchEstadoTraspaso} = TraspasosService();
+const { switchEstadoTraspaso, submitUpdateDireccionOnTraspaso } = TraspasosService()
+
+const direccionSearch = ref("")
+const direccionSeleccionada = ref<any | null>(null)
+const direccionesItems = ref<any[]>([])
+let direccionTimer: ReturnType<typeof setTimeout> | null = null
 
 const tabId = computed(() => tabs.activeId)
 const id = computed(() => String(route.params.id || ""))
@@ -496,42 +605,14 @@ const revisionForm = reactive({
 })
 
 const revisionEstados = [
-  {
-    label: "TRASPASO RECIBIDO",
-    value: "TRASPASO RECIBIDO"
-  },
-  {
-    label: "NO PROCEDE - VENTA NO CANCELADA",
-    value: "NO PROCEDE - VENTA NO CANCELADA"
-  },
-  {
-    label: "NO PROCEDE - FALTA DOCUMENTACION",
-    value: "NO PROCEDE - FALTA DOCUMENTACION"
-  }
+  { label: "TRASPASO RECIBIDO", value: "TRASPASO RECIBIDO" },
+  { label: "NO PROCEDE - VENTA NO CANCELADA", value: "NO PROCEDE - VENTA NO CANCELADA" },
+  { label: "NO PROCEDE - FALTA DOCUMENTACION", value: "NO PROCEDE - FALTA DOCUMENTACION" }
 ]
 
 const rules = {
   required: (v: any) => !!v || "Este campo es requerido"
 }
-
-const comentarios = computed(() => {
-  const raw = Traspaso.value?.comentarios
-
-  if (!raw) return []
-
-  if (Array.isArray(raw)) return raw
-
-  if (typeof raw === "string") {
-    try {
-      const parsed = JSON.parse(raw)
-      return Array.isArray(parsed) ? parsed : []
-    } catch {
-      return []
-    }
-  }
-
-  return []
-})
 
 onMounted(async () => {
   await cargarDetalle()
@@ -560,17 +641,19 @@ function closeRevisionModal() {
 
 async function enviarRevision() {
   const result = await revisionFormRef.value?.validate()
-
   if (!result?.valid) return
 
   sendingRevision.value = true
-  revisionDialog.value = false;
-  const payload = {
+  revisionDialog.value = false
+
+  await switchEstadoTraspaso({
     id: Traspaso.value.id,
     comentario: revisionForm.comentario,
     estado: revisionForm.estado
-  }
-  switchEstadoTraspaso(payload)
+  })
+
+  sendingRevision.value = false
+  await cargarDetalle()
 }
 
 function getVentaTitulo() {
@@ -587,7 +670,6 @@ function formatTelefono() {
 
 function formatFecha(value?: string | null) {
   if (!value) return "—"
-
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return value
 
@@ -600,7 +682,6 @@ function formatFecha(value?: string | null) {
 
 function formatFechaHora(value?: string | null) {
   if (!value) return "—"
-
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return value
 
@@ -649,7 +730,7 @@ async function goToVenta() {
 const openFile = async (path?: string | null) => {
   if (!path) return
   const url = await useUi.leerDocumentoS3(path)
-  window.open(url, "_blank")
+  if (url) window.open(url, "_blank")
 }
 
 const newTabMoto = () => {
@@ -661,6 +742,243 @@ const newTabMoto = () => {
     title: `Motocicleta #${Traspaso.value.motocicleta.chasis}`,
     params: { moto: Traspaso.value.motocicleta.chasis },
   })
+}
+
+/* ============================
+   PDF-LIB
+============================ */
+
+const PDF_TEMPLATE = "/pdfs/TRASPASO.pdf"
+
+function safe(value: any): string {
+  if (value === null || value === undefined) return ""
+  return String(value).trim()
+}
+
+function splitNombreCompleto(nombre: string) {
+  const partes = safe(nombre).split(/\s+/).filter(Boolean)
+
+  return {
+    primerNombre: partes[0] || "",
+    segundoNombre: partes[1] || "",
+    primerApellido: partes[2] || "",
+    segundoApellido: partes.slice(3).join(" ") || ""
+  }
+}
+
+function formatPdfDate(value?: string | null) {
+  if (!value) return { dia: "", mes: "", anio: "" }
+
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return { dia: "", mes: "", anio: "" }
+
+  return {
+    dia: String(d.getDate()).padStart(2, "0"),
+    mes: String(d.getMonth() + 1).padStart(2, "0"),
+    anio: String(d.getFullYear())
+  }
+}
+
+async function generarPDFConDatos(traspaso: any) {
+  const existingPdfBytes = await fetch(PDF_TEMPLATE).then(res => {
+    if (!res.ok) throw new Error("No se encontró el PDF base en /public/pdfs/TRASPASO.pdf")
+    return res.arrayBuffer()
+  })
+
+  const pdfDoc = await PDFDocument.load(existingPdfBytes)
+  const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
+  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
+
+  const pages = pdfDoc.getPages()
+  const page1 = pages[0]
+  const page2 = pages[1] || pages[0]
+
+  const black = rgb(0, 0, 0)
+
+  const draw = (
+      page: any,
+      text: any,
+      x: number,
+      y: number,
+      size = 8,
+      bold = false
+  ) => {
+    const value = safe(text)
+    if (!value) return
+
+    page.drawText(value, {
+      x,
+      y,
+      size,
+      font: bold ? fontBold : font,
+      color: black
+    })
+  }
+
+  const check = (page: any, x: number, y: number) => {
+    page.drawText("X", {
+      x,
+      y,
+      size: 10,
+      font: fontBold,
+      color: black
+    })
+  }
+
+  const cliente = traspaso?.venta?.cliente || {}
+  const moto = traspaso?.motocicleta || {}
+  const venta = traspaso?.venta || {}
+
+  const nombreCliente = `${safe(cliente.nombres)} ${safe(cliente.apellidos)}`.trim()
+  const nombreSolicitante = safe(traspaso?.nombre_solicitante) || nombreCliente
+  const nombre = splitNombreCompleto(nombreSolicitante)
+
+  const identidad =
+      safe(cliente.identidad) ||
+      safe(traspaso?.identidad) ||
+      safe(venta?.cliente?.identidad)
+
+  const fechaNac = formatPdfDate(cliente.fecha_nacimiento)
+
+  const telefono = `${safe(traspaso?.area_telefonica)} ${safe(traspaso?.num_telefono)}`.trim()
+  const email = safe(traspaso?.email) || safe(cliente.email)
+
+  const departamento =
+      safe(cliente.departamento) ||
+      safe(cliente?.direccion?.departamento)
+
+  const municipio =
+      safe(cliente.municipio) ||
+      safe(cliente?.direccion?.municipio)
+
+  const barrio =
+      safe(cliente.barrio) ||
+      safe(cliente.colonia) ||
+      safe(cliente?.direccion?.colonia)
+
+  const casa =
+      safe(cliente.numero_casa) ||
+      safe(cliente?.direccion?.numero_casa)
+
+  const calle =
+      safe(cliente.calle) ||
+      safe(cliente?.direccion?.calle)
+
+  /* Página 1 - IP-800 / Datos persona natural */
+  check(page1, 39, 510) // Registro
+
+  draw(page1, nombre.primerNombre +' '+ nombre.segundoNombre +' ' + nombre.primerApellido+ ' ' + nombre.segundoApellido, 635, 1890, 40)
+
+  // draw(page1, nombre.primerApellido, 150, 442, 8)
+  // draw(page1, nombre.segundoApellido, 415, 442, 8)
+  //
+  // draw(page1, identidad, 150, 429, 8)
+  //
+  // draw(page1, fechaNac.dia, 150, 416, 8)
+  // draw(page1, fechaNac.mes, 220, 416, 8)
+  // draw(page1, fechaNac.anio, 330, 416, 8)
+  //
+  // draw(page1, departamento, 150, 403, 8)
+  // draw(page1, municipio, 415, 403, 8)
+  //
+  // draw(page1, barrio, 150, 390, 8)
+  // draw(page1, casa, 150, 377, 8)
+  // draw(page1, calle, 415, 377, 8)
+  //
+  // draw(page1, telefono, 150, 364, 8)
+  // draw(page1, email, 150, 351, 8)
+
+  /* Extra pequeño en margen del formulario */
+  // draw(page1, `Venta: ${safe(venta.cod)}`, 455, 95, 7)
+  // draw(page1, `Moto: ${safe(moto.placa)} / ${safe(moto.chasis)}`, 455, 83, 7)
+  //
+  // /* Página 2 - autorización */
+  // draw(page2, "SURTIDORA LAINEZ", 175, 560, 9, true)
+  // draw(page2, nombreSolicitante, 95, 430, 8)
+  // draw(page2, identidad, 95, 410, 8)
+  // draw(page2, departamento, 265, 385, 8)
+  // draw(page2, municipio, 425, 385, 8)
+  // draw(page2, barrio, 265, 372, 8)
+  // draw(page2, casa, 265, 359, 8)
+  // draw(page2, calle, 425, 359, 8)
+  // draw(page2, telefono, 95, 346, 8)
+  // draw(page2, email, 95, 333, 8)
+
+  const pdfBytes = await pdfDoc.save()
+
+  return pdfBytes
+}
+
+async function descargarPDF() {
+  if (Traspaso?.colonia){
+    try {
+      if (!Traspaso.value) {
+        useUi.notify("No hay datos del traspaso para generar el PDF", "warning")
+        return
+      }
+
+      const pdfBytes = await generarPDFConDatos(Traspaso.value)
+
+      const blob = new Blob([pdfBytes], { type: "application/pdf" })
+      const url = URL.createObjectURL(blob)
+
+      window.open(url, "_blank")
+
+      // const a = document.createElement("a")
+      // a.href = url
+      // a.download = `IP-800-${Traspaso.value?.cod || Traspaso.value?.id || "traspaso"}.pdf`
+      // a.click()
+      //
+      // setTimeout(() => URL.revokeObjectURL(url), 10000)
+    } catch (error: any) {
+      console.error("Error generando PDF:", error)
+      useUi.notify(error?.message || "No fue posible generar el PDF", "error")
+    }
+  }else{
+    useUi.notify("El traspaso tiene que tener una dirección para poder generarlo","warning")
+  }
+}
+
+watch(direccionSearch, (value) => {
+  if (direccionTimer) clearTimeout(direccionTimer)
+
+  direccionTimer = setTimeout(async () => {
+    await buscarDirecciones(value)
+  }, 400)
+})
+
+async function buscarDirecciones(search: string) {
+  const value = String(search || "").trim()
+
+  if (value.length <= 4) {
+    direccionesItems.value = []
+    return
+  }
+
+  try {
+    const res = await fecthGlobal(value)
+
+    direccionesItems.value = (res.data || []).map((item: any) => {
+      return {
+        ...item,
+        key: `COLONIA-${item.colonia_id}`,
+        label: `${item.colonia} - ${item.ciudad}`,
+        descripcion: `${item.municipio || "—"} · ${item.departamento || "—"}`,
+      }
+    })
+  } catch (error) {
+    console.error("Error buscando direcciones:", error)
+    direccionesItems.value = []
+  }
+}
+
+const enviarDir = async ()=>{
+  const payload = {
+    id: Traspaso.value.id,
+    colonia_id: direccionSeleccionada.value.colonia_id
+  }
+
+  submitUpdateDireccionOnTraspaso(payload)
 }
 </script>
 
