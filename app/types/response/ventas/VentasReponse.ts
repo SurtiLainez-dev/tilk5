@@ -1,5 +1,6 @@
 import {EstadoVenta} from "@/types/api/venta/VentaType";
 import {SINO} from "@/types/api/cliente/ClienteType";
+import {VentaType} from "@apptypes/api/venta/VentaType";
 
 export type VentasResponse = {
     nombres: string,
@@ -17,7 +18,9 @@ export type VentasResponse = {
 export type VentaSearchResponse = {
     data:VentaSimplificado[]
 }
-
+export type VentaResponse = {
+    data: VentaType
+}
 export type VentaSimplificado = {
     id?: number,
     cod_venta: string,

@@ -5,7 +5,8 @@ import { PerfilesService } from "@/services/ventas/perfiles.service";
 import {AjustesService} from "@/services/ventas/ajustes.service";
 import {useDireccionesStore} from "@/store/direcciones.store";
 import {TraspasosService} from "~/services/sac/traspasos/traspasos.service";
-import {MotocicletaService} from "@app/services/ventas/motocicleta.service";
+import {MotocicletaService} from "~/services/ventas/motocicleta.service";
+import {VentasService} from "~/services/ventas/ventas.service";
 
 
 type TilkTabState<T> = {
@@ -94,7 +95,8 @@ export const useTilkPestanasStore = defineStore("tilk_p_s", {
                     direcciones: () => useDireccionesStore().loadAllDirecciones(),
                     sac_traspasos: () => TraspasosService().getDataTraspasos(),
                     sac_traspaso_id: (p) => TraspasosService().getDataTraspaso(p.id),
-                    inventario_moto: (p) => MotocicletaService().getDataMotocicleta(p.id)
+                    inventario_moto: (p) => MotocicletaService().getDataMotocicleta(p.id),
+                    venta_id: (p) => VentasService().getVenta(p.id)
                 };
                 console.log("tilk store")
                 console.log(payload)

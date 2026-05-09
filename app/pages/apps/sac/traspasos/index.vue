@@ -12,6 +12,7 @@
       <v-tab :value="5">Retornados Exi.</v-tab>
       <v-tab :value="6">Casos en el IP</v-tab>
       <v-tab :value="7">Para Entrega</v-tab>
+      <v-tab :value="8">Rechazados</v-tab>
     </v-tabs>
 
     <v-tabs-window v-model="tab">
@@ -23,6 +24,11 @@
       <v-tabs-window-item :value="2">
         <v-container fluid>
           <TraspasosListos  @crear-lote="crearLoteTraspasos" @open-row="goToTraspaso" @reload="loadData" :items="Traspasos || []"/>
+        </v-container>
+      </v-tabs-window-item>
+      <v-tabs-window-item :value="8">
+        <v-container fluid>
+          <TraspasosRechazados  @crear-lote="crearLoteTraspasos" @open-row="goToTraspaso" @reload="loadData" :items="Traspasos || []"/>
         </v-container>
       </v-tabs-window-item>
     </v-tabs-window>
@@ -38,6 +44,7 @@ import TraspasosRecibidos from "~/components/sac/traspasos/TraspasosRecibidos.vu
 import { useGoInOrNew } from "~/composables/useGoInOrNew";
 import {ProcesoTraspasoType} from "@apptypes/response/sac/ProcesoTraspasoResponse";
 import TraspasosListos from "~/components/sac/traspasos/TraspasosListos.vue";
+import TraspasosRechazados from "~/components/sac/traspasos/TraspasosRechazados.vue";
 
 const { goInOrNew } = useGoInOrNew();
 const tab = ref(null)

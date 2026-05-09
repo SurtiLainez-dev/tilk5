@@ -4,93 +4,15 @@
       <div class="tilk-topbar-inner">
         <!-- Marca -->
         <div class="brand">
-          <v-icon size="18" class="brand-icon">mdi-view-dashboard</v-icon>
-          <span class="brand-title">Tilk</span>
-        </div>
-
-        <!-- Desktop -->
-        <div class="menus menus-desktop">
-          <MenuVentas :tab-id="tabId" />
-        </div>
-
-        <!-- Mobile -->
-        <div class="menus-mobile">
-          <v-menu location="bottom end" offset="12">
-            <template #activator="{ props }">
-              <v-btn
-                  v-bind="props"
-                  icon
-                  variant="flat"
-                  class="mobile-menu-btn"
-              >
-                <v-icon>mdi-menu</v-icon>
-              </v-btn>
-            </template>
-
-            <v-card class="mobile-menu-card" rounded="xl" elevation="16">
-              <v-list density="comfortable" class="py-2">
-                <v-list-subheader class="text-primary font-weight-bold">
-                  Ventas
-                </v-list-subheader>
-
-                <v-list-item
-                    title="Inicio"
-                    prepend-icon="mdi-home-outline"
-                    @click="goTo('ventas:index')"
-                />
-
-                <v-list-item
-                    title="Ventas canceladas"
-                    prepend-icon="mdi-cancel"
-                    @click="goTo('ventas:canceladas')"
-                />
-
-                <v-list-item
-                    title="Búsqueda de venta"
-                    prepend-icon="mdi-magnify"
-                    @click="goTo('ventas:buscar')"
-                />
-
-                <v-list-item
-                    title="Búsqueda por serie"
-                    prepend-icon="mdi-barcode-scan"
-                    @click="goTo('ventas:serie')"
-                />
-
-                <v-divider class="my-2" />
-
-                <v-list-item
-                    title="Perfiles"
-                    prepend-icon="mdi-account-group"
-                    @click="goTo('ventas:perfiles')"
-                />
-
-                <v-divider class="my-2" />
-
-                <v-list-subheader class="text-primary font-weight-bold">
-                  SDC
-                </v-list-subheader>
-
-                <v-list-item
-                    title="SDC propias"
-                    prepend-icon="mdi-file-account"
-                    @click="goTo('sdc:propias')"
-                />
-
-                <v-list-item
-                    title="SDC de la sucursal"
-                    prepend-icon="mdi-store"
-                    @click="goTo('sdc:sucursal')"
-                />
-
-                <v-list-item
-                    title="Búsqueda de SDC"
-                    prepend-icon="mdi-magnify"
-                    @click="goTo('sdc:buscar')"
-                />
-              </v-list>
-            </v-card>
-          </v-menu>
+          <button
+              type="button"
+              class="hero-left hero-left--button"
+              @click="toggleLeftDrawer"
+              aria-label="Abrir menú lateral"
+          >
+            <v-icon size="18" class="mr-2">mdi-view-dashboard</v-icon>
+          </button>
+          <span class="brand-title">Ventas</span>
         </div>
       </div>
     </div>
@@ -100,7 +22,12 @@
 <script setup lang="ts">
 import MenuVentas from "@/components/layouts/menu/MenuVentas.vue"
 import { useRouter } from "vue-router"
+import {useUiStore} from "~/store/ui";
 
+const useUi = useUiStore();
+const toggleLeftDrawer = () =>{
+  useUi.setSide();
+}
 defineProps<{ tabId: string }>()
 const router = useRouter()
 

@@ -8,6 +8,7 @@ import {
     ProcesoTraspasoType
 } from "@apptypes/response/sac/ProcesoTraspasoResponse";
 import {MotocicletaResponse} from "@apptypes/response/inventario/MotocicletaResponse";
+import {VentaResponse} from "@apptypes/response/ventas/VentasReponse";
 export type TilkRegistrys = {
     perfiles:{
         payload: null,
@@ -40,6 +41,10 @@ export type TilkRegistrys = {
     inventario_moto:{
         payload:{id:string},
         response: MotocicletaResponse
+    },
+    venta_id:{
+        payload:{id:string},
+        response: VentaResponse
     }
 }
 

@@ -52,10 +52,10 @@
 
       <!-- Accesos fijos (opcional) -->
       <v-list-subheader v-if="drawerHover" class="tilk-subheader">
-        Otras Paginas
+        Opciones
       </v-list-subheader>
 
-      <v-list-item class="tilk-item" @click="openSettings()">
+      <v-list-item class="tilk-item" @click="toggleLeftDrawer">
         <template #prepend>
           <v-tooltip v-if="!drawerHover" location="right">
             <template #activator="{ props }">
@@ -65,7 +65,7 @@
           </v-tooltip>
           <v-icon v-else>mdi-cog</v-icon>
         </template>
-        <v-list-item-title>Configuración</v-list-item-title>
+        <v-list-item-title>Esconder Menu</v-list-item-title>
       </v-list-item>
     </v-list>
   </v-navigation-drawer>
@@ -75,6 +75,7 @@
 import { ref } from "vue";
 import { storeToRefs } from "pinia";
 import { useTabsStore } from "@/store/tabs.store";
+import {useUiStore} from "~/store/ui";
 
 const props = defineProps<{
   railWidth?: number;
@@ -95,6 +96,11 @@ function setActive(id: string) {
 
 function closeTab(id: string) {
   tabsStore.closeTab(id);
+}
+
+const useUi = useUiStore();
+const toggleLeftDrawer = () =>{
+  useUi.setSide();
 }
 
 function openWelcome() {

@@ -33,7 +33,7 @@
     </div>
 
     <div class="stats">
-      <v-card class="stat-card stat-all" rounded="xl" elevation="10">
+      <v-card class="card" rounded="md" elevation="10">
         <div class="stat-inner">
           <div class="stat-ico">
             <v-icon size="22">mdi-format-list-bulleted</v-icon>
@@ -97,6 +97,13 @@
           :items-per-page="15"
           hide-default-footer
           hover
+          @click:row="(e, { item }) => goInOrNew(e, {
+            appKey: 'tilk',
+            path: `/apps/tilk/ventas/${item.slug}`,
+            title: `Venta ${item.cod}}`,
+            icon: 'mdi-account',
+            params: { ventaId: item.slug },
+          })"
           :search="search"
           :headers="headers">
         <template #item.cliente="{ item }">
@@ -212,7 +219,10 @@
 import { computed, onMounted, onActivated, watch, ref } from "vue";
 import { useTabsStore } from "@/store/tabs.store";
 import { useVentasStore } from "@/store/ventas/ventas.store";
+import { useGoInOrNew } from "@/composables/useGoInOrNew";
 
+
+const { goInOrNew } = useGoInOrNew();
 const tabs = useTabsStore();
 const ventasStore = useVentasStore();
 
@@ -260,6 +270,7 @@ const rows = computed(() => {
     cliente: `${x.nombres ?? ""} ${x.apellidos ?? ""}`.trim() || "—",
     identidad: x.identidad ?? "",
     codigo: x.cod ?? x.codigo ?? "",
+    slug: x.slug ?? "",
     total: Number(x.total ?? 0),
     saldo: Number(x.saldo_actual ?? x.saldo ?? 0),
     // ✅ REGLA: estado 1 = al día, 2 = mora
@@ -313,172 +324,63 @@ watch(tabId, (n, o) => {
 <style scoped>
 .ventas-wrap {
   width: 100%;
-  padding: 18px;
+  max-width: 100%;
+  min-width: 0;
+  padding: clamp(10px, 2vw, 18px);
+  overflow-x: hidden;
 }
 
-.ventas-head {
+/* TOPBAR */
+.topbar {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 14px;
   margin-bottom: 14px;
+  width: 100%;
 }
 
-.title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, rgba(13, 110, 253, 0.16), rgba(111, 66, 193, 0.12));
-  border: 1px solid rgba(13, 110, 253, 0.18);
+.top-left {
+  min-width: 0;
 }
 
-.txt .h1 {
-  font-size: 18px;
-  font-weight: 900;
+.top-left .h1 {
+  font-size: clamp(20px, 2.4vw, 28px);
+  font-weight: 950;
   letter-spacing: 0.2px;
-}
-.txt .h2 {
-  font-size: 12px;
-  opacity: 0.78;
+  line-height: 1.1;
+  word-break: break-word;
 }
 
-.tools {
+.top-left .h2 {
+  margin-top: 4px;
+  font-size: clamp(12px, 1.6vw, 14px);
+  font-weight: 700;
+  opacity: 0.72;
+}
+
+.top-right {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-width: 520px;
+  width: min(520px, 100%);
+  min-width: 0;
 }
 
 .search {
   flex: 1;
-  border-radius: 18px;
+  min-width: 0;
 }
 
 .btn-refresh {
+  flex: 0 0 auto;
   background: linear-gradient(135deg, #0d6efd, #7a3df0);
   color: white;
   font-weight: 800;
-  letter-spacing: 0.3px;
   box-shadow: 0 10px 24px rgba(13, 110, 253, 0.25);
 }
 
-.card {
-  overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-}
-
-.table :deep(.v-data-table__th) {
-  font-weight: 900 !important;
-  letter-spacing: 0.2px;
-  background: rgba(13, 110, 253, 0.06);
-}
-
-.table :deep(.v-data-table__tr:hover) {
-  background: rgba(13, 110, 253, 0.05);
-}
-
-.cliente .name {
-  font-weight: 800;
-}
-.cliente .sub {
-  font-size: 12px;
-  opacity: 0.75;
-}
-
-.chip-code {
-  background: rgba(111, 66, 193, 0.10);
-  border: 1px solid rgba(111, 66, 193, 0.18);
-  font-weight: 800;
-}
-
-.money {
-  font-weight: 900;
-}
-
-.saldo-pill {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  padding: 6px 6px;
-  min-width: 150px;
-  border: 1px solid transparent;
-}
-
-.saldo-amount {
-  font-weight: 950;
-}
-
-.saldo-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 800;
-  opacity: 0.9;
-}
-
-.saldo-pill.aldia {
-  background: #1ec31e;
-
-}
-.saldo-pill.mora {
-  background: red;
-}
-
-.chip-status {
-  font-weight: 900;
-}
-.chip-aldia {
-  background: rgba(25, 135, 84, 0.14) !important;
-  color: rgb(18, 120, 72) !important;
-}
-.chip-mora {
-  background: red;
-}
-
-.acts {
-  display: flex;
-  justify-content: flex-end;
-  gap: 2px;
-  opacity: 0.8;
-}
-.table :deep(.v-data-table__tr:hover) .acts {
-  opacity: 1;
-}
-
-.empty {
-  padding: 26px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  opacity: 0.8;
-}
-
-/* responsive */
-@media (max-width: 980px) {
-  .ventas-head {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .tools {
-    min-width: unset;
-  }
-}
-@media (max-width: 1100px) {
-  .topbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .top-right {
-    min-width: unset;
-  }
-  .stats {
-    grid-template-columns: 1fr;
-  }
-}
+/* STATS */
 .stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -492,10 +394,11 @@ watch(tabId, (n, o) => {
 }
 
 .stat-inner {
-  padding: 14px 14px;
+  padding: 14px;
   display: flex;
   gap: 12px;
   align-items: center;
+  min-width: 0;
 }
 
 .stat-ico {
@@ -505,6 +408,7 @@ watch(tabId, (n, o) => {
   display: grid;
   place-items: center;
   color: #0b1320;
+  flex: 0 0 auto;
 }
 
 .stat-body {
@@ -525,12 +429,12 @@ watch(tabId, (n, o) => {
   align-items: baseline;
   gap: 10px;
   margin-top: 2px;
+  flex-wrap: wrap;
 }
 
 .stat-num {
-  font-size: 24px;
+  font-size: clamp(22px, 3vw, 28px);
   font-weight: 950;
-  letter-spacing: 0.2px;
 }
 
 .stat-pill {
@@ -547,13 +451,15 @@ watch(tabId, (n, o) => {
   opacity: 0.8;
 }
 
-/* themes */
+/* STAT COLORS */
 .stat-all {
   background: linear-gradient(135deg, rgba(13, 110, 253, 0.12), rgba(122, 61, 240, 0.10));
 }
+
 .stat-all .stat-ico {
   background: rgba(13, 110, 253, 0.18);
 }
+
 .stat-all .stat-pill {
   background: rgba(13, 110, 253, 0.16);
 }
@@ -561,9 +467,11 @@ watch(tabId, (n, o) => {
 .stat-mora {
   background: linear-gradient(135deg, rgba(255, 193, 7, 0.16), rgba(220, 53, 69, 0.10));
 }
+
 .stat-mora .stat-ico {
   background: rgba(220, 53, 69, 0.16);
 }
+
 .stat-mora .stat-pill {
   background: rgba(220, 53, 69, 0.14);
 }
@@ -571,42 +479,191 @@ watch(tabId, (n, o) => {
 .stat-aldia {
   background: linear-gradient(135deg, rgba(25, 135, 84, 0.16), rgba(32, 201, 151, 0.10));
 }
+
 .stat-aldia .stat-ico {
   background: rgba(25, 135, 84, 0.16);
 }
+
 .stat-aldia .stat-pill {
   background: rgba(25, 135, 84, 0.14);
 }
-.top-left .h2 {
-  margin-top: 4px;
-  font-size: 13px;
-  font-weight: 700;
-  opacity: 0.72;
+
+/* TABLE CARD */
+.card {
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  max-width: 100%;
 }
 
-.top-right {
+/* permite scroll horizontal solo en la tabla si no cabe */
+.card :deep(.v-table__wrapper) {
+  overflow-x: auto;
+}
+
+/* evita que la tabla rompa el layout */
+.card :deep(table) {
+  min-width: 760px;
+}
+
+.card :deep(.v-data-table__th) {
+  font-weight: 900 !important;
+  letter-spacing: 0.2px;
+  background: rgba(13, 110, 253, 0.06);
+  white-space: nowrap;
+}
+
+.card :deep(.v-data-table__tr:hover) {
+  background: rgba(13, 110, 253, 0.05);
+}
+
+.cliente {
+  min-width: 180px;
+}
+
+.cliente .name {
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.cliente .sub {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.money {
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.saldo-pill {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 7px 8px;
+  min-width: 130px;
+  border: 1px solid transparent;
+}
+
+.saldo-amount {
+  font-weight: 950;
+  white-space: nowrap;
+}
+
+.saldo-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  opacity: 0.95;
+  white-space: nowrap;
+}
+
+.saldo-pill.aldia {
+  background: #1ec31e;
+}
+
+.saldo-pill.mora {
+  background: red;
+}
+
+.acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  opacity: 0.8;
+}
+
+.card :deep(.v-data-table__tr:hover) .acts {
+  opacity: 1;
+}
+
+.empty {
+  padding: 26px;
   display: flex;
   align-items: center;
   gap: 10px;
-  min-width: 520px;
+  opacity: 0.8;
 }
 
-.search {
-  flex: 1;
-  border-radius: 18px;
-}
-.topbar {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 14px;
+/* TABLET */
+@media (max-width: 1100px) {
+  .topbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .top-right {
+    width: 100%;
+  }
+
+  .stats {
+    grid-template-columns: repeat(3, minmax(180px, 1fr));
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .stat-card {
+    min-width: 180px;
+  }
 }
 
-.top-left .h1 {
-  font-size: 24px;
-  font-weight: 950;
-  letter-spacing: 0.2px;
-  line-height: 1.1;
+/* MOBILE */
+@media (max-width: 700px) {
+  .ventas-wrap {
+    padding: 10px;
+  }
+
+  .top-right {
+    gap: 8px;
+  }
+
+  .stats {
+    grid-template-columns: 1fr;
+    overflow-x: visible;
+  }
+
+  .stat-card {
+    min-width: 0;
+  }
+
+  .stat-inner {
+    padding: 12px;
+  }
+
+  .stat-ico {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+  }
+
+  .card {
+    border-radius: 12px;
+  }
+
+  .card :deep(table) {
+    min-width: 720px;
+  }
+
+  .saldo-pill {
+    min-width: 120px;
+  }
+}
+
+/* MOBILE MUY PEQUEÑO */
+@media (max-width: 420px) {
+  .top-right {
+    flex-direction: row;
+  }
+
+  .btn-refresh {
+    width: 46px;
+    height: 46px;
+  }
+
+  .card :deep(table) {
+    min-width: 680px;
+  }
 }
 </style>

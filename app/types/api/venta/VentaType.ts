@@ -6,6 +6,7 @@ import type {SucursalType} from "@/types/api/SucursalType";
 
 export type VentaType = {
     id: number,
+    slug: string,
     tipo_venta: TipoVenta,
     cod: string,
     cliente_id: number,
