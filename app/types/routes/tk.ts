@@ -27,6 +27,7 @@ export const TKRoutes = {
     task_group: 'tk/task/group',
     task_group_mis_grupos: 'tk/task/mis-grupos',
     task_group_add_task: 'tk/task/agregar-tarea',
+    task_group_add_user: 'tk/task/group/agregar-usuario',
     comment: 'tk/task/comment',
     attachment: 'tk/task/attachment'
 }

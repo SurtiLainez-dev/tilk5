@@ -2,7 +2,13 @@
 import { defineStore } from 'pinia'
 // @ts-ignore
 import { ref } from 'vue'
-import {TKProjetsInboxResType, TKTaskProjectType, TKTasksInboxResType, TKTaskType} from "@apptypes/tk/TKType";
+import {
+    TKProjetsInboxResType,
+    TKTaskGrupoType,
+    TKTaskProjectType,
+    TKTasksInboxResType,
+    TKTaskType
+} from "@apptypes/tk/TKType";
 import {TKRoutes} from "@apptypes/routes/tk";
 import { useUiStore } from "@/store/ui"
 import { useTkSound } from '@/composables/useTkSound'
@@ -27,6 +33,7 @@ export enum VistaTaskInboxEnum {
     new_plantilla = 'new_plantilla',
     new_recordatorio = 'new_recordatorio',
     new_group = 'new_group',
+    grupo = 'grupo'
 
 }
 export enum VistaProjectEnum {
@@ -58,6 +65,8 @@ export const useTKStore = defineStore('tk', () => {
     const Projects     = ref<TKProjetsInboxResType[]>([]);
     const Project      = ref<TKTaskProjectType | null>(null)
     const Grupos       = ref([]);
+    const Grupo        = ref<TKTaskGrupoType>(null)
+    const DetalleGrupo = ref(null);
     const Task         = ref<TKTaskType>(null)
     const Tasks        = ref<TKTasksInboxResType[]>([]);
     const loadProject  = ref(false);
@@ -134,6 +143,25 @@ export const useTKStore = defineStore('tk', () => {
         } finally {
             useUi.setLoadGlobal(false);
             loadProject.value = false;
+        }
+    }
+    const fetchGrupo = async (id:number)=>{
+        const ruta = TKRoutes.task_group+'/'+id;
+        useUi.setLoadGlobal(true);
+        try{
+            // @ts-ignore
+            const { data } = await $api.get(ruta)
+            Grupo.value = data.grupo;
+            DetalleGrupo.value = data;
+        }catch (e:any){
+            const msg =
+                e?.response?.data?.message ||
+                "Hubo un error al cargar la tarea"
+
+            useUi.notify(msg, "error")
+            throw e
+        }finally {
+            useUi.setLoadGlobal(false);
         }
     }
     const fetchTask = async (id:number)=>{
@@ -218,6 +246,8 @@ export const useTKStore = defineStore('tk', () => {
         TaskCreated,
         ProjectCreator,
         Grupos,
+        Grupo,
+        DetalleGrupo,
         setVistaPrincipal,
         setVistaEspacio,
         getInbox,
@@ -226,5 +256,6 @@ export const useTKStore = defineStore('tk', () => {
         fetchTask,
         setVistaProject,
         initRealtime,
+        fetchGrupo,
     }
 })

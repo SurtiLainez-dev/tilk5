@@ -79,11 +79,39 @@ export const TKTaskGrupoService = () =>{
             useUi.setLoadGlobal(false)
         }
     }
+    const agregarUsuarioAGrupo = async (form: AddUserToGroupForm) => {
+        const url = TKRoutes.task_group_add_user
 
+        useUi.setLoadGlobal(true)
 
+        try {
+            // @ts-ignore
+            const { data } = await $api.post(url, form)
+            useUi.notify(data?.message || 'Usuario agregado al grupo exitosamente', 'success')
+
+            return data
+        } catch (e: any) {
+            const msg =
+                e?.response?.data?.message ||
+                'Hubo un error al agregar el usuario al grupo'
+
+            useUi.notify(msg, 'error')
+            throw e
+        } finally {
+            useUi.setLoadGlobal(false)
+        }
+    }
     return{
         saveTaskGrupo,
         getMisGrupos,
-        agregarTareaAGrupo
+        agregarTareaAGrupo,
+        agregarUsuarioAGrupo
     }
+}
+
+type AddUserToGroupForm = {
+    t_k_task_grupo_id: number
+    user_id: number
+    rol?: 'RESPONSABLE' | 'PARTICIPANTE'
+    es_responsable?: boolean
 }

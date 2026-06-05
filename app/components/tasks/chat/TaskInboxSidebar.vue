@@ -44,7 +44,7 @@
 
         <v-btn
             icon="mdi-format-list-bulleted"
-            v-if="vista === 'index'"
+            v-if="vista === 'index' && admin === 1"
             @click="setVistaPrincipal('admin')"
             variant="text"
             density="comfortable"
@@ -181,7 +181,7 @@ import EspacioTrabajoSidebar from '~/components/tasks/admin/EspacioTrabajoSideba
 import { useTKStore } from '~/store/tk/tk.store'
 
 const tkStore = useTKStore()
-
+const admin = Number(localStorage.getItem("admin"))
 const {
   vista,
   Projects,

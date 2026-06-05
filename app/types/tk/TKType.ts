@@ -241,8 +241,8 @@ export type TKTaskGrupoType = {
     detalle: string,
     uuid: string,
     foto: string | null,
-    task_grupo_cuerpo: TKTaskGrupoCuerpoType[],
-    task_grupo_user: TKTaskGrupoUserType[]
+    task_grupo_cuerpos: TKTaskGrupoCuerpoType[],
+    task_grupo_users: TKTaskGrupoUserType[]
 }
 
 export type TKTaskGrupoCuerpoType = {
@@ -250,7 +250,7 @@ export type TKTaskGrupoCuerpoType = {
     t_k_task_id: number,
     t_k_task_grupo_id: number,
     task_grupo: TKTaskGrupoType
-
+    task: TKTaskType
 }
 export type TKTaskGrupoUserType = {
     id?: number,
