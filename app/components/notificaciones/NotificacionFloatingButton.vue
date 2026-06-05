@@ -1,5 +1,5 @@
 <template>
-  <div class="notif-floating-wrapper">
+  <div v-if="mostrarBoton" class="notif-floating-wrapper">
     <v-menu
         v-model="menu"
         location="top end"
@@ -115,6 +115,11 @@ import NotificacionModal from '~/components/notificaciones/NotificacionModal.vue
 
 const router = useRouter()
 const store = useNotificacion()
+const route = useRoute()
+
+const mostrarBoton = computed(() => {
+  return !['/', '/login'].includes(route.path)
+})
 
 const {
   notificacionesOrdenadas,
@@ -180,6 +185,8 @@ const onStorageSync = (event: StorageEvent) => {
 }
 
 onMounted(() => {
+  if (!mostrarBoton.value) return
+
   getNotificaciones()
 
   window.addEventListener('focus', syncNotificaciones)
