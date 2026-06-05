@@ -843,31 +843,42 @@ async function generarPDFConDatos(traspaso: any) {
   const telefono = `${safe(traspaso?.area_telefonica)} ${safe(traspaso?.num_telefono)}`.trim()
   const email = safe(traspaso?.email) || safe(cliente.email)
 
-  const departamento =
-      safe(cliente.departamento) ||
-      safe(cliente?.direccion?.departamento)
+  const coloniaObj = traspaso?.colonia || null
 
-  const municipio =
-      safe(cliente.municipio) ||
-      safe(cliente?.direccion?.municipio)
+  const colonia = safe(coloniaObj?.nombre)
 
-  const barrio =
-      safe(cliente.barrio) ||
-      safe(cliente.colonia) ||
-      safe(cliente?.direccion?.colonia)
+  const ciudad = safe(coloniaObj?.ciudade?.nombres)
 
-  const casa =
-      safe(cliente.numero_casa) ||
-      safe(cliente?.direccion?.numero_casa)
+  const municipio = safe(coloniaObj?.ciudade?.municipio?.nombre)
 
-  const calle =
-      safe(cliente.calle) ||
-      safe(cliente?.direccion?.calle)
+  const departamento = safe(coloniaObj?.ciudade?.municipio?.departamento?.nombre)
 
   /* Página 1 - IP-800 / Datos persona natural */
   check(page1, 39, 510) // Registro
 
   draw(page1, nombre.primerNombre +' '+ nombre.segundoNombre +' ' + nombre.primerApellido+ ' ' + nombre.segundoApellido, 635, 1890, 40)
+  draw(page1, cliente.identidad, 1000, 1800, 40)
+  draw(page1, departamento, 950, 1747, 40)
+  draw(page1, municipio, 1770, 1747, 40)
+  draw(page1, ciudad+' - '+colonia, 925, 1700, 28)
+  draw(page1, ciudad+' - '+colonia, 925, 1700, 28)
+  draw(page1, ' + '+telefono, 770, 1600, 40)
+  draw(page1, email, 680, 1557, 40)
+
+  //motoccieltas
+  console.log("moto")
+  console.log(moto)
+  draw(page1, moto.placa, 650, 2244, 40)
+  draw(page1, moto.remision_articulo.articulo.modelo, 650, 2194, 25)
+  draw(page1, moto.remision_articulo.articulo.marca.nombre, 650, 2150, 25)
+  draw(page1, moto.remision_articulo.articulo.sub_familia_articulo.nombre, 650, 2100, 25)
+  draw(page1, moto.anio, 1200, 2244, 40)
+  draw(page1, moto.color, 1200, 2194, 30)
+  draw(page1, moto.cilindraje, 1200, 2150, 40)
+  draw(page1, moto.chasis, 1955, 2244, 30)
+  draw(page1, moto.motor, 1955, 2194, 30)
+  draw(page1, moto.chasis, 1955, 2150, 30)
+  draw(page1, 'L. '+venta.factura_ventas[0].total, 1955, 2100, 30)
 
   // draw(page1, nombre.primerApellido, 150, 442, 8)
   // draw(page1, nombre.segundoApellido, 415, 442, 8)
@@ -910,32 +921,26 @@ async function generarPDFConDatos(traspaso: any) {
 }
 
 async function descargarPDF() {
-  if (Traspaso?.colonia){
-    try {
-      if (!Traspaso.value) {
-        useUi.notify("No hay datos del traspaso para generar el PDF", "warning")
-        return
-      }
+  if (!Traspaso.value) {
+    useUi.notify("No hay datos del traspaso para generar el PDF", "warning")
+    return
+  }
 
-      const pdfBytes = await generarPDFConDatos(Traspaso.value)
+  // if (!Traspaso.value?.colonia) {
+  //   useUi.notify("El traspaso tiene que tener una dirección para poder generarlo", "warning")
+  //   return
+  // }
 
-      const blob = new Blob([pdfBytes], { type: "application/pdf" })
-      const url = URL.createObjectURL(blob)
+  try {
+    const pdfBytes = await generarPDFConDatos(Traspaso.value)
 
-      window.open(url, "_blank")
+    const blob = new Blob([pdfBytes], { type: "application/pdf" })
+    const url = URL.createObjectURL(blob)
 
-      // const a = document.createElement("a")
-      // a.href = url
-      // a.download = `IP-800-${Traspaso.value?.cod || Traspaso.value?.id || "traspaso"}.pdf`
-      // a.click()
-      //
-      // setTimeout(() => URL.revokeObjectURL(url), 10000)
-    } catch (error: any) {
-      console.error("Error generando PDF:", error)
-      useUi.notify(error?.message || "No fue posible generar el PDF", "error")
-    }
-  }else{
-    useUi.notify("El traspaso tiene que tener una dirección para poder generarlo","warning")
+    window.open(url, "_blank")
+  } catch (error: any) {
+    console.error("Error generando PDF:", error)
+    useUi.notify(error?.message || "No fue posible generar el PDF", "error")
   }
 }
 

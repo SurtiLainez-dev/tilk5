@@ -1,0 +1,343 @@
+<template>
+  <div class="notif-floating-wrapper">
+    <v-menu
+        v-model="menu"
+        location="top end"
+        :close-on-content-click="false"
+    >
+      <template #activator="{ props }">
+        <v-btn
+            v-bind="props"
+            icon
+            size="large"
+            class="notif-btn"
+            :class="{ shake: cantNotificacionesPendientes > 0 }"
+            color="cyan-darken-1"
+        >
+          <v-badge
+              v-if="cantNotificacionesPendientes > 0"
+              :content="cantNotificacionesPendientes"
+              color="red"
+              floating
+          >
+            <v-icon size="28">mdi-bell-ring-outline</v-icon>
+          </v-badge>
+
+          <v-icon v-else size="28">mdi-bell-outline</v-icon>
+        </v-btn>
+      </template>
+
+      <v-card class="notif-panel" elevation="8">
+        <div class="notif-panel-header">
+          <div>
+            <h3>Notificaciones</h3>
+            <p>{{ cantNotificacionesPendientes }} pendientes</p>
+          </div>
+
+          <v-btn
+              icon="mdi-refresh"
+              variant="text"
+              size="small"
+              @click="getNotificaciones"
+          />
+        </div>
+
+        <v-divider />
+
+        <div v-if="loading" class="pa-6 text-center">
+          <v-progress-circular indeterminate color="cyan-darken-1" />
+        </div>
+
+        <div v-else-if="notificacionesOrdenadas.length === 0" class="empty-box">
+          <v-icon size="42">mdi-bell-off-outline</v-icon>
+          <p>No hay notificaciones</p>
+        </div>
+
+        <div v-else class="notif-list">
+          <div
+              v-for="item in notificacionesOrdenadas"
+              :key="item.id"
+              class="notif-item"
+              :class="{ unread: !Number(item.abierta) }"
+              @click="seleccionar(item)"
+          >
+            <div class="notif-icon">
+              <v-icon>
+                {{ Number(item.abierta) ? 'mdi-bell-check-outline' : 'mdi-bell-ring-outline' }}
+              </v-icon>
+            </div>
+
+            <div class="notif-info">
+              <div class="notif-title">
+                {{ item.nombre }}
+              </div>
+
+              <div class="notif-detail">
+                {{ item.detalle_breve || 'Sin detalle' }}
+              </div>
+
+              <div class="notif-date">
+                {{ formatFecha(item.created_at) }}
+              </div>
+            </div>
+
+            <div v-if="!Number(item.abierta)" class="notif-dot" />
+          </div>
+        </div>
+
+        <v-divider />
+
+        <div class="notif-footer">
+          <v-btn
+              block
+              variant="text"
+              disabled
+              color="cyan-darken-1"
+              @click="irPagina"
+          >
+            Ver todas
+          </v-btn>
+        </div>
+      </v-card>
+    </v-menu>
+
+    <NotificacionModal
+        v-model="modal"
+        :notificacion="notificacionSeleccionada"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { storeToRefs } from 'pinia'
+import { useNotificacion, type NotificacionType } from '~/store/notificacion.store'
+import NotificacionModal from '~/components/notificaciones/NotificacionModal.vue'
+
+const router = useRouter()
+const store = useNotificacion()
+
+const {
+  notificacionesOrdenadas,
+  loading,
+  cantNotificacionesPendientes,
+} = storeToRefs(store)
+
+const {
+  getNotificaciones,
+  abrirNotificacion,
+} = store
+
+const menu = ref(false)
+const modal = ref(false)
+const notificacionSeleccionada = ref<NotificacionType | null>(null)
+
+const seleccionar = async (item: NotificacionType) => {
+  await abrirNotificacion(item)
+
+  await getNotificaciones()
+
+  notificacionSeleccionada.value = {
+    ...item,
+    abierta: 1,
+    abierta_at: new Date().toISOString(),
+  }
+
+  modal.value = true
+
+  localStorage.setItem('tk_notificaciones_sync', Date.now().toString())
+}
+
+const irPagina = () => {
+  menu.value = false
+  router.push('/notificaciones')
+}
+
+const formatFecha = (fecha?: string) => {
+  if (!fecha) return ''
+
+  return new Date(fecha).toLocaleString('es-HN', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+const syncNotificaciones = async () => {
+  await getNotificaciones()
+}
+
+const onVisibilityChange = () => {
+  if (!document.hidden) {
+    syncNotificaciones()
+  }
+}
+
+const onStorageSync = (event: StorageEvent) => {
+  if (event.key === 'tk_notificaciones_sync') {
+    syncNotificaciones()
+  }
+}
+
+onMounted(() => {
+  getNotificaciones()
+
+  window.addEventListener('focus', syncNotificaciones)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  window.addEventListener('storage', onStorageSync)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('focus', syncNotificaciones)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  window.removeEventListener('storage', onStorageSync)
+})
+</script>
+
+<style scoped>
+.notif-floating-wrapper {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  z-index: 3000;
+}
+
+.notif-btn {
+  width: 68px;
+  height: 68px;
+  box-shadow: 0 8px 24px rgba(0, 172, 193, 0.35);
+}
+
+.shake {
+  animation: bellShake 1.4s infinite;
+}
+
+@keyframes bellShake {
+  0% { transform: rotate(0); }
+  10% { transform: rotate(12deg); }
+  20% { transform: rotate(-12deg); }
+  30% { transform: rotate(8deg); }
+  40% { transform: rotate(-8deg); }
+  50% { transform: rotate(4deg); }
+  60% { transform: rotate(0); }
+  100% { transform: rotate(0); }
+}
+
+.notif-panel {
+  width: 390px;
+  max-width: calc(100vw - 24px);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.notif-panel-header {
+  padding: 16px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #f3efe8;
+}
+
+.notif-panel-header h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #263238;
+}
+
+.notif-panel-header p {
+  margin: 3px 0 0;
+  color: #607d8b;
+  font-size: 13px;
+}
+
+.notif-list {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.notif-item {
+  display: grid;
+  grid-template-columns: 42px 1fr 10px;
+  gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+  border-bottom: 1px solid #eef1f4;
+  transition: background 0.2s ease;
+}
+
+.notif-item:hover {
+  background: #f8fbfd;
+}
+
+.notif-item.unread {
+  background: #effbff;
+}
+
+.notif-icon {
+  width: 38px;
+  height: 38px;
+  background: #e0f7fa;
+  color: #00acc1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.notif-title {
+  font-weight: 700;
+  color: #263238;
+  font-size: 14px;
+}
+
+.notif-detail {
+  color: #607d8b;
+  font-size: 13px;
+  margin-top: 3px;
+  line-height: 1.3;
+}
+
+.notif-date {
+  color: #9aa6b2;
+  font-size: 11px;
+  margin-top: 5px;
+}
+
+.notif-dot {
+  width: 9px;
+  height: 9px;
+  background: #00acc1;
+  border-radius: 50%;
+  align-self: center;
+}
+
+.empty-box {
+  text-align: center;
+  padding: 34px 18px;
+  color: #8a97a5;
+}
+
+.notif-footer {
+  padding: 8px;
+}
+
+@media (max-width: 700px) {
+  .notif-floating-wrapper {
+    right: 16px;
+    bottom: 16px;
+  }
+
+  .notif-btn {
+    width: 58px;
+    height: 58px;
+  }
+
+  .notif-panel {
+    width: calc(100vw - 24px);
+  }
+
+  .notif-list {
+    max-height: 65vh;
+  }
+}
+</style>

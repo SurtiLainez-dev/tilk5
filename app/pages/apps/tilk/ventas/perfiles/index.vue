@@ -41,10 +41,10 @@
           :items="rows"
           @click:row="(e, { item }) => goInOrNew(e, {
             appKey: 'tilk',
-            path: `/apps/tilk/ventas/perfiles/perfil/${item.id}`,
+            path: `/apps/tilk/ventas/perfiles/perfil/${item.slug}`,
             title: `${item.nombres} ${item.apellidos}`,
             icon: 'mdi-account',
-            params: { clienteId: item.id },
+            params: { clienteId: item.slug },
           })"
           :search="search"
           :headers="headers">

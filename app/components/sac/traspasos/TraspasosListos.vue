@@ -328,7 +328,7 @@ async function crearLote() {
   creatingLote.value = true
 
   try {
-    emit('crear-lote', selectedItems.value)
+    emit('crear-lotes', selectedItems.value)
 
     loteDialog.value = false
   } finally {

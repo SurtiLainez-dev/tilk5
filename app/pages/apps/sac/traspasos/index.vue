@@ -23,12 +23,22 @@
       </v-tabs-window-item>
       <v-tabs-window-item :value="2">
         <v-container fluid>
-          <TraspasosListos  @crear-lote="crearLoteTraspasos" @open-row="goToTraspaso" @reload="loadData" :items="Traspasos || []"/>
+          <TraspasosListos  @crear-lote="crearLoteTraspasosPadre" @open-row="goToTraspaso" @reload="loadData" :items="Traspasos || []"/>
+        </v-container>
+      </v-tabs-window-item>
+      <v-tabs-window-item  :value="3">
+        <v-container fluid>
+          <TraspasosLotes @open-lote="goLote"/>
+        </v-container>
+      </v-tabs-window-item>
+      <v-tabs-window-item :value="4">
+        <v-container fluid>
+          <TraspasosEnviados  @open-row="goToTraspaso" @reload="loadData" :items="Traspasos || []"/>
         </v-container>
       </v-tabs-window-item>
       <v-tabs-window-item :value="8">
         <v-container fluid>
-          <TraspasosRechazados  @crear-lote="crearLoteTraspasos" @open-row="goToTraspaso" @reload="loadData" :items="Traspasos || []"/>
+          <TraspasosRechazados   @open-row="goToTraspaso" @reload="loadData" :items="Traspasos || []"/>
         </v-container>
       </v-tabs-window-item>
     </v-tabs-window>
@@ -45,7 +55,11 @@ import { useGoInOrNew } from "~/composables/useGoInOrNew";
 import {ProcesoTraspasoType} from "@apptypes/response/sac/ProcesoTraspasoResponse";
 import TraspasosListos from "~/components/sac/traspasos/TraspasosListos.vue";
 import TraspasosRechazados from "~/components/sac/traspasos/TraspasosRechazados.vue";
+import { TraspasosService } from "~/services/sac/traspasos/traspasos.service"
+import TraspasosEnviados from "~/components/sac/traspasos/TraspasosEnviados.vue";
+import TraspasosLotes from "~/components/sac/traspasos/TraspasosLotes.vue"
 
+const { crearLoteTraspasos, getDataLotesTraspasos } = TraspasosService()
 const { goInOrNew } = useGoInOrNew();
 const tab = ref(null)
 const tilkStore = useTilkPestanasStore();
@@ -73,8 +87,37 @@ const goToTraspaso = (e:MouseEvent,item: ProcesoTraspasoType)=>{
     params: { traspasoId: item.uuid },
   })
 }
-const crearLoteTraspasos = (items:[]) =>{
-  console.log(items)
+
+const crearLoteTraspasosPadre = async (items: ProcesoTraspasoType[]) => {
+  const ids = items
+      .map((item: any) => Number(item.id))
+      .filter(Boolean)
+
+  if (!ids.length) return
+
+  const res = await crearLoteTraspasos({
+    traspasos: ids,
+    comentario: '',
+    fecha_enviado_bufete: null
+  })
+
+  if (res?.ok) {
+    await loadData()
+    tab.value = 4
+  }
+}
+
+const goLote = (lote: any) => {
+  console.log('Abrir lotes', lote)
+
+
+  goInOrNew(null, {
+    appKey: 'tilk',
+    path: `/apps/sac/traspasos/lotes/${lote.id}`,
+    title: `Lote ${lote.cod}`,
+    icon: 'mdi-package-variant-closed',
+    params: { loteId: lote.id },
+  })
 }
 </script>
 

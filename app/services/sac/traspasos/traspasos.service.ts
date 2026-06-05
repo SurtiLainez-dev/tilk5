@@ -59,10 +59,93 @@ export const TraspasosService = () =>{
         }
     }
 
+    const crearLoteTraspasos = async (payload: {
+        traspasos: number[]
+        comentario?: string
+        fecha_enviado_bufete?: string | null
+    }) => {
+        const url = SacRoutes.traspaso_lotes
+
+        useUi.setLoadGlobal(true)
+
+        try {
+            // @ts-ignore
+            const { data } = await $api.post(url, payload)
+
+            if (!data?.ok) {
+                useUi.notify(data?.message || 'No fue posible crear el lotes', 'error')
+                return null
+            }
+
+            useUi.notify(data?.message || 'Lote creado correctamente', 'success')
+            return data
+        } catch (error: any) {
+            useUi.notify(
+                error?.response?.data?.message || 'Hubo un error al crear el lotes',
+                'error'
+            )
+            return null
+        } finally {
+            useUi.setLoadGlobal(false)
+        }
+    }
+
+    const getDataLotesTraspasos = async () => {
+        const url = SacRoutes.traspaso_lotes
+
+        useUi.setLoadGlobal(true)
+
+        try {
+            // @ts-ignore
+            const { data } = await $api.get(url)
+
+            return data
+        } catch (error: any) {
+            useUi.notify(
+                error?.response?.data?.message || 'No fue posible cargar los lotes',
+                'error'
+            )
+
+            return {
+                ok: false,
+                lotes: []
+            }
+        } finally {
+            useUi.setLoadGlobal(false)
+        }
+    }
+
+    const getDataLoteTraspaso = async (id: string | number) => {
+        const url = `${SacRoutes.traspaso_lotes}/${id}`
+
+        useUi.setLoadGlobal(true)
+
+        try {
+            // @ts-ignore
+            const { data } = await $api.get(url)
+            return data
+        } catch (error: any) {
+            useUi.notify(
+                error?.response?.data?.message || 'No fue posible cargar el lotes',
+                'error'
+            )
+
+            return {
+                ok: false,
+                lote: null
+            }
+        } finally {
+            useUi.setLoadGlobal(false)
+        }
+    }
+
     return{
         getDataTraspasos,
         getDataTraspaso,
         switchEstadoTraspaso,
-        submitUpdateDireccionOnTraspaso
+        submitUpdateDireccionOnTraspaso,
+        crearLoteTraspasos,
+        getDataLotesTraspasos,
+        getDataLoteTraspaso
     }
 }

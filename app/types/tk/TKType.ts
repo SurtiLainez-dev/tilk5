@@ -235,3 +235,27 @@ export enum TKTaskUserRolEnum{
     OBSERVADOR = 'OBSERVADOR',
     AUDITOR = 'AUDITOR'
 }
+export type TKTaskGrupoType = {
+    id: number,
+    nombre: string,
+    detalle: string,
+    uuid: string,
+    foto: string | null,
+    task_grupo_cuerpo: TKTaskGrupoCuerpoType[],
+    task_grupo_user: TKTaskGrupoUserType[]
+}
+
+export type TKTaskGrupoCuerpoType = {
+    id?: number,
+    t_k_task_id: number,
+    t_k_task_grupo_id: number,
+    task_grupo: TKTaskGrupoType
+
+}
+export type TKTaskGrupoUserType = {
+    id?: number,
+    user_id: number,
+    t_k_task_id: number,
+    user: UserType,
+    task_grupo: TKTaskGrupoType
+}

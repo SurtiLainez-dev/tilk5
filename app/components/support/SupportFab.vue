@@ -148,7 +148,6 @@ const sendTicket = () => {
     fecha: new Date().toISOString(),
   };
 
-  console.log("📨 Ticket soporte:", payload);
 
   dialog.value = false;
   titulo.value = "";

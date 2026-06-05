@@ -90,6 +90,16 @@ onMounted(() => {
   initRealtime()
 })
 const apps: LauncherApp[] = [
+  // {
+  //   key: "notificaciones",
+  //   title: "Notificaciones",
+  //   icon: "mdi-bell",
+  //   description: `${2} pendientes de ${10}`,
+  //   color: "red",
+  //   params: { path: "/apps/notificaciones" },
+  //   disable: false,
+  //   external_window: false,
+  // },
   {
     key: "tilk",
     title: "Tilk",

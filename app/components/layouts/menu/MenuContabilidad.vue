@@ -64,7 +64,7 @@ const open = (key: string)=> {
   const map: Record<string, { to: string; title: string }> = {
     "contabilidad:ventas:ajustes":          { to: "/apps/contabilidad/cuentas/ajustes",      title: "Contabilidad - Ajuste de Cuentas" },
     "contabilidad:ventas:nuevo_ajuste":     { to: "/apps/contabilidad/cuentas/nuevo_ajuste", title: "Contabilidad - Nuevo Ajuste de Cuenta" },
-    // "contabilidad:ventas:ajuste":           { to: "/apps/contabilidad/cuentas/ajustes", title: "Contabilidad - Busqueda Profunda de Ajuste de Cuenta" },
+    "contabilidad:articulos":               { to: "/apps/contabilidad/articulos/gestiones",  title: "Contabilidad - Gestiones con el Inventario" },
   };
 
   const item = map[key];

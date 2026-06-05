@@ -2,30 +2,76 @@
   <div class="task-sidebar">
     <div class="task-sidebar-toolbar">
       <div class="user-box">
-        {{usuario}}
+        {{ usuario }}
       </div>
 
       <div class="toolbar-icons">
-        <v-btn icon="mdi-reload" @click="getInbox" variant="text" density="comfortable" />
-        <v-btn icon="mdi-card-plus" variant="text" @click="setVistaInbox('new_recordatorio')" density="comfortable" />
-        <v-btn icon="mdi-plus" variant="text" @click="setVistaInbox('new_task')" density="comfortable" />
-        <v-btn icon="mdi-home-outline" @click="setVistaPrincipal('index')" variant="text" density="comfortable" />
-        <v-btn icon="mdi-format-list-bulleted" @click="setVistaPrincipal('admin')" variant="text" density="comfortable" />
-<!--        <v-btn icon="mdi-square-edit-outline" variant="text" density="comfortable" />-->
-<!--        <v-btn icon="mdi-dots-vertical" variant="text" density="comfortable" />-->
+        <v-btn
+            icon="mdi-reload"
+            @click="getInbox"
+            variant="text"
+            density="comfortable"
+        />
+
+        <v-btn
+            icon="mdi-card-plus"
+            variant="text"
+            @click="setVistaInbox('new_recordatorio')"
+            density="comfortable"
+        />
+
+        <v-btn
+            icon="mdi-plus"
+            variant="text"
+            @click="setVistaInbox('new_task')"
+            density="comfortable"
+        />
+
+        <v-btn
+            icon="mdi-checkbox-marked-circle-plus-outline"
+            variant="text"
+            @click="setVistaInbox('new_group')"
+            density="comfortable"
+        />
+
+        <v-btn
+            icon="mdi-home-outline"
+            v-if="vista === 'admin'"
+            @click="setVistaPrincipal('index')"
+            variant="text"
+            density="comfortable"
+        />
+
+        <v-btn
+            icon="mdi-format-list-bulleted"
+            v-if="vista === 'index'"
+            @click="setVistaPrincipal('admin')"
+            variant="text"
+            density="comfortable"
+        />
       </div>
     </div>
+
     <div class="task-sidebar-body">
-      <div v-if="vista === 'index'">
+      <div v-if="vista === 'index'" class="sidebar-scroll-content">
+
         <div class="section-header-top">
           <div>
-            <div class="section-title">Área de Trábajo</div>
-            <div class="section-subtitle">Proyectos y Tareas Asignados</div>
+            <div class="section-title">
+              Área de Trabajo
+            </div>
+
+            <div class="section-subtitle">
+              Proyectos, Grupos y Tareas Asignadas
+            </div>
           </div>
 
           <div class="section-actions">
-            <v-btn icon="mdi-bell-off-outline" variant="text" density="comfortable" />
-<!--            <v-btn icon="mdi-account-plus-outline" variant="text" density="comfortable" />-->
+            <v-btn
+                icon="mdi-bell-off-outline"
+                variant="text"
+                density="comfortable"
+            />
           </div>
         </div>
 
@@ -40,34 +86,85 @@
               class="dark-search"
           />
         </div>
-        <TaskInboxSidebarSection title="Proyectos">
+
+        <TaskInboxSidebarSection
+            v-if="Projects.length"
+            title="Proyectos"
+        >
           <TaskInboxListItem
               v-for="item in Projects"
-              :key="item.id"
+              :key="'project-' + item.id"
               :item="item"
               :active="item.id === activeId"
               mode="dark"
               type="project"
-              @select-project="$emit('select', {id:item.id, type:'project'})"
-              @select-task="$emit('select', {id:$event.task.id, type:'task'})"
+              @select-project="
+              $emit('select', {
+                id: item.id,
+                type: 'project'
+              })
+            "
+              @select-task="
+              $emit('select', {
+                id: $event.task.id,
+                type: 'task'
+              })
+            "
           />
         </TaskInboxSidebarSection>
 
-        <TaskInboxSidebarSection title="Tareas">
+        <!-- GRUPOS -->
+        <TaskInboxSidebarSection
+            v-if="Grupos.length"
+            title="Grupos"
+        >
+          <TaskInboxListItem
+              v-for="item in Grupos"
+              :key="'grupo-' + item.id"
+              :item="item"
+              :active="item.id === activeId"
+              mode="dark"
+              type="grupo"
+              @select-project="
+              $emit('select', {
+                id: item.id,
+                type: 'grupo'
+              })
+            "
+              @select-task="
+              $emit('select', {
+                id: $event.task.id,
+                type: 'task'
+              })
+            "
+          />
+        </TaskInboxSidebarSection>
+
+        <!-- TAREAS SUELTAS -->
+        <TaskInboxSidebarSection
+            v-if="tasksSinProyecto.length"
+            title="Tareas"
+        >
           <TaskInboxListItem
               v-for="item in tasksSinProyecto"
-              :key="item.id"
+              :key="'task-' + item.id"
               :item="item"
               type="task"
               :active="item.id === activeId"
               mode="dark"
-              @select-project="$emit('select', {id:item.id, type:'task'})"
+              @select-project="
+              $emit('select', {
+                id: item.id,
+                type: 'task'
+              })
+            "
           />
         </TaskInboxSidebarSection>
+
       </div>
 
       <div v-else-if="vista === 'admin'">
-        <EspacioTrabajoSidebar/>
+        <EspacioTrabajoSidebar />
       </div>
     </div>
   </div>
@@ -75,71 +172,88 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
+
 import TaskInboxListItem from './TaskInboxListItem.vue'
 import TaskInboxSidebarSection from './TaskInboxSidebarSection.vue'
-import EspacioTrabajoSidebar from "~/components/tasks/admin/EspacioTrabajoSidebar.vue";
-import {useTKStore} from "@/store/tk/tk.store";
+import EspacioTrabajoSidebar from '~/components/tasks/admin/EspacioTrabajoSidebar.vue'
 
+import { useTKStore } from '~/store/tk/tk.store'
 
-import { storeToRefs } from 'pinia'
-import {useUiStore} from "~/store/ui";
 const tkStore = useTKStore()
-const { vista, Projects, Tasks } = storeToRefs(tkStore)
-const { setVistaPrincipal, getInbox , setVistaInbox} = tkStore
-const usuario = localStorage.getItem("usuario")
-const useUi = useUiStore();
-const openProject = (project: any) => {
-  console.log("proyecto", project)
-}
 
-const openTask = (payload: { project: any; task: any }) => {
-  console.log("proyecto", payload.project)
-  console.log("tarea", payload.task)
-}
+const {
+  vista,
+  Projects,
+  Tasks,
+  Grupos
+} = storeToRefs(tkStore)
+
+const {
+  setVistaPrincipal,
+  getInbox,
+  setVistaInbox
+} = tkStore
+
+const usuario =
+    process.client
+        ? localStorage.getItem('usuario')
+        : ''
 
 const props = defineProps<{
-  items: any[]
   activeId: number
 }>()
-const tasksSinProyecto = computed(() => {
-  return Tasks.value.filter((item: any) => !item.project_id)
-})
+
 defineEmits<{
-  (e: 'select', id: number, type: 'project' | 'task'): void
+  (
+      e: 'select',
+      payload: {
+        id: number
+        type: 'project' | 'task' | 'grupo'
+      }
+  ): void
 }>()
 
-const channelItems = computed(() =>
-    props.items.filter((x) => x.group === 'channels')
-)
-
-const directItems = computed(() =>
-    props.items.filter((x) => x.group !== 'channels')
-)
+const tasksSinProyecto = computed(() => {
+  return Tasks.value.filter(
+      (item: any) => !item.project_id
+  )
+})
 </script>
 
 <style scoped>
 .task-sidebar {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  height: 100vh;
+  max-height: 100vh;
+
   background: #2a3040;
   color: #d8dde7;
+
   border-right: 1px solid rgba(255, 255, 255, 0.06);
+  overflow: hidden;
 }
 
 .task-sidebar-toolbar {
   height: 72px;
+  min-height: 72px;
+
   padding: 0 16px;
+
   display: flex;
   align-items: center;
   justify-content: space-between;
+
   background: #272d3a;
+
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .user-box {
   display: flex;
   align-items: center;
+  font-weight: 600;
 }
 
 .toolbar-icons {
@@ -154,12 +268,19 @@ const directItems = computed(() =>
 
 .task-sidebar-body {
   flex: 1;
+  min-height: 0;
+
   overflow-y: auto;
-  padding-bottom: 12px;
+  overflow-x: hidden;
+}
+
+.sidebar-scroll-content {
+  padding-bottom: 40px;
 }
 
 .section-header-top {
   padding: 18px 18px 10px;
+
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -168,7 +289,7 @@ const directItems = computed(() =>
 .section-title {
   font-size: 20px;
   font-weight: 800;
-  color: #ffffff;
+  color: white;
 }
 
 .section-subtitle {
@@ -207,5 +328,49 @@ const directItems = computed(() =>
 .dark-search :deep(input::placeholder) {
   color: #a7b0bf !important;
   opacity: 1;
+}
+
+@media (max-width: 960px) {
+  .section-title {
+    font-size: 18px;
+  }
+
+  .task-sidebar-toolbar {
+    padding: 0 10px;
+  }
+}
+
+.task-sidebar-body {
+  flex: 1;
+  min-height: 0;
+
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,.18) transparent;
+}
+
+/* Chrome / Edge */
+.task-sidebar-body::-webkit-scrollbar {
+  width: 8px;
+}
+
+.task-sidebar-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.task-sidebar-body::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,.15);
+  border-radius: 20px;
+  transition: all .2s ease;
+}
+
+.task-sidebar-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(255,255,255,.30);
+}
+
+.task-sidebar-body::-webkit-scrollbar-corner {
+  background: transparent;
 }
 </style>

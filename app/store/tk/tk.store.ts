@@ -5,6 +5,8 @@ import { ref } from 'vue'
 import {TKProjetsInboxResType, TKTaskProjectType, TKTasksInboxResType, TKTaskType} from "@apptypes/tk/TKType";
 import {TKRoutes} from "@apptypes/routes/tk";
 import { useUiStore } from "@/store/ui"
+import { useTkSound } from '@/composables/useTkSound'
+import {useNotificacion} from "~/store/notificacion.store";
 
 export enum VistaPrincipalesTaskEnum {
     index = 'index',
@@ -23,7 +25,9 @@ export enum VistaTaskInboxEnum {
     task = 'task',
     new_task = 'new_task',
     new_plantilla = 'new_plantilla',
-    new_recordatorio = 'new_recordatorio'
+    new_recordatorio = 'new_recordatorio',
+    new_group = 'new_group',
+
 }
 export enum VistaProjectEnum {
     index = 'index',
@@ -53,6 +57,7 @@ export const useTKStore = defineStore('tk', () => {
     const vistaProject  = ref<VistaProjectEnum>(VistaProjectEnum.index);
     const Projects     = ref<TKProjetsInboxResType[]>([]);
     const Project      = ref<TKTaskProjectType | null>(null)
+    const Grupos       = ref([]);
     const Task         = ref<TKTaskType>(null)
     const Tasks        = ref<TKTasksInboxResType[]>([]);
     const loadProject  = ref(false);
@@ -64,6 +69,9 @@ export const useTKStore = defineStore('tk', () => {
     const ProjectCreator = ref<number | null>(null);
     const ProjectResponsable = ref<number | null>(null)
     const { $api, $echo }     = useNuxtApp()
+    const { playSound } = useTkSound();
+    const notificacionStore = useNotificacion()
+
     const setVistaPrincipal = (value: VistaPrincipalesTaskEnum) => {
         vista.value = value
         if (value === VistaPrincipalesTaskEnum.index)
@@ -87,6 +95,7 @@ export const useTKStore = defineStore('tk', () => {
             const { data } = await $api.get(ruta)
             Projects.value = data.projects;
             Tasks.value    = data.tasks;
+            Grupos.value   = data.grupos;
             useUi.notify("Inbox cargado", "success")
 
             return data
@@ -171,7 +180,12 @@ export const useTKStore = defineStore('tk', () => {
                     await fetchTask(e.task_id)
                 }else if (e.project_id && e.type === 'new_project'){
                     await getInbox();
-
+                }else if (e.type === 'notificacion' && !e.project_id && !e.task_id){
+                    playSound('notification')
+                    setTimeout(async () => {
+                        await notificacionStore.getNotificaciones()
+                        localStorage.setItem('tk_notificaciones_sync', Date.now().toString())
+                    }, 700)
                 }
             })
     }
@@ -203,6 +217,7 @@ export const useTKStore = defineStore('tk', () => {
         TaskAssined,
         TaskCreated,
         ProjectCreator,
+        Grupos,
         setVistaPrincipal,
         setVistaEspacio,
         getInbox,

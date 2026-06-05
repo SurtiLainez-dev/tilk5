@@ -4,7 +4,14 @@
       <div class="tilk-topbar-inner">
 
         <div class="brand">
-          <v-icon size="18" class="mr-2">mdi-view-dashboard</v-icon>
+          <button
+              type="button"
+              class="hero-left hero-left--button"
+              @click="toggleLeftDrawer"
+              aria-label="Abrir menú lateral"
+          >
+            <v-icon size="18" class="mr-2">mdi-view-dashboard</v-icon>
+          </button>
           <span class="brand-title">Contabilidad</span>
         </div>
         <div class="menus">
@@ -27,6 +34,7 @@
 <script setup lang="ts">
 import MenuContabilidad from "@/components/layouts/menu/MenuContabilidad.vue";
 import { useRouter } from "vue-router";
+import {useUiStore} from "~/store/ui";
 
 defineProps<{ tabId: string }>();
 const router = useRouter();
@@ -42,6 +50,10 @@ function open(key: string) {
   if (to) router.push(to);
 }
 
+const useUi = useUiStore();
+const toggleLeftDrawer = () =>{
+  useUi.setSide();
+}
 </script>
 
 <style scoped>

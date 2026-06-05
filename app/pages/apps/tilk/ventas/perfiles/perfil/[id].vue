@@ -1,10 +1,23 @@
 <template>
-  <div class="pa-4">
+  <div class="pa-4 cliente-page">
+    <!-- BOTÓN REGRESAR -->
+    <div class="mb-3">
+      <v-btn
+          variant="tonal"
+          color="primary"
+          rounded="xl"
+          prepend-icon="mdi-arrow-left"
+          class="btn-regresar"
+          @click="regresarPerfiles"
+      >
+        Regresar a perfiles
+      </v-btn>
+    </div>
+
     <div v-if="st.loading">Cargando perfil...</div>
     <div v-else-if="st.error" class="text-red">{{ st.error }}</div>
 
     <div v-else-if="perfil">
-
       <ClienteProfileHeaderCard
           :cliente="perfil"
           v-model:active="active"
@@ -13,14 +26,64 @@
       />
 
       <div class="mt-4">
-        <ClienteInfo v-if="active === 'info'" :cliente="perfil"/>
-        <DireccionesCliente v-if="active === 'direcciones'" :perfil="perfil"/>
-        <ClienteAgendaTelefonica v-if="active === 'agenda'" :perfil="perfil"/>
-        <ClienteBibliotecaDigital v-if="active === 'documentos'" :cliente="perfil"/>
+        <ClienteInfo v-if="active === 'info'" :cliente="perfil" />
+        <DireccionesCliente v-if="active === 'direcciones'" :perfil="perfil" />
+        <ClienteAgendaTelefonica v-if="active === 'agenda'" :perfil="perfil" />
+        <ClienteBibliotecaDigital v-if="active === 'documentos'" :cliente="perfil" />
         <ClienteRegistroActualizaciones v-if="active === 'registros_datos'" :cliente="perfil"/>
-        <ClienteInventario v-if="active === 'inventario'" :cliente="perfil"/>
+        <ClienteCarritosCompra
+            v-if="active === 'carritos'"
+            :carritos="carritos"
+            @ver-carrito="verCarrito"
+            @editar-nombre="abrirEditarNombreCarrito"
+        />
+        <ClienteInventario
+            v-if="active === 'inventario'"
+            :cliente="perfil"
+            :carritos-abiertos="carritosAbiertos"
+            @ver-articulo="verArticulo"
+            @agregar-carrito-nuevo="crearCarritoNuevoConArticulo"
+            @agregar-carrito-existente="agregarArticuloCarritoExistente"
+        />
       </div>
+
+      <v-dialog v-model="dialogEditarCarrito" max-width="420">
+        <v-card class="rounded-xl">
+          <v-card-title class="d-flex align-center ga-2">
+            <v-icon icon="mdi-pencil-outline" />
+            <span>Editar nombre del carrito</span>
+          </v-card-title>
+
+          <v-card-text>
+            <v-text-field
+                v-model="nombreCarritoEditando"
+                label="Nombre del carrito"
+                variant="outlined"
+                density="comfortable"
+                hide-details
+            />
+          </v-card-text>
+
+          <v-card-actions>
+            <v-spacer />
+
+            <v-btn variant="text" @click="dialogEditarCarrito = false">
+              Cancelar
+            </v-btn>
+
+            <v-btn
+                color="primary"
+                variant="flat"
+                :disabled="!nombreCarritoEditando"
+                @click="guardarNombreCarrito"
+            >
+              Guardar
+            </v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
     </div>
+
 
     <div v-else>
       No hay datos
@@ -29,55 +92,187 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watchEffect } from "vue";
-import { useRoute } from "vue-router";
+import { computed, ref, watch, watchEffect } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import {CarritoCompraService} from "~/services/ventas/carritocompra.service";
 import ClienteProfileHeaderCard from "@/components/tilk/perfiles/ClienteProfileHeaderCard.vue";
 import ClienteInfo from "@/components/tilk/perfiles/ClienteInfo.vue";
 import DireccionesCliente from "@/components/tilk/perfiles/DireccionesCliente.vue";
 import ClienteAgendaTelefonica from "@/components/tilk/perfiles/ClienteAgendaTelefonica.vue";
 import ClienteBibliotecaDigital from "@/components/tilk/perfiles/ClienteBibliotecaDigital.vue";
-import { useTabsStore } from "@/store/tabs.store";
-import { useTilkPestanasStore } from "@/store/tilk.store";
 import ClienteRegistroActualizaciones from "@/components/tilk/perfiles/ClienteRegistroActualizaciones.vue";
 import ClienteInventario from "@/components/tilk/perfiles/ClienteInventario.vue";
+import ClienteCarritosCompra from "@/components/tilk/perfiles/ClienteCarritosCompra.vue";
 
+import { useTabsStore } from "@/store/tabs.store";
+import { useTilkPestanasStore } from "@/store/tilk.store";
+import {useUiStore} from "~/store/ui";
 
 const route = useRoute();
+const router = useRouter();
+const useCarritoCompra = CarritoCompraService()
 const tabs = useTabsStore();
 const tilk = useTilkPestanasStore();
+const dialogEditarCarrito = ref(false);
+const carritoEditando = ref<any | null>(null);
+const nombreCarritoEditando = ref("");
 
-// 1) tabId = pestaña activa (tu sistema)
 const tabId = computed(() => tabs.activeId);
 
-// 2) id desde la ruta
-const id = computed(() => Number(route.params.id));
+const id = computed(() => String(route.params.id || ""));
 
-// 3) payload para tu registry
-const payload = computed(() => ({ id: id.value }));
+const payload = computed(() => ({
+  id: id.value,
+}));
 
-// 4) estado cacheado
-const st = computed(() => tilk.getState(tabId.value, "perfiles_id", payload.value));
-const perfil = computed(() => st.value.data); // aquí debe ser ClienteType
+const st = computed(() => {
+  return tilk.getState(tabId.value, "perfiles_id", payload.value);
+});
 
-// 5) cargar al entrar (y si cambia el id)
+const perfil = computed(() => st.value.data);
+
+const carritos = computed(() => {
+  return useCarritoCompra.CARRITOS.value || [];
+});
+const carritosAbiertos = computed(() => {
+  return carritos.value.filter((c: any) => c.estado === "ABIERTO");
+});
+const getCarrtioCompra = async ()=>{
+  await useCarritoCompra.getCarritoCompra(payload.value.id)
+}
+
 watchEffect(() => {
   if (!tabId.value) return;
-  if (!Number.isFinite(id.value) || id.value <= 0) return;
+  if (!id.value) return;
 
   tilk.fetchData(tabId.value, "perfiles_id", payload.value);
 });
 
-// 6) opcional: actualiza el título del tab cuando ya tengas datos
+watch(
+    () => perfil.value?.slug,
+    async (slug) => {
+      if (!slug) return;
+
+      await getCarrtioCompra();
+    },
+    { immediate: true }
+);
+
 watchEffect(() => {
+  if (!tabId.value) return;
   if (!perfil.value) return;
+
   const title = `${perfil.value.nombres ?? ""} ${perfil.value.apellidos ?? ""}`.trim();
-  if (title) tabs.updateTitle(tabId.value, title);
+
+  if (title) {
+    tabs.updateTitle(tabId.value, title);
+  }
 });
 
 
+
 const active = ref<
-    | "info" | "direcciones" | "agenda" | "registros_datos"
-    | "documentos" | "carritos" | "inventario" | "sdc" | "ventas"
+    | "info"
+    | "direcciones"
+    | "agenda"
+    | "registros_datos"
+    | "documentos"
+    | "carritos"
+    | "inventario"
+    | "sdc"
+    | "ventas"
 >("info");
 
+function regresarPerfiles() {
+  router.push("/apps/tilk/ventas/perfiles");
+}
+
+// const carritoService = CarritoCompraService();
+
+async function crearCarritoNuevoConArticulo(payload: any) {
+  try {
+    const clienteId = payload.cliente?.slug;
+    const articuloId = payload.articulo?.articulo;
+
+    if (!clienteId || !articuloId) {
+      useUiStore().notify('No se puede agregar el articulo al carrtito. Por favor recarga el perfil nuevamente')
+      return;
+    }
+
+
+    await useCarritoCompra.guardarCarrito({
+      nombre: payload.nombre,
+      cliente_id: clienteId,
+      articulo_id: articuloId,
+      sucursal_id: payload.cliente?.sucursal_id ?? null,
+      cantidad: 1,
+    });
+    await getCarrtioCompra()
+  } catch (error) {
+    console.error("Error creando carrito", error);
+  }
+}
+
+function verArticulo(articulo: any) {
+  console.log("Ver artículo", articulo);
+}
+
+async function agregarArticuloCarritoExistente(payload: any) {
+  try {
+    const carritoId = payload.carrito?.id;
+    const articuloId = payload.articulo?.articulo;
+
+    if (!carritoId || !articuloId) {
+      useUiStore().notify(
+          "No se puede agregar el artículo al carrito. Por favor recarga el perfil nuevamente",
+          "error"
+      );
+      return;
+    }
+
+    await useCarritoCompra.agregarArticuloCarrito({
+      carrito_id: carritoId,
+      articulo_id: articuloId,
+      cantidad: 1,
+    });
+
+    await getCarrtioCompra();
+  } catch (error) {
+    console.error("Error agregando artículo al carrito", error);
+  }
+}
+function verCarrito(carrito: any) {
+  console.log("Ver carrito", carrito);
+}
+function abrirEditarNombreCarrito(carrito: any) {
+  carritoEditando.value = carrito;
+  nombreCarritoEditando.value = carrito.nombre || "";
+  dialogEditarCarrito.value = true;
+}
+
+async function guardarNombreCarrito() {
+  if (!carritoEditando.value?.id) return;
+
+  await useCarritoCompra.actualizarNombreCarrito({
+    carrito_id: carritoEditando.value.id,
+    nombre: nombreCarritoEditando.value,
+  });
+
+  dialogEditarCarrito.value = false;
+
+  await getCarrtioCompra();
+}
 </script>
+
+<style scoped>
+.cliente-page {
+  width: 100%;
+}
+
+.btn-regresar {
+  text-transform: none;
+  font-weight: 600;
+  letter-spacing: 0;
+  box-shadow: none;
+}
+</style>

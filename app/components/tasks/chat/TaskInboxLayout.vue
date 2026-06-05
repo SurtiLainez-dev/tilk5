@@ -24,6 +24,10 @@
             <TaskHeaderNew titulo="Creando Nuevo Recordatorio"/>
             <TaskNewRecordatorio />
           </div>
+          <div v-else-if="vistaInbox === VistaTaskInboxEnum.new_group && !loading">
+            <TaskHeaderNew titulo="Creando Nuevo Grupo de Tareas"/>
+            <TaskNewGroup />
+          </div>
         </div>
 
         <div v-else-if="vista === 'admin'">
@@ -62,6 +66,7 @@ import TaskLayout from "~/components/tasks/chat/task/TaskLayout.vue";
 import TaskHeaderNew from "~/components/tasks/chat/task/TaskHeaderNew.vue";
 import TaskNew from "~/components/tasks/chat/task/TaskNew.vue";
 import TaskNewRecordatorio from "~/components/tasks/chat/task/TaskNewRecordatorio.vue";
+import TaskNewGroup from "~/components/tasks/chat/task/TaskNewGroup.vue";
 import { storeToRefs } from 'pinia'
 import  {VistaTaskInboxEnum} from "~/store/tk/tk.store.js";
 import { useUsuarioStore } from "~/store/usuario.store"

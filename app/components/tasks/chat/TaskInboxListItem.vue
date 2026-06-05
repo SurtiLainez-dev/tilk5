@@ -28,8 +28,11 @@
               {{ item.nombre }}
             </div>
 
-            <div class="project-state text-truncate">
+            <div class="project-state text-truncate" v-if="type !== 'grupo'">
               {{ item.estado || "Sin estado" }}
+            </div>
+            <div class="project-state text-truncate" v-if="type === 'grupo'">
+              {{ item.tasks?.length }} Tareas
             </div>
           </div>
 
@@ -43,7 +46,7 @@
 
       <!-- ZONA DERECHA: SOLO DESPLIEGA -->
       <button
-          v-if="type === 'project'"
+          v-if="type === 'project' || type === 'grupo'"
           type="button"
           class="project-toggle"
           @click.stop="toggleTasks"
@@ -73,8 +76,11 @@
 
           <div class="task-center">
             <div class="task-title-row">
-              <div class="task-title text-truncate">
+              <div class="task-title text-truncate" v-if="type !== 'grupo'">
                 {{ task.titulo }}
+              </div>
+              <div class="task-title text-truncate" v-if="type === 'grupo'">
+                {{ task.nombre }}
               </div>
 
               <div class="task-state text-truncate">

@@ -1,6 +1,14 @@
 export const InventarioRoutes = {
     inventario: "consultar_articulo/1/1",
+    inventario_precio_articulo_id: (cod:string)=>{
+        return `v2.0/inventario/precio/articulo/${cod}`
+    },
+    inventario_precio_articulo_plan:(cod:string)=>{
+        return `v2.0/inventario/precio/articulo/${cod}/planes`
+    },
+    inventario_precio_plan_desactivar: () => `/v2.0/inventario/precio/articulo/planes/desactivar`,
     motocicleta: (chasis:string)=>{
         return `motocicleta/${chasis}`
-    }
+    },
+    inventario_precio_articulo_historial_id: (cod: string) => `/v2.0/inventario/precio/articulo/${cod}/historial`,
 }

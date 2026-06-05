@@ -82,6 +82,7 @@ import TKApp from "~/pages/apps/tk";
 import TKSides from "~/components/layouts/Sides/TKSides.vue";
 import SacSide from "~/components/layouts/Sides/SacSide.vue";
 
+
 const ventasStore = useVentasStore();
 
 const ui = useUiStore();
@@ -165,6 +166,7 @@ watch(
                             t.appKey === "tk" ? "/apps/tk" :
                                 t.appKey === "welcome" ? "/inicio" :
                                     t.appKey === "sac" ? "/apps/sac" :
+                                        t.appKey === "notificaciones" ? "/apps/notificaciones":
                                     "/inicio";
 
         tabsStore.setTabPath(t.id, init);

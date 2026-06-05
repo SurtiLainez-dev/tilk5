@@ -11,6 +11,7 @@ export type AppKey =
     | "contabilidad"
     | "direcciones"
     | "tk"
+    | "notificaciones"
     | "settings";
 
 export type Tab = {
@@ -97,7 +98,7 @@ export const useTabsStore = defineStore("tabs", {
                 }
             }
 
-            // ✅ MULTI-TAB solo tilk
+            // aca es multi pestanas solo con tlk
             const id =
                 payload.id ??
                 (payload.appKey === "tilk" ? this.nextTilkId() : `${payload.appKey}-1`);

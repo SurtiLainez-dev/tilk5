@@ -28,7 +28,6 @@ export function useReportesVentasGlobal(ventas:()=>FacturaVentaType[] | null | u
         let otro    = 0;
 
         for (const v of ventas) {
-            console.log(v)
             let total = toNumber(v.sub_total);
 
             let tipo = v.venta?.tipo_venta

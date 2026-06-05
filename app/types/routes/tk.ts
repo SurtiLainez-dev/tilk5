@@ -24,6 +24,9 @@ export const TKRoutes = {
     task_remove_tag: 'tk/task/remove_tag',
     task_reminder: 'tk/task/reminder',
     task_user_add: 'tk/task/user_add',
+    task_group: 'tk/task/group',
+    task_group_mis_grupos: 'tk/task/mis-grupos',
+    task_group_add_task: 'tk/task/agregar-tarea',
     comment: 'tk/task/comment',
     attachment: 'tk/task/attachment'
 }

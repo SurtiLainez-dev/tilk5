@@ -7,7 +7,8 @@ import {useDireccionesStore} from "@/store/direcciones.store";
 import {TraspasosService} from "~/services/sac/traspasos/traspasos.service";
 import {MotocicletaService} from "~/services/ventas/motocicleta.service";
 import {VentasService} from "~/services/ventas/ventas.service";
-
+import {InventarioResponse} from "~/services/ventas/inventario.service";
+import {useInventarioStore} from "~/store/inventario.store";
 
 type TilkTabState<T> = {
     data: T | null;
@@ -96,10 +97,10 @@ export const useTilkPestanasStore = defineStore("tilk_p_s", {
                     sac_traspasos: () => TraspasosService().getDataTraspasos(),
                     sac_traspaso_id: (p) => TraspasosService().getDataTraspaso(p.id),
                     inventario_moto: (p) => MotocicletaService().getDataMotocicleta(p.id),
+                    inventario: () => useInventarioStore().getInventario(),
+                    inventario_precio_articulo: (p) => useInventarioStore().getPrecioArticulo(p.id),
                     venta_id: (p) => VentasService().getVenta(p.id)
                 };
-                console.log("tilk store")
-                console.log(payload)
                 st.data = await handlers[key](payload as any);
                 st.loaded = true;
                 st.lastFetchAt = now;
@@ -115,8 +116,6 @@ export const useTilkPestanasStore = defineStore("tilk_p_s", {
             key: K,
             payload: TilkRegistrys[K]["payload"]
         ): TilkTabState<TilkRegistrys[K]["response"]> {
-            console.log("leyendo state")
-            console.log(payload)
             const cacheId = makeCacheId(tabId, String(key), payload);
             return this.ensure<TilkRegistrys[K]["response"]>(cacheId, { tabId, key: String(key) });
         },

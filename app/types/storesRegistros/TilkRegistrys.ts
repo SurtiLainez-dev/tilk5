@@ -9,13 +9,15 @@ import {
 } from "@apptypes/response/sac/ProcesoTraspasoResponse";
 import {MotocicletaResponse} from "@apptypes/response/inventario/MotocicletaResponse";
 import {VentaResponse} from "@apptypes/response/ventas/VentasReponse";
+import {InventarioResponse} from "@app/services/ventas/inventario.service";
+import {Tk2PrecioArticuloResponse} from "@apptypes/api/inventario/ArticuloType";
 export type TilkRegistrys = {
     perfiles:{
         payload: null,
         response: ClientesResponse[]
     },
     perfiles_id:{
-        payload: { id: number },
+        payload: { id: string },
         response: ClienteType
     },
     ajustes:{
@@ -38,6 +40,10 @@ export type TilkRegistrys = {
         payload: {id:string},
         response: ProcesoTraspasoIdResponse
     },
+    inventario:{
+      payload: null,
+      response: InventarioResponse
+    },
     inventario_moto:{
         payload:{id:string},
         response: MotocicletaResponse
@@ -45,6 +51,10 @@ export type TilkRegistrys = {
     venta_id:{
         payload:{id:string},
         response: VentaResponse
+    },
+    inventario_precio_articulo:{
+        payload:{id: string},
+        response: Tk2PrecioArticuloResponse
     }
 }
 
