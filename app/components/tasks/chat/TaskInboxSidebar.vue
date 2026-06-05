@@ -215,9 +215,22 @@ defineEmits<{
 }>()
 
 const tasksSinProyecto = computed(() => {
-  return Tasks.value.filter(
-      (item: any) => !item.project_id
-  )
+  const taskIdsEnGrupos = new Set<number>()
+
+  Grupos.value.forEach((grupo: any) => {
+    if (Array.isArray(grupo.tasks)) {
+      grupo.tasks.forEach((task: any) => {
+        taskIdsEnGrupos.add(Number(task.id))
+      })
+    }
+  })
+
+  return Tasks.value.filter((item: any) => {
+    const noTieneProyecto = !item.project_id
+    const noEstaEnGrupo = !taskIdsEnGrupos.has(Number(item.id))
+
+    return noTieneProyecto && noEstaEnGrupo
+  })
 })
 </script>
 
