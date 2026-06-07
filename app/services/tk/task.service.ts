@@ -7,7 +7,7 @@ import {VistaProjectEnum} from "~/store/tk/tk.store";
 export const TKTaskService = () =>{
     const { $api } = useNuxtApp();
     const useUi    = useUiStore();
-    const {setVistaProject} = useTKStore()
+    const {setVistaProject, setVistaInbox, getInbox} = useTKStore()
 
     const addUser = async (payload:{user_id:number,rol:string, task_id:number, project_id:number|null, es_responsable:boolean}) => {
         const url = TKRoutes.task_user_add;
@@ -31,7 +31,30 @@ export const TKTaskService = () =>{
         }
     }
 
+    const saveTaskTK = async (data: any) => {
+        const url = TKRoutes.task
+        useUi.setLoadGlobal(true)
+        try {
+            // @ts-ignore
+            const res: any = await $api.post(url, data)
+            useUi.notify(res?.message || "Tarea creada exitosamente", "success")
+            setVistaInbox('index');
+            return res
+        } catch (e: any) {
+            const message =
+                e?.data?.message ||
+                e?.response?._data?.message ||
+                "Hubo un error al registrar la tarea"
+
+            useUi.notify(message, "error")
+            throw e
+        } finally {
+            useUi.setLoadGlobal(false)
+        }
+    }
+
     return{
-        addUser
+        addUser,
+        saveTaskTK
     }
 }

@@ -66,6 +66,7 @@
 <script setup lang="ts">
 definePageMeta({ layout: "auth" })
 
+import { useTKStore } from "~/store/tk/tk.store"
 import { ref } from "vue"
 import { useUiStore } from "@/store/ui"
 import { useLoginAuthUser } from "@/composables/login/useLoginAuthUser"
@@ -76,6 +77,7 @@ const { login, saveToken } = useLoginAuthUser()
 const email = ref("")
 const password = ref("")
 const showPassword = ref(false)
+const tkStore = useTKStore()
 const loading = ref(false)
 const errorMessage = ref("")
 
@@ -99,6 +101,7 @@ const onLogin = async () => {
     saveToken(res.success.token)
 
     ui.notify("Haz accedido exitosamente", "success")
+    tkStore.initRealtime()
     await navigateTo("/inicio")
   } catch (e: any) {
     console.error(e)

@@ -14,6 +14,7 @@ export const TKRoutes = {
     project_user_update: 'tk/project/update-user',
     project_user_switch: (project:number)=>{return `tk/project/user/${project}/switch`},
     project_users:(project:number)=>{return `tk/project/users/${project}`},
+    task: 'tk/task',
     task_from_project: 'tk/task/from_project',
     task_id: (id: number)=>{return `tk/task/${id}`},
     task_checklist_edit: 'tk/task/checklist/state',

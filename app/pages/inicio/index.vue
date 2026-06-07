@@ -86,9 +86,6 @@ const tabsStore = useTabsStore()
 const useUi = useUiStore();
 const { initRealtime } = useTKStore()
 
-onMounted(() => {
-  initRealtime()
-})
 const apps: LauncherApp[] = [
   // {
   //   key: "notificaciones",

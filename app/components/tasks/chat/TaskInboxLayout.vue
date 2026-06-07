@@ -22,6 +22,9 @@
         </div>
 
         <div v-if="vista === 'index'">
+          <div v-if="vistaInbox === VistaTaskInboxEnum.index">
+            <IndexTask/>
+          </div>
           <div v-if="vistaInbox === VistaTaskInboxEnum.project && Project && !loading">
             <TaskInboxHeader />
             <TaskInboxMessages />
@@ -94,7 +97,7 @@ import TaksGrupos from '~/components/tasks/admin/espacio/TaksGrupos.vue'
 import TaskProject from '~/components/tasks/admin/espacio/TaskProject.vue'
 import TaksIndex from '~/components/tasks/admin/espacio/TaksIndex.vue'
 import NewProject from '~/components/tasks/admin/espacio/newProject.vue'
-
+import IndexTask from "~/components/tasks/indexTask.vue";
 import GrupoInboxHeader from '~/components/tasks/grupo/GrupoInboxHeader.vue'
 import GrupoIndex from '~/components/tasks/grupo/GrupoIndex.vue'
 

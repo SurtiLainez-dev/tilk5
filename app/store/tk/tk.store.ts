@@ -80,6 +80,8 @@ export const useTKStore = defineStore('tk', () => {
     const { $api, $echo }     = useNuxtApp()
     const { playSound } = useTkSound();
     const notificacionStore = useNotificacion()
+    const realtimeStarted = ref(false)
+    const realtimeUserId = ref<string | null>(null)
 
     const setVistaPrincipal = (value: VistaPrincipalesTaskEnum) => {
         vista.value = value
@@ -187,35 +189,80 @@ export const useTKStore = defineStore('tk', () => {
         }
     }
     const initRealtime = () => {
+        if (!process.client) return
+
         const userId = localStorage.getItem("idUser")
 
-        if (!userId) return
+        if (!userId) {
+            realtimeStarted.value = false
+            realtimeUserId.value = null
+            return
+        }
+
+        if (realtimeStarted.value && realtimeUserId.value === userId) {
+            return
+        }
+
+        if (realtimeStarted.value && realtimeUserId.value && realtimeUserId.value !== userId) {
+            // @ts-ignore
+            $echo.leave(`private-user.${realtimeUserId.value}`)
+        }
+
+        realtimeStarted.value = true
+        realtimeUserId.value = userId
 
         // @ts-ignore
         $echo.private(`private-user.${userId}`)
-            .listen('.task.created', async (e: {project_id:null|number, task_id:number, type:string}) => {
+            .listen('.task.created', async (e: { project_id: null | number, task_id: number, type: string }) => {
+                console.log("se ha recibido un pushER")
+                console.log(e)
+
                 useUi.notify('Cargando datos', 'success')
-                if (e.type === 'project_created' && e.project_id){
+
+                if (e.type === 'project_created' && e.project_id) {
                     if (Project.value?.id === e.project_id) {
                         await fetchProject(e.project_id)
-                        if (e.task_id)
+
+                        if (e.task_id) {
                             setVistaProject(VistaProjectEnum.tasks)
+                        }
                     }
-                }else if (e.task_id && e.type === 'task_created'){
+
+                } else if (e.task_id && e.type === 'task_created') {
                     await fetchTask(e.task_id)
-                }else if (e.task_id && e.type === 'task_reminder'){
+
+                } else if (e.task_id && e.type === 'task_reminder') {
                     alert("vamos a cargar el recordatorio")
                     await fetchTask(e.task_id)
-                }else if (e.project_id && e.type === 'new_project'){
-                    await getInbox();
-                }else if (e.type === 'notificacion' && !e.project_id && !e.task_id){
+
+                } else if (e.project_id && e.type === 'new_project') {
+                    await getInbox()
+
+                } else if (e.type === 'notificacion' && !e.project_id && !e.task_id) {
                     playSound('notification')
+                    console.log("entrado a notificaciones")
+
                     setTimeout(async () => {
                         await notificacionStore.getNotificaciones()
                         localStorage.setItem('tk_notificaciones_sync', Date.now().toString())
                     }, 700)
+
+                } else if (e.type === 'get_inbox' && !e.project_id && !e.task_id) {
+                    await getInbox()
                 }
             })
+    }
+
+    const stopRealtime = () => {
+        if (!process.client) return
+
+        if (realtimeUserId.value) {
+            // @ts-ignore
+            $echo.leave(`private-user.${realtimeUserId.value}`)
+        }
+
+        realtimeStarted.value = false
+        realtimeUserId.value = null
     }
     const setIDs = (task: TKTaskType) =>{
         TaskAuditor.value   = task.auditor_id;
@@ -257,5 +304,6 @@ export const useTKStore = defineStore('tk', () => {
         setVistaProject,
         initRealtime,
         fetchGrupo,
+        stopRealtime,
     }
 })

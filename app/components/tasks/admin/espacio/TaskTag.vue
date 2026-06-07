@@ -108,7 +108,7 @@
 <script setup lang="ts">
 import { reactive, ref, onMounted } from "vue"
 import { useUiStore } from "~/store/ui"
-import { TKTagService } from "@/services/tk/tag.service"
+import { TKTagService } from "~/services/tk/tag.service"
 import type { TKTagType} from "@apptypes/tk/TKType";
 
 const { getTagTK, saveTagTK, updateTagTK } = TKTagService()

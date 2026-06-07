@@ -347,4 +347,9 @@ onBeforeUnmount(() => {
     max-height: 65vh;
   }
 }
+@media (max-width: 960px) {
+  .notif-floating-wrapper {
+    display: none !important;
+  }
+}
 </style>

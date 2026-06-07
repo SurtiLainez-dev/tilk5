@@ -27,7 +27,8 @@ export const TKTaskGrupoService = () =>{
 
             useUi.notify("Grupo creado exitosamente", "success");
             // setVistaPrincipal('index');
-            // setVistaInbox('index');
+            setVistaInbox('index');
+            getInbox();
             return data
         } catch (e: any) {
             const msg =
