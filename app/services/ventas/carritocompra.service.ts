@@ -6,7 +6,7 @@ import {CarritoCompraType} from "@apptypes/api/cliente/CarritoCompraType";
 export const CarritoCompraService = () => {
     const {$api} = useNuxtApp();
     const useUi = useUiStore();
-    const CARRITOS = ref<CarritoCompraType>()
+    const CARRITOS = ref<CarritoCompraType[]>([]);
     const guardarCarrito = async (payload: GuardarCarritoPayload) => {
         const ruta = VentasRoutes.carrtito_compra;
         useUi.setLoadGlobal(true);
@@ -92,11 +92,92 @@ export const CarritoCompraService = () => {
         }
     };
 
+    const getDetallesCarrito = async (slug:string)=>{
+        const ruta = VentasRoutes.carrtito_compra+'/'+slug+'/detalles';
+        useUi.setLoadGlobal(true);
+
+        try {
+            // @ts-ignore
+            const {data} = await $api.get(ruta);
+            console.log(data)
+            useUi.notify('Carrito cargado exitosamente','success')
+            return data
+        } catch (error: any) {
+            useUi.notify('Hubo un error al cargar el carrito de carrtio','error')
+            throw error;
+        } finally {
+            useUi.setLoadGlobal(false);
+        }
+    }
+
+    const eliminarArticuloCarrito = async (slug: string, lineaId: number, slugCliente:string) => {
+        const ruta = `${VentasRoutes.carrtito_compra}/${slug}/articulos/${lineaId}`
+
+        useUi.setLoadGlobal(true)
+
+        try {
+            // @ts-ignore
+            const { data } = await $api.delete(ruta)
+
+            useUi.notify('Artículo eliminado correctamente', 'success')
+            return data
+        } catch (error: any) {
+            useUi.notify('Hubo un error al eliminar el artículo del carrito', 'error')
+            throw error
+        } finally {
+            useUi.setLoadGlobal(false)
+        }
+    }
+
+    const guardarPlanesCarrito = async (slug: string, payload: any) => {
+        const ruta = `${VentasRoutes.carrtito_compra}/${slug}/guardar-planes`
+
+        useUi.setLoadGlobal(true)
+
+        try {
+            // @ts-ignore
+            const { data } = await $api.post(ruta, payload)
+
+            useUi.notify('Planes guardados correctamente', 'success')
+
+            return data
+        } catch (error: any) {
+            useUi.notify('Hubo un error al guardar los planes del carrito', 'error')
+            throw error
+        } finally {
+            useUi.setLoadGlobal(false)
+        }
+    }
+
+    const desactivarPlanLineaCarrito = async (slug: string, lineaId: number) => {
+        const ruta = `${VentasRoutes.carrtito_compra}/${slug}/planes/${lineaId}`
+
+        useUi.setLoadGlobal(true)
+
+        try {
+            // @ts-ignore
+            const { data } = await $api.delete(ruta)
+
+            useUi.notify('Plan quitado correctamente', 'success')
+
+            return data
+        } catch (error: any) {
+            useUi.notify('Hubo un error al quitar el plan del artículo', 'error')
+            throw error
+        } finally {
+            useUi.setLoadGlobal(false)
+        }
+    }
+
     return{
         guardarCarrito,
         getCarritoCompra,
         actualizarNombreCarrito,
         agregarArticuloCarrito,
+        getDetallesCarrito,
+        eliminarArticuloCarrito,
+        guardarPlanesCarrito,
+        desactivarPlanLineaCarrito,
         CARRITOS
     }
 }

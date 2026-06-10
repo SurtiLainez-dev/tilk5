@@ -31,8 +31,8 @@
             v-for="carrito in carritos"
             :key="carrito.id"
             class="cart-row"
+            @click="seleccionarCarrito(carrito)"
         >
-          <!-- IZQUIERDA -->
           <div class="cart-main">
             <div class="cart-icon">
               <v-icon icon="mdi-cart-outline" />
@@ -47,13 +47,13 @@
                     size="x-small"
                     variant="text"
                     color="primary"
-                    @click="$emit('editar-nombre', carrito)"
+                    @click.stop="$emit('editar-nombre', carrito)"
                 />
               </div>
 
               <div class="cart-sub">
                 Creado el {{ formatFecha(carrito.created_at) }}
-                <span v-if="carrito.user?.usuario">
+                <span v-if="carrito.user && carrito.user.usuario">
                   · por {{ carrito.user.usuario }}
                 </span>
               </div>
@@ -68,13 +68,12 @@
                 </v-chip>
 
                 <v-chip size="small" variant="tonal">
-                  {{ carrito.cantidad_articulos ?? 0 }} artículos
+                  {{ carrito.cantidad_articulos || 0 }} artículos
                 </v-chip>
               </div>
             </div>
           </div>
 
-          <!-- CENTRO -->
           <div class="cart-money">
             <div class="money-label">Total contado</div>
             <div class="money-value">
@@ -88,34 +87,40 @@
               Descuento: L {{ money(carrito.descuento) }}
             </div>
           </div>
-
-          <!-- DERECHA -->
-          <div class="cart-actions">
-            <v-btn
-                color="primary"
-                variant="tonal"
-                rounded="lg"
-                prepend-icon="mdi-eye-outline"
-                @click="$emit('ver-carrito', carrito)"
-            >
-              Ver carrito
-            </v-btn>
-          </div>
         </div>
       </div>
     </v-card-text>
+
+    <CarritoDetalleModal
+        v-model="modalDetalle"
+        :loading="loadingDetalle"
+        :detalle="detalleCarrito"
+        :slug-cliente="slugCliente"
+    />
   </v-card>
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue'
+import { CarritoCompraService } from '~/services/ventas/carritocompra.service'
+import { CarritoCompraType } from '@apptypes/api/cliente/CarritoCompraType'
+import CarritoDetalleModal from "~/components/tilk/ventas/carritos/CarritoDetalleModal.vue";
+
+const { getDetallesCarrito } = CarritoCompraService()
+
 defineProps<{
   carritos: any[]
+  slugCliente: string
 }>()
 
 defineEmits<{
   (e: 'ver-carrito', carrito: any): void
   (e: 'editar-nombre', carrito: any): void
 }>()
+
+const modalDetalle = ref(false)
+const loadingDetalle = ref(false)
+const detalleCarrito = ref<any>(null)
 
 function money(value: any) {
   return Number(value || 0).toLocaleString('es-HN', {
@@ -143,6 +148,21 @@ function colorEstado(estado: string) {
   if (estado === 'CONVERTIDO_VENTA') return 'purple'
 
   return 'default'
+}
+
+const seleccionarCarrito = async (data: CarritoCompraType) => {
+  try {
+    modalDetalle.value = true
+    loadingDetalle.value = true
+    detalleCarrito.value = null
+
+    const res = await getDetallesCarrito(data.slug)
+    detalleCarrito.value = res
+  } catch (e) {
+    console.error(e)
+  } finally {
+    loadingDetalle.value = false
+  }
 }
 </script>
 
@@ -179,11 +199,12 @@ function colorEstado(estado: string) {
 
 .cart-row {
   display: grid;
-  grid-template-columns: 1fr 220px 170px;
+  grid-template-columns: 1fr 220px;
   gap: 24px;
   align-items: center;
   padding: 24px;
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  cursor: pointer;
 }
 
 .cart-row:hover {
@@ -252,11 +273,6 @@ function colorEstado(estado: string) {
   margin-top: 4px;
 }
 
-.cart-actions {
-  display: flex;
-  justify-content: flex-end;
-}
-
 @media (max-width: 960px) {
   .cart-row {
     grid-template-columns: 1fr;
@@ -266,15 +282,6 @@ function colorEstado(estado: string) {
   .cart-money {
     text-align: left;
     padding-left: 76px;
-  }
-
-  .cart-actions {
-    justify-content: stretch;
-    padding-left: 76px;
-  }
-
-  .cart-actions .v-btn {
-    width: 100%;
   }
 }
 
@@ -301,8 +308,7 @@ function colorEstado(estado: string) {
     font-size: 15px;
   }
 
-  .cart-money,
-  .cart-actions {
+  .cart-money {
     padding-left: 64px;
   }
 

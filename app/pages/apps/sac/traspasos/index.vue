@@ -28,7 +28,7 @@
       </v-tabs-window-item>
       <v-tabs-window-item  :value="3">
         <v-container fluid>
-          <TraspasosLotes @open-lote="goLote"/>
+          <TraspasosLotes @open-row="goToTraspaso" @open-lote="goLote"/>
         </v-container>
       </v-tabs-window-item>
       <v-tabs-window-item :value="4">

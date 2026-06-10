@@ -16,7 +16,13 @@
       </div>
     </div>
 
-    <div class="header-actions">
+
+    <div class="header-right">
+      <v-tooltip location="top" text="Lista de Participantes">
+        <template  v-slot:activator="{ props }">
+          <v-btn @click="setVistaProject(VistaProjectEnum.users_list)" v-bind="props" icon="mdi-account-multiple-outline" variant="text" />
+        </template>
+      </v-tooltip>
       <v-btn
           color="cyan-darken-1"
           variant="flat"
@@ -88,16 +94,18 @@ import { computed, ref, onMounted } from 'vue'
 import { useTKStore } from '~/store/tk/tk.store'
 import { storeToRefs } from 'pinia'
 import { TKTaskGrupoService } from '~/services/tk/group.service'
+import {VistaProjectEnum} from "~/store/tk/tk.store";
 
 const tkStore = useTKStore()
 
+const idUser = ref<number>(localStorage.getItem("idUser"));
 const {
   getMisGrupos,
   agregarTareaAGrupo,
 } = TKTaskGrupoService()
 
-const { Task } = storeToRefs(tkStore)
-const { setVistaPrincipal, getInbox , setVistaInbox} = tkStore
+const { setVistaPrincipal, getInbox , setVistaInbox, setVistaProject} = tkStore
+const { vista, Task} = storeToRefs(tkStore)
 
 
 const Grupos = ref<GruposRes[]>([])

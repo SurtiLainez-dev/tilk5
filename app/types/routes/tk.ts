@@ -22,6 +22,7 @@ export const TKRoutes = {
     task_checklist_desactivate: 'tk/task/checklist/desactivate',
     task_switch_status: 'tk/task/switch_status',
     task_add_tags: 'tk/task/add_tags',
+    task_user_change_responsable: "/api/tk/tasks/user/change-responsable",
     task_remove_tag: 'tk/task/remove_tag',
     task_reminder: 'tk/task/reminder',
     task_user_add: 'tk/task/user_add',

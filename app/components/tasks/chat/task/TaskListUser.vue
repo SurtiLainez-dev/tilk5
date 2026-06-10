@@ -239,13 +239,14 @@ const props = defineProps<{
     comments?: TKTaskCommentType[]
     checklists?: TKTaskCheckListType[]
   }
-  currentUserId: number | string
+  currentUserId: number | string,
 }>()
 
 const usuarioStore = useUsuarioStore()
 const useUi = useUiStore();
 const usuariosProject = ref<UserType[]>([])
 const { Usuarios, loadUsuarios } = storeToRefs(usuarioStore)
+const { fetchUsuarios } = usuarioStore
 const {fetchUsersProject} = TKProjectService();
 const {addUser} = TKTaskService();
 const UsuariosLista = ref([])
@@ -308,25 +309,44 @@ const usuariosBaseDisponibles = computed(() => {
 })
 
 onMounted(async () => {
-  if (props.task.project_id && props.task.project){
-    let usuarios = await fetchUsersProject(props.task.project_id)
-    let usuariosMap = usuarios.users.map((item:TKTaskUserType)=>{
-        return{
+  try {
+    loadingUsuarios.value = true
+
+    if (props.task.project_id && props.task.project) {
+      const usuarios = await fetchUsersProject(props.task.project_id)
+
+      UsuariosLista.value = (usuarios?.users || []).map((item: TKTaskUserType) => {
+        const user: any = item.user
+
+        return {
           value: item.user_id,
-          text: item.user?.colaborador?.nombres+' '+item.user?.colaborador?.apellidos,
-          ...item
+          text:
+              `${user?.colaborador?.nombres || ''} ${user?.colaborador?.apellidos || ''}`.trim() ||
+              user?.name ||
+              user?.nombre ||
+              user?.email ||
+              `Usuario ${item.user_id}`,
+          ...item,
         }
-    })
-    UsuariosLista.value = usuariosMap;
-  }else if(!Usuarios.value?.length){
-    try {
-      loadingUsuarios.value = true
-      await loadUsuarios.value()
-    } catch (e) {
-      useUi.notify('Hubo un error al cargar los usuarios', 'error');
-    } finally {
-      loadingUsuarios.value = false
+      })
+
+      return
     }
+
+    await fetchUsuarios()
+    UsuariosLista.value = (Usuarios.value || []).map((item: any) => {
+      return {
+        value: item.user,
+        text:
+            `${item?.nombres || ''} ${item?.apellidos || ''}`.trim() +
+            `Usuario ${item?.usuario} - ${item?.puesto}`,
+        ...item,
+      }
+    })
+  } catch (e) {
+    useUi.notify('Hubo un error al cargar los usuarios', 'error')
+  } finally {
+    loadingUsuarios.value = false
   }
 })
 

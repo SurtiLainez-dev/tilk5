@@ -6,7 +6,7 @@
         <ProjectNewTask :usuarios="Project.project_users" v-if="vistaProject === VistaProjectEnum.new_task" />
         <ProjectTasks :tasks="Project.tasks"   v-if="vistaProject === VistaProjectEnum.tasks"/>
         <ProjectIndex :project="Project" v-if="vistaProject === VistaProjectEnum.index"/>
-        <ProjectUsersList :project="Project" v-if="vistaProject === VistaProjectEnum.users_list"/>
+        <ProjectUsersList :project="Project" v-if="vistaProject === VistaProjectEnum.users_list" type="project"/>
         <ProjectComments :comments="Project.comments" v-if="vistaProject === VistaProjectEnum.comments" @save-comment="saveProjectComment"/>
         <ProjectCalendarTimeline :tasks="Project.tasks" v-if="vistaProject === VistaProjectEnum.calendar"/>
         <ProjectSwitchReponsable :project="Project" v-if="vistaProject === VistaProjectEnum.switch_responsable"/>

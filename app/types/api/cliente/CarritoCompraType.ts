@@ -10,6 +10,7 @@ export type CarritoCompraType = {
     sucursal_id: number
 
     nombre: string
+    slug:string,
 
     estado:
         | 'ABIERTO'

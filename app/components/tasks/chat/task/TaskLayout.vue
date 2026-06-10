@@ -19,6 +19,7 @@
         <TaskListUser v-if="vistaProject === VistaProjectEnum.users_list" :task="Task" :current-user-id="userId" />
         <TaskEditBasic v-if="vistaProject === VistaProjectEnum.edit" :task="Task" />
         <TaskAuditor v-if="vistaProject === VistaProjectEnum.auditar" :task="Task" :current-user-id="userId" />
+<!--        <TaskListUser v-if="vistaProject === VistaProjectEnum.users_list" :task="TaskListUser" type="task"/>-->
       </div>
 
       <!-- BARRA FIJA ABAJO DEL ÁREA -->

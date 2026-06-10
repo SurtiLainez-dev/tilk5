@@ -49,11 +49,10 @@
       </div>
 
       <div v-else-if="filteredItems.length" class="lotes-list">
-        <button
+        <div
             v-for="lote in filteredItems"
             :key="lote.id"
             class="lote-item"
-            @click="emit('open-lotes', lote)"
         >
           <div class="lote-main">
             <div class="lote-top">
@@ -85,14 +84,15 @@
               <div
                   v-for="cuerpo in lote.cuerpos || []"
                   :key="cuerpo.id"
+                  @click="selectTraspaso(cuerpo)"
                   class="solicitante-line"
               >
                 <div class="solicitante-main">
                   <div class="solicitante-name">
                     <v-icon size="15">mdi-account-outline</v-icon>
                     <span>
-                      {{ cuerpo?.traspaso?.nombre_solicitante || 'Sin solicitante' }}
-                    </span>
+                {{ cuerpo?.traspaso?.nombre_solicitante || 'Sin solicitante' }}
+              </span>
                   </div>
 
                   <div class="solicitante-sub">
@@ -108,9 +108,9 @@
                   </div>
 
                   <div class="moto-sub">
-                    <span>
-                      {{ getMotoLabel(cuerpo?.traspaso?.motocicleta) }}
-                    </span>
+              <span>
+                {{ getMotoLabel(cuerpo?.traspaso?.motocicleta) }}
+              </span>
 
                     <template v-if="cuerpo?.traspaso?.motocicleta?.chasis">
                       <span>· Chasis: {{ cuerpo.traspaso.motocicleta.chasis }}</span>
@@ -140,9 +140,15 @@
           </div>
 
           <div class="lote-action">
-            <v-icon>mdi-chevron-right</v-icon>
+            <v-btn
+                icon="mdi-chevron-right"
+                variant="text"
+                color="primary"
+                size="small"
+                @click.stop="emit('open-lote', lote)"
+            />
           </div>
-        </button>
+        </div>
       </div>
 
       <div v-else class="empty-box">
@@ -159,6 +165,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { TraspasosService } from '~/services/sac/traspasos/traspasos.service'
+import {ProcesoTraspasoType} from "@apptypes/response/sac/ProcesoTraspasoResponse";
 
 type LoteTraspaso = {
   id?: number
@@ -178,6 +185,7 @@ type LoteTraspaso = {
 
 const emit = defineEmits<{
   (e: 'open-lote', item: LoteTraspaso): void
+  (e: 'open-row', item: ProcesoTraspasoType): void
 }>()
 
 const { getDataLotesTraspasos } = TraspasosService()
@@ -305,6 +313,10 @@ function getCuerpoEstadoColor(estado?: string) {
   if (value === 'RECHAZADA') return 'red-darken-2'
 
   return 'primary'
+}
+
+const selectTraspaso = ( cuerpo: any)=>{
+  emit('open-row', event, cuerpo.traspaso)
 }
 </script>
 

@@ -31,6 +31,42 @@ export const TKTaskService = () =>{
         }
     }
 
+    const cambiarResponsable = async (payload: {
+        task_id: number;
+        user_id: number;
+        project_id?: number | null;
+    }) => {
+        const url = TKRoutes.task_user_change_responsable;
+
+        useUi.setLoadGlobal(true);
+
+        try {
+            // @ts-ignore
+            const res: any = await $api.post(url, {
+                task_id: payload.task_id,
+                user_id: payload.user_id,
+                project_id: payload.project_id ?? null,
+            });
+
+            useUi.notify(res?.message || "Responsable cambiado exitosamente", "success");
+
+            setVistaProject(VistaProjectEnum.index);
+            await getInbox();
+
+            return res;
+        } catch (e: any) {
+            const message =
+                e?.data?.message ||
+                e?.response?._data?.message ||
+                "Hubo un error al cambiar el responsable";
+
+            useUi.notify(message, "error");
+            throw e;
+        } finally {
+            useUi.setLoadGlobal(false);
+        }
+    };
+
     const saveTaskTK = async (data: any) => {
         const url = TKRoutes.task
         useUi.setLoadGlobal(true)
@@ -55,6 +91,7 @@ export const TKTaskService = () =>{
 
     return{
         addUser,
-        saveTaskTK
+        saveTaskTK,
+        cambiarResponsable
     }
 }

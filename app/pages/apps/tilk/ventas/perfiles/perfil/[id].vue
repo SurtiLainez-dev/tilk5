@@ -34,6 +34,7 @@
         <ClienteCarritosCompra
             v-if="active === 'carritos'"
             :carritos="carritos"
+            :slug-cliente="id"
             @ver-carrito="verCarrito"
             @editar-nombre="abrirEditarNombreCarrito"
         />
