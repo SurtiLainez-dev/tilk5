@@ -284,16 +284,14 @@ async function generarCopiaAutenticaWord(traspaso: any) {
       linebreaks: true
     })
 
-    const data = getAutenticaData(traspaso)
-
-    doc.render(data)
+    doc.render(getAutenticaData(traspaso))
 
     const blob = doc.getZip().generate({
       type: 'blob',
       mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     })
 
-    saveAs(blob, `AUTENTICA-${safe(traspaso.cod) || traspaso.id}.docx`)
+    saveAs(blob, `AUTENTICA-${safeFileName(traspaso.cod) || traspaso.id}.docx`)
   } catch (error: any) {
     console.error(error)
     useUi.notify(error?.message || 'No fue posible generar la auténtica en Word', 'error')
@@ -306,7 +304,6 @@ function getAutenticaData(traspaso: any) {
   const cliente = traspaso?.venta?.cliente || {}
   const nombreCliente = `${safe(cliente.nombres)} ${safe(cliente.apellidos)}`.trim()
   const nombreSolicitante = safe(traspaso?.nombre_solicitante) || nombreCliente
-
   const dir = getDireccionParts(traspaso)
 
   return {
@@ -323,7 +320,7 @@ function getAutenticaData(traspaso: any) {
     chasis: safe(traspaso?.motocicleta?.chasis),
     motor: safe(traspaso?.motocicleta?.motor),
     marca: getMotoMarca(traspaso),
-    modelo: getMotoModelo(traspaso),
+    modelo: getMotoModelo(traspaso)
   }
 }
 
@@ -338,7 +335,7 @@ async function generarTradicionDominio(traspaso: any) {
 
   try {
     const pdfBytes = await generarPDFConDatos(traspaso)
-    openPdfBytes(pdfBytes, `TRADICION-${safe(traspaso.cod) || traspaso.id}.pdf`)
+    openPdfBytes(pdfBytes, `TRADICION-${safeFileName(traspaso.cod) || traspaso.id}.pdf`)
   } catch (error: any) {
     console.error(error)
     useUi.notify(error?.message || 'No fue posible generar el formulario', 'error')
@@ -357,9 +354,7 @@ async function generarPDFConDatos(traspaso: any) {
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
 
-  const pages = pdfDoc.getPages()
-  const page1 = pages[0]
-
+  const page1 = pdfDoc.getPages()[0]
   const black = rgb(0, 0, 0)
 
   const draw = (
@@ -370,7 +365,7 @@ async function generarPDFConDatos(traspaso: any) {
       size = 8,
       bold = false
   ) => {
-    const value = safe(text)
+    const value = cleanPdfText(text)
     if (!value) return
 
     page.drawText(value, {
@@ -394,7 +389,6 @@ async function generarPDFConDatos(traspaso: any) {
 
   const cliente = traspaso?.venta?.cliente || {}
   const moto = traspaso?.motocicleta || {}
-  const venta = traspaso?.venta || {}
 
   const nombreCliente = `${safe(cliente.nombres)} ${safe(cliente.apellidos)}`.trim()
   const nombreSolicitante = safe(traspaso?.nombre_solicitante) || nombreCliente
@@ -402,7 +396,6 @@ async function generarPDFConDatos(traspaso: any) {
 
   const telefono = `${safe(traspaso?.area_telefonica)} ${safe(traspaso?.num_telefono)}`.trim()
   const email = safe(traspaso?.email) || safe(cliente.email)
-
   const dir = getDireccionParts(traspaso)
 
   check(page1, 39, 510)
@@ -412,7 +405,7 @@ async function generarPDFConDatos(traspaso: any) {
   draw(page1, dir.departamento, 950, 1747, 40)
   draw(page1, dir.municipio, 1770, 1747, 40)
   draw(page1, `${dir.ciudad} - ${dir.colonia}`, 925, 1700, 28)
-  draw(page1, ` + ${telefono}`, 770, 1600, 40)
+  draw(page1, `+${telefono}`, 770, 1600, 40)
   draw(page1, email, 680, 1557, 40)
 
   draw(page1, moto.placa, 650, 2244, 40)
@@ -435,34 +428,82 @@ async function generarPDFConDatos(traspaso: any) {
 ============================ */
 
 async function generarLoteDocumentos() {
+
+  const nuevaVentana = window.open('', '_blank')
+
   if (!lote.value) return
 
   generandoLote.value = true
 
   try {
+
     const pdfDoc = await PDFDocument.create()
+
     const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
     const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
 
+    // ==========================
+    // PORTADA
+    // ==========================
     await agregarPortadaLote(pdfDoc, font, fontBold)
 
+    // ==========================
+    // AQUI EMPIEZA A LEER
+    // CADA CLIENTE DEL LOTE
+    // ==========================
     for (const cuerpo of lote.value.cuerpos || []) {
-      const traspaso = cuerpo.traspaso
+
+      const traspaso = cuerpo?.traspaso
+
       if (!traspaso) continue
 
-      await agregarSeparadorSolicitante(pdfDoc, font, fontBold, traspaso)
+      // ==================================
+      // DATOS DEL CLIENTE ACTUAL
+      // ==================================
 
-      await agregarDocumentosTraspaso(pdfDoc, traspaso)
+      console.log('Cliente:', traspaso.nombre_solicitante)
+      console.log('Identidad:', traspaso?.venta?.cliente?.identidad)
+      console.log('Email:', traspaso?.email)
 
-      const tradicionBytes = await generarPDFConDatos(traspaso)
-      await agregarPdfBytes(pdfDoc, tradicionBytes)
+      // Página separadora
+      await agregarSeparadorSolicitante(
+          pdfDoc,
+          font,
+          fontBold,
+          traspaso
+      )
+
+      // Documentos del cliente
+      await agregarDocumentosTraspaso(
+          pdfDoc,
+          traspaso
+      )
+
+      // Formulario de tradición
+      const tradicionBytes = await generarPDFConDatos(
+          traspaso
+      )
+
+      await agregarPdfBytes(
+          pdfDoc,
+          tradicionBytes
+      )
     }
 
     const bytes = await pdfDoc.save()
-    openPdfBytes(bytes, `LOTE-${safe(lote.value.cod)}.pdf`)
-  } catch (error: any) {
+
+    const blob = new Blob([bytes], {
+      type: 'application/pdf'
+    })
+
+    const url = URL.createObjectURL(blob)
+
+    if (nuevaVentana) {
+      nuevaVentana.location.href = url
+    }
+
+  } catch (error) {
     console.error(error)
-    useUi.notify(error?.message || 'No fue posible generar el lotes de documentos', 'error')
   } finally {
     generandoLote.value = false
   }
@@ -472,169 +513,174 @@ async function agregarPortadaLote(pdfDoc: PDFDocument, font: any, fontBold: any)
   const page = pdfDoc.addPage([612, 792])
   const { width, height } = page.getSize()
 
-  const blue = rgb(0.06, 0.22, 0.39)
-  const orange = rgb(0.95, 0.45, 0.05)
-  const gray = rgb(0.35, 0.38, 0.45)
-  const light = rgb(0.96, 0.97, 0.99)
+  const azul = rgb(0.06, 0.20, 0.35)
+  const gris = rgb(0.35, 0.38, 0.45)
+  const grisClaro = rgb(0.95, 0.97, 0.99)
+  const negro = rgb(0.05, 0.07, 0.10)
+  const blanco = rgb(1, 1, 1)
+
+  const draw = (text: any, x: number, y: number, size = 10, bold = false, color = negro) => {
+    const value = cleanPdfText(text)
+    if (!value) return
+
+    page.drawText(value, {
+      x,
+      y,
+      size,
+      font: bold ? fontBold : font,
+      color
+    })
+  }
+
+  const fechaGenerado = lote.value?.created_at
+      ? formatFechaHora(lote.value.created_at)
+      : '—'
+
+  const fechaImpresion = formatFechaHora(new Date().toISOString())
+  const cantidad = lote.value?.cantidad || lote.value?.cuerpos?.length || 0
 
   page.drawRectangle({
     x: 0,
-    y: height - 110,
+    y: height - 105,
     width,
-    height: 110,
-    color: blue
+    height: 105,
+    color: azul
   })
 
-  page.drawText('SURTIDORA LAINEZ', {
-    x: 42,
-    y: height - 50,
-    size: 18,
-    font: fontBold,
-    color: rgb(1, 1, 1)
-  })
+  draw('SURTIDORA LAINEZ', 42, height - 42, 15, true, blanco)
+  draw('LOTES DE TRASPASOS DE SURTIDORA LAINEZ', 42, height - 75, 20, true, blanco)
 
-  page.drawText('LOTE DE TRASPASOS', {
-    x: 42,
-    y: height - 82,
-    size: 28,
-    font: fontBold,
-    color: rgb(1, 1, 1)
-  })
+  let y = height - 145
 
-  page.drawText(safe(lote.value.cod), {
-    x: 410,
-    y: height - 72,
-    size: 18,
-    font: fontBold,
-    color: rgb(1, 1, 1)
-  })
+  draw('Información del lote', 42, y, 15, true, azul)
+
+  y -= 18
 
   page.drawRectangle({
     x: 42,
-    y: height - 185,
+    y: y - 62,
     width: width - 84,
-    height: 48,
-    color: light,
-    borderColor: rgb(0.86, 0.88, 0.92),
+    height: 72,
+    color: grisClaro,
+    borderColor: rgb(0.84, 0.87, 0.92),
     borderWidth: 1
   })
 
-  page.drawText(`Cantidad de traspasos: ${lote.value.cantidad || lote.value.cuerpos?.length || 0}`, {
-    x: 60,
-    y: height - 166,
-    size: 13,
-    font: fontBold,
-    color: blue
-  })
+  draw(`Código del lote: ${safe(lote.value?.cod)}`, 60, y - 8, 11, true)
+  draw(`Fecha generado: ${fechaGenerado}`, 60, y - 30, 10, false, gris)
+  draw(`Fecha y hora de impresión: ${fechaImpresion}`, 60, y - 52, 10, false, gris)
+  draw(`Cantidad de traspasos: ${cantidad}`, 360, y - 8, 10, true)
 
-  page.drawText(`Fecha: ${formatFecha(new Date().toISOString())}`, {
-    x: 300,
-    y: height - 166,
-    size: 13,
-    font,
-    color: gray
-  })
+  y -= 105
 
-  let y = height - 225
+  draw('Solicitantes incluidos en este lote', 42, y, 15, true, azul)
 
-  page.drawText('Control de entrega', {
-    x: 42,
-    y,
-    size: 16,
-    font: fontBold,
-    color: blue
-  })
-
-  y -= 30
-
-  const checks = [
-    '☐ Enviada al bufete',
-    '☐ Recibida en el bufete',
-    '☐ Retornada por el bufete',
-    '☐ Enviada al IP',
-    '☐ Recibida / lista para entrega'
-  ]
-
-  for (const item of checks) {
-    page.drawText(item, {
-      x: 55,
-      y,
-      size: 12,
-      font,
-      color: gray
-    })
-    y -= 22
-  }
-
-  y -= 10
-
-  const firmas = [
-    'Encargado de imprimir',
-    'Firma de quien lleva',
-    'Firma de quien recibe en bufete',
-  ]
-
-  for (const firma of firmas) {
-    page.drawLine({
-      start: { x: 55, y },
-      end: { x: 280, y },
-      thickness: 1,
-      color: gray
-    })
-
-    page.drawText(firma, {
-      x: 55,
-      y: y - 16,
-      size: 9,
-      font,
-      color: gray
-    })
-
-    y -= 52
-  }
-
-  y -= 10
-
-  page.drawText('Detalle del lotes', {
-    x: 42,
-    y,
-    size: 16,
-    font: fontBold,
-    color: blue
-  })
-
-  y -= 26
+  y -= 22
 
   let index = 1
 
-  for (const cuerpo of lote.value.cuerpos || []) {
-    const t = cuerpo.traspaso
+  for (const cuerpo of lote.value?.cuerpos || []) {
+    const t = cuerpo?.traspaso
     if (!t) continue
 
-    if (y < 70) {
-      y = height - 70
-    }
+    const nombre = safe(t.nombre_solicitante) || getClienteNombre(t)
+    const identidad = safe(t?.venta?.cliente?.identidad)
+    const cod = safe(t.cod)
 
-    const line = `${index}. ${safe(t.cod)} · ${safe(t.nombre_solicitante)} · ${getClienteNombre(t)} · ${safe(t?.motocicleta?.placa)}`
-    page.drawText(line.slice(0, 110), {
-      x: 55,
-      y,
-      size: 9,
-      font,
-      color: gray
-    })
+    const line = `${index}. ${cod} - ${nombre}${identidad ? ' - Identidad: ' + identidad : ''}`
 
-    y -= 17
+    draw(line.slice(0, 108), 55, y, 9, false, negro)
+
+    y -= 15
     index++
+
+    if (y < 315) {
+      draw(`Hay más solicitantes en el lote. Total: ${cantidad}`, 55, y, 9, true, gris)
+      break
+    }
   }
 
+  y = 300
+
   page.drawRectangle({
-    x: 0,
-    y: 0,
-    width,
-    height: 18,
-    color: orange
+    x: 42,
+    y: y - 64,
+    width: width - 84,
+    height: 74,
+    color: rgb(1, 0.98, 0.92),
+    borderColor: rgb(0.92, 0.78, 0.45),
+    borderWidth: 1
   })
+
+  draw('Nota de confidencialidad', 58, y - 12, 11, true)
+
+  const nota =
+      'Este lote contiene información sensible de clientes de Surtidora Lainez. Su uso queda limitado únicamente al trámite de traspasos vehiculares y solo debe ser compartido entre el bufete encargado y Surtidora Lainez. Queda prohibida su reproducción, distribución o uso para fines distintos al proceso autorizado.'
+
+  const lineasNota = wrapText(nota, 96)
+
+  let notaY = y - 30
+  for (const linea of lineasNota.slice(0, 3)) {
+    draw(linea, 58, notaY, 8.5, false, gris)
+    notaY -= 13
+  }
+
+  y = 205
+
+  draw('Registro de firmas y control del lote', 42, y, 14, true, azul)
+
+  y -= 18
+
+  const filas = [
+    'Firma de quien envía al bufete',
+    'Firma de recibido en el bufete',
+    'Firma de recibido del bufete',
+    'Firma de quien envía al piso de ventas antes de enviar al IP',
+    'Firma de quien lo lleva al IP'
+  ]
+
+  const startX = 42
+  const tableW = width - 84
+  const rowH = 28
+  const colFirmaW = 355
+
+  page.drawRectangle({
+    x: startX,
+    y: y - rowH,
+    width: tableW,
+    height: rowH,
+    color: azul
+  })
+
+  draw('Descripción / Firma', startX + 10, y - 18, 9, true, blanco)
+  draw('Fecha', startX + colFirmaW + 10, y - 18, 9, true, blanco)
+
+  y -= rowH
+
+  for (const fila of filas) {
+    page.drawRectangle({
+      x: startX,
+      y: y - rowH,
+      width: tableW,
+      height: rowH,
+      borderColor: rgb(0.78, 0.82, 0.88),
+      borderWidth: 1
+    })
+
+    page.drawLine({
+      start: { x: startX + colFirmaW, y },
+      end: { x: startX + colFirmaW, y: y - rowH },
+      thickness: 1,
+      color: rgb(0.78, 0.82, 0.88)
+    })
+
+    draw(fila, startX + 10, y - 18, 8.5, false, negro)
+    draw('____ / ____ / ______', startX + colFirmaW + 15, y - 18, 8.5, false, gris)
+
+    y -= rowH
+  }
+
+  draw('Documento generado automáticamente por TILK - Surtidora Lainez', 42, 24, 8, false, gris)
 }
 
 async function agregarSeparadorSolicitante(pdfDoc: PDFDocument, font: any, fontBold: any, traspaso: any) {
@@ -642,45 +688,24 @@ async function agregarSeparadorSolicitante(pdfDoc: PDFDocument, font: any, fontB
   const blue = rgb(0.06, 0.22, 0.39)
   const gray = rgb(0.35, 0.38, 0.45)
 
-  page.drawText('DOCUMENTOS DEL SOLICITANTE', {
-    x: 60,
-    y: 690,
-    size: 24,
-    font: fontBold,
-    color: blue
-  })
+  const draw = (text: any, x: number, y: number, size = 10, bold = false, color = gray) => {
+    const value = cleanPdfText(text)
+    if (!value) return
 
-  page.drawText(safe(traspaso.nombre_solicitante), {
-    x: 60,
-    y: 650,
-    size: 18,
-    font: fontBold,
-    color: gray
-  })
+    page.drawText(value, {
+      x,
+      y,
+      size,
+      font: bold ? fontBold : font,
+      color
+    })
+  }
 
-  page.drawText(`Traspaso: ${safe(traspaso.cod)}`, {
-    x: 60,
-    y: 620,
-    size: 12,
-    font,
-    color: gray
-  })
-
-  page.drawText(`Cliente: ${getClienteNombre(traspaso)}`, {
-    x: 60,
-    y: 600,
-    size: 12,
-    font,
-    color: gray
-  })
-
-  page.drawText(`Moto: ${getMotoMarca(traspaso)} ${getMotoModelo(traspaso)} · Placa ${safe(traspaso?.motocicleta?.placa)}`, {
-    x: 60,
-    y: 580,
-    size: 12,
-    font,
-    color: gray
-  })
+  draw('DOCUMENTOS DEL SOLICITANTE', 60, 690, 24, true, blue)
+  draw(safe(traspaso.nombre_solicitante), 60, 650, 18, true, gray)
+  draw(`Traspaso: ${safe(traspaso.cod)}`, 60, 620, 12, false, gray)
+  draw(`Cliente: ${getClienteNombre(traspaso)}`, 60, 600, 12, false, gray)
+  draw(`Moto: ${getMotoMarca(traspaso)} ${getMotoModelo(traspaso)} - Placa ${safe(traspaso?.motocicleta?.placa)}`, 60, 580, 12, false, gray)
 }
 
 async function agregarDocumentosTraspaso(pdfDoc: PDFDocument, traspaso: any) {
@@ -688,7 +713,7 @@ async function agregarDocumentosTraspaso(pdfDoc: PDFDocument, traspaso: any) {
     { label: 'Identidad', path: traspaso.url_identidad },
     { label: 'RTN / IP800', path: traspaso.url_rtn },
     { label: 'Comprobante de domicilio', path: traspaso.url_domicilio },
-    { label: 'Boleta de matrícula', path: traspaso.url_boleta },
+    { label: 'Boleta de matrícula', path: traspaso.url_boleta }
   ]
 
   for (const doc of docs) {
@@ -698,9 +723,12 @@ async function agregarDocumentosTraspaso(pdfDoc: PDFDocument, traspaso: any) {
       const url = await useUi.leerDocumentoS3(doc.path)
       if (!url) continue
 
-      const bytes = await fetch(url).then(res => res.arrayBuffer())
+      const bytes = await fetch(url).then(res => {
+        if (!res.ok) throw new Error(`No se pudo descargar ${doc.label}`)
+        return res.arrayBuffer()
+      })
 
-      if (isPdfPath(doc.path)) {
+      if (isPdfPath(doc.path) || isPdfPath(url)) {
         await agregarPdfBytes(pdfDoc, bytes)
       } else {
         await agregarImageBytes(pdfDoc, bytes, doc.path)
@@ -753,12 +781,41 @@ async function agregarImageBytes(destPdf: PDFDocument, bytes: ArrayBuffer | Uint
 function openPdfBytes(bytes: Uint8Array, filename: string) {
   const blob = new Blob([bytes], { type: 'application/pdf' })
   const url = URL.createObjectURL(blob)
-  window.open(url, '_blank')
+
+  const win = window.open(url, '_blank')
+
+  if (!win) {
+    saveAs(blob, filename)
+  }
 }
 
 function safe(value: any): string {
   if (value === null || value === undefined) return ''
   return String(value).trim()
+}
+
+function cleanPdfText(value: any): string {
+  return safe(value)
+      .replace(/☐/g, '[ ]')
+      .replace(/✓/g, 'X')
+      .replace(/✔/g, 'X')
+      .replace(/•/g, '-')
+      .replace(/·/g, '-')
+      .replace(/–/g, '-')
+      .replace(/—/g, '-')
+      .replace(/“/g, '"')
+      .replace(/”/g, '"')
+      .replace(/‘/g, "'")
+      .replace(/’/g, "'")
+      .replace(/\u00A0/g, ' ')
+      .replace(/[^\x00-\xFF]/g, '')
+}
+
+function safeFileName(value: any): string {
+  return cleanPdfText(value)
+      .replace(/[\\/:*?"<>|]/g, '-')
+      .replace(/\s+/g, '-')
+      .toUpperCase()
 }
 
 function splitNombreCompleto(nombre: string) {
@@ -779,7 +836,7 @@ function getDireccionParts(traspaso: any) {
     colonia: safe(coloniaObj?.nombre),
     ciudad: safe(coloniaObj?.ciudade?.nombres),
     municipio: safe(coloniaObj?.ciudade?.municipio?.nombre),
-    departamento: safe(coloniaObj?.ciudade?.municipio?.departamento?.nombre),
+    departamento: safe(coloniaObj?.ciudade?.municipio?.departamento?.nombre)
   }
 }
 
@@ -834,12 +891,48 @@ function formatFecha(value?: string | null) {
   }).format(d)
 }
 
+function formatFechaHora(value?: string | null) {
+  if (!value) return '—'
+
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return String(value)
+
+  return new Intl.DateTimeFormat('es-HN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(d)
+}
+
 function formatFechaLarga(value: Date) {
   return new Intl.DateTimeFormat('es-HN', {
     day: '2-digit',
     month: 'long',
     year: 'numeric'
   }).format(value)
+}
+
+function wrapText(text: string, maxChars = 90) {
+  const words = cleanPdfText(text).split(' ')
+  const lines: string[] = []
+  let line = ''
+
+  for (const word of words) {
+    const test = line ? `${line} ${word}` : word
+
+    if (test.length > maxChars) {
+      lines.push(line)
+      line = word
+    } else {
+      line = test
+    }
+  }
+
+  if (line) lines.push(line)
+
+  return lines
 }
 
 function isPdfPath(path: string) {

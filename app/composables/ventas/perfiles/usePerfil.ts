@@ -144,7 +144,7 @@ export function usePerfil() {
         try {
             // @ts-ignore
             await $api.put<TelefonoEditRequest>(VentasRoutes.cliente_edit_telefono(id), formTelefono.value);
-            await tilk.fetchData(tabId, "perfiles_id", { id: cliente_id }, { force: true });
+            // await tilk.fetchData(tabId, "perfiles_id", { id: cliente_id }, { force: true });
             useUi.notify("Se ha actualizado exitosamente el telefono", "success")
         }catch (e){
             useUi.notify("Hubo un error al actualizar el telefono "+ formTelefono.value.tel, "error")
@@ -264,6 +264,28 @@ export function usePerfil() {
         }
     }
 
+    const onCreateTelefono = async (payload: any, tabId:string, cliente_id:number) => {
+        loadPost.value = true
+
+        try {
+            // @ts-ignore
+            await $api.post(VentasRoutes.cliente_save_telefono, payload)
+
+            useUi.notify('Teléfono agregado correctamente', 'success')
+            // await tilk.fetchData(tabId, "perfiles_id", { id: cliente_id }, { force: true });
+            return true
+        } catch (error: any) {
+            useUi.notify(
+                error?.response?.data?.mensaje || 'Error al registrar el teléfono',
+                'error'
+            )
+
+            return false
+        } finally {
+            loadPost.value = false
+        }
+    }
+
     return{
         saveMigrateInfoCliente,
         formatFormEditPerfil,
@@ -279,6 +301,7 @@ export function usePerfil() {
         saveMigrateDocCliente,
         onSubmitNewFile,
         onSubmitNewRegistro,
+        onCreateTelefono,
         formEditPerfil,
         formEditDir,
         loadPost,

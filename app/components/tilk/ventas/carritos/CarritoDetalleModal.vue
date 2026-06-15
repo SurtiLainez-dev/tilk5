@@ -260,6 +260,59 @@
       </v-card-actions>
     </v-card>
   </v-dialog>
+
+  <v-dialog v-model="dialogReferencias" max-width="900" scrollable>
+    <v-card>
+      <div class="cuotas-header">
+        <div>
+          <h3>Seleccionar referencias</h3>
+          <p>Seleccione los contactos que acompañarán la solicitud de crédito.</p>
+        </div>
+
+        <v-btn icon="mdi-close" variant="text" @click="dialogReferencias = false" />
+      </div>
+
+      <v-divider />
+
+      <v-card-text>
+        <CarritoSeleccionReferencias
+            :perfil="perfil"
+            @volver="dialogReferencias = false; dialogCuotas = true"
+            @continuar="continuarReferencias"
+        />
+      </v-card-text>
+    </v-card>
+  </v-dialog>
+
+  <v-dialog v-model="dialogTerminos" max-width="900" scrollable>
+    <v-card>
+      <div class="cuotas-header">
+        <div>
+          <h3>Términos y condiciones</h3>
+          <p>El cliente debe aceptar antes de firmar.</p>
+        </div>
+
+        <v-btn icon="mdi-close" variant="text" @click="dialogTerminos = false" />
+      </div>
+
+      <v-divider />
+
+      <v-card-text>
+        <CarritoTerminosCondiciones
+            :perfil="perfil"
+            @volver="dialogTerminos = false; dialogReferencias = true"
+            @continuar="continuarTerminos"
+        />
+      </v-card-text>
+    </v-card>
+  </v-dialog>
+
+  <CarritoFirmaCliente
+      v-model="dialogFirma"
+      :perfil="perfil"
+      :payload="payloadFirma"
+      @guardado="sdcGuardada"
+  />
 </template>
 
 <script setup lang="ts">
@@ -268,12 +321,17 @@ import CarritoPlanesArticulo from '~/components/tilk/ventas/carritos/CarritoPlan
 import CarritoResumenPlanesSeleccionados from '~/components/tilk/ventas/carritos/CarritoResumenPlanesSeleccionados.vue'
 import { CarritoCompraService } from '~/services/ventas/carritocompra.service'
 import { useUiStore } from '~/store/ui'
+import CarritoSeleccionReferencias from '~/components/tilk/ventas/carritos/CarritoSeleccionReferencias.vue'
+import {ClienteType} from "@apptypes/api/cliente/ClienteType";
+import CarritoTerminosCondiciones from '~/components/tilk/ventas/carritos/CarritoTerminosCondiciones.vue'
+import CarritoFirmaCliente from '~/components/tilk/ventas/carritos/CarritoFirmaCliente.vue'
 
 const props = defineProps<{
   modelValue: boolean
   loading: boolean
   detalle: any
-  slugCliente: string
+  slugCliente: string,
+  perfil: ClienteType
 }>()
 
 const emit = defineEmits<{
@@ -299,6 +357,12 @@ const loadingInterno = ref(false)
 const guardandoPlanes = ref(false)
 const itemEliminandoId = ref<number | null>(null)
 const infoGuardada = ref(false)
+const dialogReferencias = ref(false)
+const dialogTerminos = ref(false)
+const dialogFirma = ref(false)
+const referenciasSeleccionadas = ref<any[]>([])
+const terminosAceptados = ref<any>(null)
+const payloadFirma = ref<any>(null)
 
 const dialogCuotas = ref(false)
 const fechaPrimeraCuota = ref(new Date().toISOString().slice(0, 10))
@@ -623,15 +687,40 @@ function siguientePaso() {
 }
 
 function confirmarSiguiente() {
-  emit('siguiente', {
+  dialogCuotas.value = false
+  dialogReferencias.value = true
+}
+
+function continuarReferencias(referencias: any[]) {
+  referenciasSeleccionadas.value = referencias
+  dialogReferencias.value = false
+  dialogTerminos.value = true
+}
+
+function continuarTerminos(data: any) {
+  terminosAceptados.value = data
+
+  payloadFirma.value = {
     carrito: detalleLocal.value.carrito,
     planes: planesSeleccionados.value,
     aplica_sdc: true,
     fecha_primera_cuota: fechaPrimeraCuota.value,
     preview_cuotas: previewCuotas.value,
+    referencias: referenciasSeleccionadas.value,
+    terminos: terminosAceptados.value,
+  }
+
+  dialogTerminos.value = false
+  dialogFirma.value = true
+}
+
+function sdcGuardada(data: any) {
+  emit('siguiente', {
+    ...payloadFirma.value,
+    sdc: data,
   })
 
-  dialogCuotas.value = false
+  dialogFirma.value = false
 }
 
 function generarPreviewCuotas() {

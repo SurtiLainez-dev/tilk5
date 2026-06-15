@@ -89,6 +89,7 @@
           </div>
         </div>
       </div>
+
     </v-card-text>
 
     <CarritoDetalleModal
@@ -96,6 +97,7 @@
         :loading="loadingDetalle"
         :detalle="detalleCarrito"
         :slug-cliente="slugCliente"
+        :perfil="perfil"
     />
   </v-card>
 </template>
@@ -105,12 +107,14 @@ import { ref } from 'vue'
 import { CarritoCompraService } from '~/services/ventas/carritocompra.service'
 import { CarritoCompraType } from '@apptypes/api/cliente/CarritoCompraType'
 import CarritoDetalleModal from "~/components/tilk/ventas/carritos/CarritoDetalleModal.vue";
+import {ClienteType} from "@apptypes/api/cliente/ClienteType";
 
 const { getDetallesCarrito } = CarritoCompraService()
 
 defineProps<{
   carritos: any[]
-  slugCliente: string
+  slugCliente: string,
+  perfil: ClienteType
 }>()
 
 defineEmits<{

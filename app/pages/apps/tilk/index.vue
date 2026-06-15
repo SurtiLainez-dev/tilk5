@@ -16,6 +16,24 @@
         <v-card
             class="module-card"
             elevation="0"
+            @click="goTo('/apps/tilk/ventas/perfiles/nuevo')"
+        >
+          <div class="module-content">
+            <div class="module-icon">
+              <v-icon size="32">mdi-account-plus</v-icon>
+            </div>
+
+            <div>
+              <h3>Nuevo Perfil</h3>
+              <p>Cliente Nuevo</p>
+            </div>
+          </div>
+        </v-card>
+      </v-col>
+      <v-col cols="12" sm="6" md="4" lg="3">
+        <v-card
+            class="module-card"
+            elevation="0"
             @click="goTo('/apps/tilk/ventas/perfiles')"
         >
           <div class="module-content">

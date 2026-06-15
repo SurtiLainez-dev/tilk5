@@ -1,13 +1,14 @@
 <template>
-  <div class="ventas-wrap">
-
+  <div class="perfiles-wrap">
     <div class="topbar">
-      <div class="top-left">
-        <div class="h1">Perfiles</div>
-        <div class="h2">Todos los clientes registrados en Surtidora Lainez</div>
+      <div>
+        <div class="title">Perfiles</div>
+        <div class="subtitle">
+          Clientes registrados en Surtidora Lainez
+        </div>
       </div>
 
-      <div class="top-right">
+      <div class="actions">
         <v-text-field
             v-model="search"
             variant="solo"
@@ -15,46 +16,82 @@
             hide-details
             clearable
             class="search"
-            placeholder="Buscar por nombres, apellidos e identidad"
+            placeholder="Buscar cliente..."
             prepend-inner-icon="mdi-magnify"
         />
 
         <v-btn
             class="btn-refresh"
             icon
-            size="large"
             rounded="xl"
-            @click="refresh"
             :loading="st?.loading"
+            @click="refresh"
         >
           <v-icon>mdi-refresh</v-icon>
         </v-btn>
       </div>
     </div>
 
-    <v-card class="card" rounded="md" elevation="10">
-      <v-data-table
-          class="text-caption"
-          item-value="name"
-          :items-per-page="15"
-          hide-default-footer
-          :items="rows"
-          @click:row="(e, { item }) => goInOrNew(e, {
-            appKey: 'tilk',
-            path: `/apps/tilk/ventas/perfiles/perfil/${item.slug}`,
-            title: `${item.nombres} ${item.apellidos}`,
-            icon: 'mdi-account',
-            params: { clienteId: item.slug },
-          })"
-          :search="search"
-          :headers="headers">
-      </v-data-table>
+    <v-card class="list-card" elevation="8" rounded="xl">
+      <div class="counter" v-if="filteredRows.length">
+        Mostrando {{ visibleRows.length }} de {{ filteredRows.length }}
+      </div>
+
+      <div v-if="visibleRows.length" class="clientes-list">
+        <div
+            v-for="item in visibleRows"
+            :key="item.slug"
+            class="cliente-row"
+            @click="openCliente(item)"
+        >
+          <div class="avatar">
+            {{ iniciales(item) }}
+          </div>
+
+          <div class="cliente-info">
+            <div class="cliente-name">
+              {{ item.nombres }} {{ item.apellidos }}
+            </div>
+
+            <div class="cliente-meta">
+              <v-icon size="15">mdi-card-account-details-outline</v-icon>
+              {{ item.identidad || 'Sin identidad' }}
+            </div>
+          </div>
+
+          <v-icon class="arrow">mdi-chevron-right</v-icon>
+        </div>
+
+        <div ref="sentinel" class="sentinel"></div>
+
+        <div
+            v-if="visibleRows.length >= filteredRows.length"
+            class="end-list"
+        >
+          No hay más clientes
+        </div>
+      </div>
+
+      <div v-else class="empty">
+        <v-icon size="38">mdi-account-search-outline</v-icon>
+        <div>
+          <strong>No hay clientes</strong>
+          <p>No se encontraron perfiles con esa búsqueda.</p>
+        </div>
+      </div>
     </v-card>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { onMounted, computed, ref } from "vue";
+import {
+  onMounted,
+  onBeforeUnmount,
+  computed,
+  ref,
+  watch,
+  nextTick,
+} from "vue";
 import { useTilkPestanasStore } from "@/store/tilk.store";
 import { useTabsStore } from "@/store/tabs.store";
 import { useGoInOrNew } from "@/composables/useGoInOrNew";
@@ -62,66 +99,149 @@ import { useGoInOrNew } from "@/composables/useGoInOrNew";
 const { goInOrNew } = useGoInOrNew();
 const tilkStore = useTilkPestanasStore();
 const tabs = useTabsStore();
+
 const search = ref("");
-const headers = [
-  { title: "Identidad", key: "identidad", sortable: true },
-  { title: "Nombres", key: "nombres", sortable: true, align: "start" },
-  { title: "Apellidos", key: "apellidos", sortable: true, align: "start" },
-]
 const tabId = computed(() => tabs.activeId);
 
-onMounted(() => {
+const INITIAL_LIMIT = 100;
+const STEP_LIMIT = 10;
+
+const visibleLimit = ref(INITIAL_LIMIT);
+const sentinel = ref<HTMLElement | null>(null);
+
+let observer: IntersectionObserver | null = null;
+
+onMounted(async () => {
   tilkStore.fetchData(tabId.value, "perfiles", null);
+
+  await nextTick();
+  initObserver();
 });
 
-const st = computed(() => tilkStore.getState(tabId.value, "perfiles", null));
-const rows = computed(()=>{
-  return st?.value.data ?? []
-})
-const perfiles = computed(() => st.value.data?.data ?? []);
+onBeforeUnmount(() => {
+  observer?.disconnect();
+});
 
-const refresh = ()=>{
+const st = computed(() => {
+  return tilkStore.getState(tabId.value, "perfiles", null);
+});
+
+const rows = computed(() => {
+  return st.value?.data ?? [];
+});
+
+const filteredRows = computed(() => {
+  const q = search.value?.toLowerCase().trim();
+
+  if (!q) return rows.value;
+
+  return rows.value.filter((item: any) => {
+    return [
+      item.nombres,
+      item.apellidos,
+      item.identidad,
+    ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+  });
+});
+
+const visibleRows = computed(() => {
+  return filteredRows.value.slice(0, visibleLimit.value);
+});
+
+const loadMore = () => {
+  if (visibleLimit.value >= filteredRows.value.length) return;
+
+  visibleLimit.value += STEP_LIMIT;
+};
+
+const initObserver = () => {
+  observer?.disconnect();
+
+  observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          loadMore();
+        }
+      },
+      {
+        root: null,
+        rootMargin: "120px",
+        threshold: 0.1,
+      }
+  );
+
+  if (sentinel.value) {
+    observer.observe(sentinel.value);
+  }
+};
+
+watch(search, async () => {
+  visibleLimit.value = INITIAL_LIMIT;
+
+  await nextTick();
+  initObserver();
+});
+
+watch(rows, async () => {
+  visibleLimit.value = INITIAL_LIMIT;
+
+  await nextTick();
+  initObserver();
+});
+
+const refresh = () => {
+  visibleLimit.value = INITIAL_LIMIT;
   tilkStore.fetchData(tabId.value, "perfiles", null);
-}
+};
 
+const iniciales = (item: any) => {
+  const n = item.nombres?.charAt(0) ?? "";
+  const a = item.apellidos?.charAt(0) ?? "";
+  return `${n}${a}`.toUpperCase();
+};
 
+const openCliente = (item: any) => {
+  goInOrNew(new MouseEvent("click"), {
+    appKey: "tilk",
+    path: `/apps/tilk/ventas/perfiles/perfil/${item.slug}`,
+    title: `${item.nombres} ${item.apellidos}`,
+    icon: "mdi-account",
+    params: { clienteId: item.slug },
+  });
+};
 </script>
 
 <style scoped>
-.ventas-wrap {
+.perfiles-wrap {
   width: 100%;
   padding: 18px;
 }
 
-.ventas-head {
+.topbar {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 14px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, rgba(13, 110, 253, 0.16), rgba(111, 66, 193, 0.12));
-  border: 1px solid rgba(13, 110, 253, 0.18);
+  font-size: 26px;
+  font-weight: 950;
+  line-height: 1.1;
 }
 
-.txt .h1 {
-  font-size: 18px;
-  font-weight: 900;
-  letter-spacing: 0.2px;
-}
-.txt .h2 {
-  font-size: 12px;
-  opacity: 0.78;
+.subtitle {
+  margin-top: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.68;
 }
 
-.tools {
+.actions {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -130,260 +250,173 @@ const refresh = ()=>{
 
 .search {
   flex: 1;
-  border-radius: 18px;
 }
 
 .btn-refresh {
   background: linear-gradient(135deg, #0d6efd, #7a3df0);
   color: white;
-  font-weight: 800;
-  letter-spacing: 0.3px;
-  box-shadow: 0 10px 24px rgba(13, 110, 253, 0.25);
+  box-shadow: 0 10px 24px rgba(13, 110, 253, 0.24);
 }
 
-.card {
+.list-card {
   overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.94);
 }
 
-.table :deep(.v-data-table__th) {
-  font-weight: 900 !important;
-  letter-spacing: 0.2px;
-  background: rgba(13, 110, 253, 0.06);
-}
-
-.table :deep(.v-data-table__tr:hover) {
-  background: rgba(13, 110, 253, 0.05);
-}
-
-.cliente .name {
-  font-weight: 800;
-}
-.cliente .sub {
+.counter {
+  padding: 10px 16px;
   font-size: 12px;
-  opacity: 0.75;
+  font-weight: 850;
+  opacity: 0.65;
+  text-align: center;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
 }
 
-.chip-code {
-  background: rgba(111, 66, 193, 0.10);
-  border: 1px solid rgba(111, 66, 193, 0.18);
-  font-weight: 800;
-}
-
-.money {
-  font-weight: 900;
-}
-
-.saldo-pill {
-  display: inline-flex;
+.clientes-list {
+  display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  padding: 6px 6px;
-  min-width: 150px;
-  border: 1px solid transparent;
 }
 
-.saldo-amount {
-  font-weight: 950;
-}
-
-.saldo-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 800;
-  opacity: 0.9;
-}
-
-.saldo-pill.aldia {
-  background: #1ec31e;
-
-}
-.saldo-pill.mora {
-  background: red;
-}
-
-.chip-status {
-  font-weight: 900;
-}
-.chip-aldia {
-  background: rgba(25, 135, 84, 0.14) !important;
-  color: rgb(18, 120, 72) !important;
-}
-.chip-mora {
-  background: red;
-}
-
-.acts {
-  display: flex;
-  justify-content: flex-end;
-  gap: 2px;
-  opacity: 0.8;
-}
-.table :deep(.v-data-table__tr:hover) .acts {
-  opacity: 1;
-}
-
-.empty {
-  padding: 26px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  opacity: 0.8;
-}
-
-/* responsive */
-@media (max-width: 980px) {
-  .ventas-head {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .tools {
-    min-width: unset;
-  }
-}
-@media (max-width: 1100px) {
-  .topbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .top-right {
-    min-width: unset;
-  }
-  .stats {
-    grid-template-columns: 1fr;
-  }
-}
-.stats {
+.cliente-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.stat-card {
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  overflow: hidden;
-}
-
-.stat-inner {
-  padding: 14px 14px;
-  display: flex;
-  gap: 12px;
+  grid-template-columns: 48px 1fr 28px;
   align-items: center;
+  gap: 14px;
+  padding: 15px 18px;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+  transition: 0.18s ease;
 }
 
-.stat-ico {
+.cliente-row:last-child {
+  border-bottom: none;
+}
+
+.cliente-row:hover {
+  background: linear-gradient(
+      135deg,
+      rgba(13, 110, 253, 0.07),
+      rgba(122, 61, 240, 0.05)
+  );
+}
+
+.avatar {
   width: 46px;
   height: 46px;
   border-radius: 16px;
   display: grid;
   place-items: center;
-  color: #0b1320;
+  font-size: 15px;
+  font-weight: 950;
+  color: #0d47a1;
+  background: linear-gradient(
+      135deg,
+      rgba(13, 110, 253, 0.18),
+      rgba(122, 61, 240, 0.13)
+  );
+  border: 1px solid rgba(13, 110, 253, 0.14);
 }
 
-.stat-body {
-  flex: 1;
+.cliente-info {
   min-width: 0;
 }
 
-.stat-title {
-  font-size: 12px;
+.cliente-name {
+  font-size: 15px;
   font-weight: 900;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
+  color: #101828;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cliente-meta {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.65;
+}
+
+.arrow {
+  opacity: 0.45;
+}
+
+.sentinel {
+  height: 24px;
+}
+
+.end-list {
+  padding: 12px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  opacity: 0.55;
+}
+
+.empty {
+  padding: 34px 22px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
   opacity: 0.75;
 }
 
-.stat-main {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin-top: 2px;
-}
-
-.stat-num {
-  font-size: 24px;
-  font-weight: 950;
-  letter-spacing: 0.2px;
-}
-
-.stat-pill {
-  font-size: 12px;
-  font-weight: 900;
-  padding: 4px 10px;
-  border-radius: 999px;
-  opacity: 0.9;
-}
-
-.stat-sub {
-  margin-top: 6px;
+.empty p {
+  margin: 2px 0 0;
   font-size: 13px;
-  opacity: 0.8;
 }
 
-/* themes */
-.stat-all {
-  background: linear-gradient(135deg, rgba(13, 110, 253, 0.12), rgba(122, 61, 240, 0.10));
-}
-.stat-all .stat-ico {
-  background: rgba(13, 110, 253, 0.18);
-}
-.stat-all .stat-pill {
-  background: rgba(13, 110, 253, 0.16);
+@media (max-width: 1100px) {
+  .topbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .actions {
+    min-width: unset;
+  }
 }
 
-.stat-mora {
-  background: linear-gradient(135deg, rgba(255, 193, 7, 0.16), rgba(220, 53, 69, 0.10));
-}
-.stat-mora .stat-ico {
-  background: rgba(220, 53, 69, 0.16);
-}
-.stat-mora .stat-pill {
-  background: rgba(220, 53, 69, 0.14);
-}
+@media (max-width: 600px) {
+  .perfiles-wrap {
+    padding: 12px;
+  }
 
-.stat-aldia {
-  background: linear-gradient(135deg, rgba(25, 135, 84, 0.16), rgba(32, 201, 151, 0.10));
-}
-.stat-aldia .stat-ico {
-  background: rgba(25, 135, 84, 0.16);
-}
-.stat-aldia .stat-pill {
-  background: rgba(25, 135, 84, 0.14);
-}
-.top-left .h2 {
-  margin-top: 4px;
-  font-size: 13px;
-  font-weight: 700;
-  opacity: 0.72;
-}
+  .title {
+    font-size: 22px;
+  }
 
-.top-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 520px;
-}
+  .subtitle {
+    font-size: 12px;
+  }
 
-.search {
-  flex: 1;
-  border-radius: 18px;
-}
-.topbar {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 14px;
-}
+  .actions {
+    gap: 8px;
+  }
 
-.top-left .h1 {
-  font-size: 24px;
-  font-weight: 950;
-  letter-spacing: 0.2px;
-  line-height: 1.1;
+  .cliente-row {
+    grid-template-columns: 42px 1fr 22px;
+    padding: 13px 12px;
+    gap: 10px;
+  }
+
+  .avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 14px;
+    font-size: 13px;
+  }
+
+  .cliente-name {
+    font-size: 14px;
+  }
+
+  .cliente-meta {
+    font-size: 11px;
+  }
 }
 </style>

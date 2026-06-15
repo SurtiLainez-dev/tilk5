@@ -19,8 +19,23 @@ export const PerfilesService = () =>{
         const {data} = await $api.get<DataClienteById>(url(id))
         return  data.cliente
     }
+
+    const guardarPerfil = async (formData: FormData) => {
+        const url = VentasRoutes.perfil_nuevo;
+
+        // @ts-ignore
+        const { data } = await $api.post(url, formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data'
+            }
+        });
+
+        return data;
+    }
+
     return{
         getPerfiles,
-        getPerfil
+        getPerfil,
+        guardarPerfil
     }
 }

@@ -28,13 +28,14 @@
       <div class="mt-4">
         <ClienteInfo v-if="active === 'info'" :cliente="perfil" />
         <DireccionesCliente v-if="active === 'direcciones'" :perfil="perfil" />
-        <ClienteAgendaTelefonica v-if="active === 'agenda'" :perfil="perfil" />
+        <ClienteAgendaTelefonica  @actualizado="recargarPerfil" v-if="active === 'agenda'" :key="agendaKey" :perfil="perfil" />
         <ClienteBibliotecaDigital v-if="active === 'documentos'" :cliente="perfil" />
         <ClienteRegistroActualizaciones v-if="active === 'registros_datos'" :cliente="perfil"/>
         <ClienteCarritosCompra
             v-if="active === 'carritos'"
             :carritos="carritos"
             :slug-cliente="id"
+            :perfil="perfil"
             @ver-carrito="verCarrito"
             @editar-nombre="abrirEditarNombreCarrito"
         />
@@ -95,7 +96,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, watchEffect } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import {CarritoCompraService} from "~/services/ventas/carritocompra.service";
+import { CarritoCompraService } from "~/services/ventas/carritocompra.service";
 import ClienteProfileHeaderCard from "@/components/tilk/perfiles/ClienteProfileHeaderCard.vue";
 import ClienteInfo from "@/components/tilk/perfiles/ClienteInfo.vue";
 import DireccionesCliente from "@/components/tilk/perfiles/DireccionesCliente.vue";
@@ -107,13 +108,18 @@ import ClienteCarritosCompra from "@/components/tilk/perfiles/ClienteCarritosCom
 
 import { useTabsStore } from "@/store/tabs.store";
 import { useTilkPestanasStore } from "@/store/tilk.store";
-import {useUiStore} from "~/store/ui";
+import { useUiStore } from "~/store/ui";
 
 const route = useRoute();
 const router = useRouter();
-const useCarritoCompra = CarritoCompraService()
+
+const useCarritoCompra = CarritoCompraService();
 const tabs = useTabsStore();
 const tilk = useTilkPestanasStore();
+
+const agendaKey = ref(0);
+const reloadPerfilKey = ref(0);
+
 const dialogEditarCarrito = ref(false);
 const carritoEditando = ref<any | null>(null);
 const nombreCarritoEditando = ref("");
@@ -124,6 +130,7 @@ const id = computed(() => String(route.params.id || ""));
 
 const payload = computed(() => ({
   id: id.value,
+  reload: reloadPerfilKey.value,
 }));
 
 const st = computed(() => {
@@ -135,12 +142,34 @@ const perfil = computed(() => st.value.data);
 const carritos = computed(() => {
   return useCarritoCompra.CARRITOS.value || [];
 });
+
 const carritosAbiertos = computed(() => {
   return carritos.value.filter((c: any) => c.estado === "ABIERTO");
 });
-const getCarrtioCompra = async ()=>{
-  await useCarritoCompra.getCarritoCompra(payload.value.id)
-}
+
+const active = ref<
+    | "info"
+    | "direcciones"
+    | "agenda"
+    | "registros_datos"
+    | "documentos"
+    | "carritos"
+    | "inventario"
+    | "sdc"
+    | "ventas"
+>("info");
+
+const getCarrtioCompra = async () => {
+  await useCarritoCompra.getCarritoCompra(id.value);
+};
+
+const recargarPerfil = async () => {
+  reloadPerfilKey.value++;
+
+  await tilk.fetchData(tabId.value, "perfiles_id", payload.value);
+
+  agendaKey.value++;
+};
 
 watchEffect(() => {
   if (!tabId.value) return;
@@ -170,25 +199,9 @@ watchEffect(() => {
   }
 });
 
-
-
-const active = ref<
-    | "info"
-    | "direcciones"
-    | "agenda"
-    | "registros_datos"
-    | "documentos"
-    | "carritos"
-    | "inventario"
-    | "sdc"
-    | "ventas"
->("info");
-
 function regresarPerfiles() {
   router.push("/apps/tilk/ventas/perfiles");
 }
-
-// const carritoService = CarritoCompraService();
 
 async function crearCarritoNuevoConArticulo(payload: any) {
   try {
@@ -196,10 +209,12 @@ async function crearCarritoNuevoConArticulo(payload: any) {
     const articuloId = payload.articulo?.articulo;
 
     if (!clienteId || !articuloId) {
-      useUiStore().notify('No se puede agregar el articulo al carrtito. Por favor recarga el perfil nuevamente')
+      useUiStore().notify(
+          "No se puede agregar el articulo al carrtito. Por favor recarga el perfil nuevamente",
+          "error"
+      );
       return;
     }
-
 
     await useCarritoCompra.guardarCarrito({
       nombre: payload.nombre,
@@ -208,7 +223,8 @@ async function crearCarritoNuevoConArticulo(payload: any) {
       sucursal_id: payload.cliente?.sucursal_id ?? null,
       cantidad: 1,
     });
-    await getCarrtioCompra()
+
+    await getCarrtioCompra();
   } catch (error) {
     console.error("Error creando carrito", error);
   }
@@ -242,9 +258,11 @@ async function agregarArticuloCarritoExistente(payload: any) {
     console.error("Error agregando artículo al carrito", error);
   }
 }
+
 function verCarrito(carrito: any) {
   console.log("Ver carrito", carrito);
 }
+
 function abrirEditarNombreCarrito(carrito: any) {
   carritoEditando.value = carrito;
   nombreCarritoEditando.value = carrito.nombre || "";

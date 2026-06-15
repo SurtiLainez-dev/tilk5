@@ -14,6 +14,7 @@ export const VentasRoutes = {
     },
     venta_id: (id: string)=>{return `venta/${id}`},
     clientes: "clientes",
+    perfil_nuevo:"perfil_cliente/2.0",
     clientes_id:(id: number)=>{
         return `clientes/${id}`
     },
@@ -23,6 +24,7 @@ export const VentasRoutes = {
     cliente_edit_telefono: (id: number)=>{
         return `perfil_cliente/edit/${id}/telefonos`
     },
+    cliente_save_telefono: "perfil_cliente/save/telefono",
     cliente_new_file: "clientes/edit/file/new",
     cliente_new_registro: "cliente/registro",
     cliente_registros: (id: number)=>{
