@@ -257,7 +257,7 @@ definePageMeta({
 
 const route = useRoute()
 const useUi = useUiStore()
-const { getDataLoteTraspaso } = TraspasosService()
+const { getDataLoteTraspaso, getDataTraspasos } = TraspasosService()
 
 const id = computed(() => String(route.params.id || ''))
 
@@ -288,7 +288,7 @@ async function loadLote() {
   loading.value = true
 
   try {
-    const data = await getDataLoteTraspaso(id.value)
+    const data = await getDataTraspasos(id.value)
     lote.value = data?.lote || null
   } finally {
     loading.value = false
