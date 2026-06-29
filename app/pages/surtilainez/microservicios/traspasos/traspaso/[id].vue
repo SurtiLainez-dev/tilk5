@@ -251,7 +251,8 @@ import { TraspasosService } from '~/services/sac/traspasos/traspasos.service'
 import { useUiStore } from '~/store/ui'
 
 definePageMeta({
-  layout: 'default'
+  layout: 'microservicios',
+  middleware: 'surtilainez-portal'
 })
 
 const route = useRoute()
@@ -295,7 +296,7 @@ async function loadLote() {
 }
 
 function goBack() {
-  navigateTo('/apps/sac/traspasos')
+  // navigateTo('/apps/sac/traspasos')
 }
 
 /* ============================
