@@ -54,85 +54,172 @@
             <p>Selecciona una tarea para agregarla al nav izquierdo.</p>
           </div>
 
-          <v-text-field
-              v-model="search"
-              placeholder="Buscar por título, código, estado..."
-              prepend-inner-icon="mdi-magnify"
-              density="comfortable"
-              variant="outlined"
-              hide-details
-              clearable
-              class="search"
-          />
+          <div class="top-actions">
+            <v-btn-toggle
+                v-if="!props.isMobile && showTaskList"
+                v-model="viewMode"
+                mandatory
+                rounded="xl"
+                density="comfortable"
+                class="view-toggle"
+            >
+              <v-btn value="cards" size="small">
+                <v-icon start>mdi-view-grid-outline</v-icon>
+                Cards
+              </v-btn>
+
+              <v-btn value="table" size="small">
+                <v-icon start>mdi-table</v-icon>
+                Tabla
+              </v-btn>
+            </v-btn-toggle>
+
+            <v-text-field
+                v-model="search"
+                placeholder="Buscar por título, código, estado..."
+                prepend-inner-icon="mdi-magnify"
+                density="comfortable"
+                variant="outlined"
+                hide-details
+                clearable
+                class="search"
+            />
+          </div>
         </div>
 
         <div class="chips-row mt-5">
           <v-chip
               v-for="tab in tabsVisibles"
               :key="tab.value"
-              :color="activeTab === tab.value ? 'primary' : undefined"
+              :color="activeTab === tab.value ? tab.color : undefined"
               :variant="activeTab === tab.value ? 'flat' : 'tonal'"
               class="chip-tab"
-              @click="activeTab = tab.value"
+              @click="setActiveTab(tab.value)"
           >
             <v-icon start size="18">{{ tab.icon }}</v-icon>
             {{ tab.label }}
             <span class="chip-count">{{ tab.count }}</span>
           </v-chip>
-
-          <v-chip
-              color="red"
-              variant="tonal"
-              class="chip-tab"
-              @click="filterMode = filterMode === 'closed' ? 'all' : 'closed'"
-          >
-            Cerradas
-            <span class="chip-count">{{ closedTasks.length }}</span>
-          </v-chip>
-
-          <v-chip
-              color="orange"
-              variant="tonal"
-              class="chip-tab"
-              @click="filterMode = filterMode === 'not_opened' ? 'all' : 'not_opened'"
-          >
-            Pendientes de abrir
-            <span class="chip-count">{{ notOpenedTasks.length }}</span>
-          </v-chip>
         </div>
 
         <v-divider class="my-5" />
 
-        <div v-if="activeTab === 'tasks'" class="items-grid">
-          <button
-              v-for="task in filteredTasks"
-              :key="'task-' + task.id"
-              type="button"
-              class="work-card"
-              @click="agregarTareaAlNav(task)"
-          >
-            <div class="work-avatar task">
-              {{ initials(task.titulo || task.nombre || 'TK') }}
-            </div>
-
-            <div class="work-info">
-              <div class="work-title">
-                {{ task.titulo || task.nombre || 'Tarea sin título' }}
+        <template v-if="showTaskList">
+          <div v-if="viewMode === 'cards' || props.isMobile" class="items-grid">
+            <button
+                v-for="task in currentTasks"
+                :key="'task-' + task.id"
+                type="button"
+                class="work-card"
+                @click="agregarTareaAlNav(task, getTaskOrigin(task).tipo, getTaskOrigin(task).nombre)"
+            >
+              <div class="work-avatar task">
+                {{ initials(task.titulo || task.nombre || 'TK') }}
               </div>
 
-              <TaskChips :task="task" />
+              <div class="work-info">
+                <div class="work-title">
+                  {{ task.titulo || task.nombre || 'Tarea sin título' }}
+                </div>
 
-              <div class="work-origin">
-                <v-icon size="15">mdi-pin-outline</v-icon>
-                Agregar al nav
+                <div class="work-date">
+                  <v-icon size="14">mdi-calendar-plus</v-icon>
+                  {{ formatFecha(getCreatedAt(task)) }}
+                  <span class="dot-sep">•</span>
+                  {{ tiempoAbierto(task) }}
+                </div>
+
+                <TaskChips
+                    :task="task"
+                    :origen-tipo="getTaskOrigin(task).tipo"
+                    :origen-nombre="getTaskOrigin(task).nombre"
+                />
+
+                <div class="work-origin">
+                  <v-icon size="15">mdi-pin-outline</v-icon>
+                  Agregar al nav
+                </div>
               </div>
-            </div>
-          </button>
+            </button>
 
-          <div v-if="filteredTasks.length === 0" class="empty">
-            No hay tareas para mostrar.
+            <div v-if="currentTasks.length === 0" class="empty">
+              No hay tareas para mostrar.
+            </div>
           </div>
-        </div>
+
+          <div v-else class="table-wrap">
+            <v-table class="task-table">
+              <thead>
+              <tr>
+                <th>Tarea</th>
+                <th>Creada / Tiempo</th>
+                <th>Estado</th>
+                <th>Rol</th>
+                <th>Prioridad</th>
+                <th>Origen</th>
+                <th>Acción</th>
+              </tr>
+              </thead>
+
+              <tbody>
+              <tr v-for="task in currentTasks" :key="'table-task-' + task.id">
+                <td>
+                  <div class="table-title">
+                    {{ task.titulo || task.nombre || 'Tarea sin título' }}
+                  </div>
+                  <div class="table-sub">
+                    {{ task.cod || task.uuid || 'Sin código' }}
+                  </div>
+                </td>
+
+                <td>
+                  <div class="table-title small">
+                    {{ formatFecha(getCreatedAt(task)) }}
+                  </div>
+                  <div class="table-sub">
+                    {{ tiempoAbierto(task) }}
+                  </div>
+                </td>
+
+                <td>
+                  <TaskChips :task="task" only-status />
+                </td>
+
+                <td>
+                    <span class="table-pill role">
+                      {{ task.rol || 'SIN ROL' }}
+                    </span>
+                </td>
+
+                <td>
+                    <span class="table-pill priority">
+                      {{ task.prioridad || 'Sin prioridad' }}
+                    </span>
+                </td>
+
+                <td>
+                  {{ getTaskOrigin(task).tipo && getTaskOrigin(task).nombre
+                    ? `${getTaskOrigin(task).tipo}: ${getTaskOrigin(task).nombre}`
+                    : 'Tarea suelta'
+                  }}
+                </td>
+
+                <td>
+                  <v-btn
+                      size="small"
+                      variant="tonal"
+                      color="primary"
+                      prepend-icon="mdi-pin-outline"
+                      @click="agregarTareaAlNav(task, getTaskOrigin(task).tipo, getTaskOrigin(task).nombre)"
+                  >
+                    Nav
+                  </v-btn>
+                </td>
+              </tr>
+              </tbody>
+            </v-table>
+          </div>
+        </template>
 
         <div v-if="activeTab === 'projects'" class="items-grid">
           <v-card
@@ -163,6 +250,14 @@
               >
                 <div class="mini-main">
                   <strong>{{ task.titulo || task.nombre }}</strong>
+
+                  <div class="mini-date">
+                    <v-icon size="13">mdi-calendar-plus</v-icon>
+                    {{ formatFecha(getCreatedAt(task)) }}
+                    <span class="dot-sep">•</span>
+                    {{ tiempoAbierto(task) }}
+                  </div>
+
                   <TaskChips :task="task" origen-tipo="Proyecto" :origen-nombre="project.nombre" />
                 </div>
 
@@ -180,20 +275,41 @@
               elevation="0"
               class="group-card"
           >
-            <div class="group-head">
-              <div class="work-avatar group">
-                {{ initials(grupo.nombre || 'GR') }}
+            <div class="group-head group-head-actions">
+              <div class="group-title-box">
+                <div class="work-avatar group">
+                  {{ initials(grupo.nombre || 'GR') }}
+                </div>
+
+                <div>
+                  <div class="work-title">{{ grupo.nombre }}</div>
+                  <div class="work-meta">{{ grupo.tasks?.length || 0 }} tareas relacionadas</div>
+                </div>
               </div>
 
-              <div>
-                <div class="work-title">{{ grupo.nombre }}</div>
-                <div class="work-meta">{{ grupo.tasks?.length || 0 }} tareas relacionadas</div>
-              </div>
+              <v-btn
+                  icon="mdi-arrow-expand"
+                  size="small"
+                  variant="tonal"
+                  color="primary"
+                  @click="openGroupModal(grupo)"
+              />
             </div>
+
+            <v-text-field
+                v-model="groupSearch[grupo.id]"
+                placeholder="Buscar dentro del grupo..."
+                prepend-inner-icon="mdi-magnify"
+                variant="outlined"
+                density="compact"
+                hide-details
+                clearable
+                class="group-search mb-3"
+            />
 
             <div class="mini-task-list">
               <button
-                  v-for="task in grupo.tasks || []"
+                  v-for="task in limitedGroupTasks(grupo)"
                   :key="'grupo-task-' + task.id"
                   type="button"
                   class="mini-task"
@@ -201,16 +317,81 @@
               >
                 <div class="mini-main">
                   <strong>{{ task.titulo || task.nombre }}</strong>
+
+                  <div class="mini-date">
+                    <v-icon size="13">mdi-calendar-plus</v-icon>
+                    {{ formatFecha(getCreatedAt(task)) }}
+                    <span class="dot-sep">•</span>
+                    {{ tiempoAbierto(task) }}
+                  </div>
+
                   <TaskChips :task="task" origen-tipo="Grupo" :origen-nombre="grupo.nombre" />
                 </div>
 
                 <v-icon size="16">mdi-pin-outline</v-icon>
               </button>
+
+              <div v-if="limitedGroupTasks(grupo).length === 0" class="empty-mini">
+                No hay tareas en este grupo.
+              </div>
             </div>
           </v-card>
         </div>
       </v-card-text>
     </v-card>
+
+    <v-dialog v-model="groupModal" max-width="980" scrollable>
+      <v-card rounded="xl">
+        <v-card-title class="modal-title">
+          <div>
+            <strong>{{ selectedGroup?.nombre }}</strong>
+            <p>{{ selectedGroupTasks.length }} tareas relacionadas</p>
+          </div>
+
+          <v-btn icon="mdi-close" variant="text" @click="groupModal = false" />
+        </v-card-title>
+
+        <v-divider />
+
+        <v-card-text>
+          <v-text-field
+              v-model="modalGroupSearch"
+              placeholder="Buscar tarea en este grupo..."
+              prepend-inner-icon="mdi-magnify"
+              variant="outlined"
+              density="comfortable"
+              hide-details
+              clearable
+              class="mb-4"
+          />
+
+          <div class="modal-task-list">
+            <button
+                v-for="task in selectedGroupTasks"
+                :key="'modal-group-task-' + task.id"
+                type="button"
+                class="mini-task modal-task"
+                @click="agregarTareaAlNav(task, 'Grupo', selectedGroup?.nombre || '')"
+            >
+              <div class="mini-main">
+                <strong>{{ task.titulo || task.nombre }}</strong>
+
+                <div class="mini-date">
+                  <v-icon size="13">mdi-calendar-plus</v-icon>
+                  {{ formatFecha(getCreatedAt(task)) }}
+                  <span class="dot-sep">•</span>
+                  {{ tiempoAbierto(task) }}
+                </div>
+
+                <TaskChips :task="task" origen-tipo="Grupo" :origen-nombre="selectedGroup?.nombre || ''" />
+              </div>
+
+              <v-icon size="16">mdi-pin-outline</v-icon>
+            </button>
+          </div>
+        </v-card-text>
+      </v-card>
+    </v-dialog>
   </v-container>
 </template>
 
@@ -241,54 +422,31 @@ const {
 
 const admin = process.client ? Number(localStorage.getItem('admin')) : 0
 
+type ActiveTabType =
+    | 'index'
+    | 'not_opened'
+    | 'auditor'
+    | 'projects'
+    | 'groups'
+    | 'tasks'
+    | 'closed'
+
 const search = ref('')
-const activeTab = ref<'tasks' | 'projects' | 'groups'>('tasks')
-const filterMode = ref<'all' | 'closed' | 'not_opened'>('all')
+const activeTab = ref<ActiveTabType>('index')
+const viewMode = ref<'cards' | 'table'>('cards')
+
+const groupSearch = ref<Record<number, string>>({})
+const groupModal = ref(false)
+const selectedGroup = ref<any | null>(null)
+const modalGroupSearch = ref('')
+
+const SERVER_OFFSET_HOURS = -2
 
 const nombreUsuario = computed(() => {
   const usuario = usuarioStore.Usuario
   if (!usuario) return 'Usuario'
   return `${usuario.nombres || ''} ${usuario.apellidos || ''}`.trim() || 'Usuario'
 })
-
-const allTasks = computed(() => {
-  const map = new Map<number, any>()
-
-  ;(Tasks.value || []).forEach((task: any) => {
-    map.set(Number(task.id), task)
-  })
-
-  return Array.from(map.values())
-})
-
-const closedTasks = computed(() => {
-  return allTasks.value.filter((task: any) => isClosed(task))
-})
-
-const notOpenedTasks = computed(() => {
-  return allTasks.value.filter((task: any) => isNotOpened(task))
-})
-
-const tabsVisibles = computed(() => [
-  {
-    label: 'Tareas',
-    value: 'tasks',
-    icon: 'mdi-clipboard-text-outline',
-    count: allTasks.value.length,
-  },
-  {
-    label: 'Proyectos',
-    value: 'projects',
-    icon: 'mdi-folder-outline',
-    count: Projects.value.length,
-  },
-  {
-    label: 'Grupos',
-    value: 'groups',
-    icon: 'mdi-account-group-outline',
-    count: Grupos.value.length,
-  },
-])
 
 const getStatusName = (task: any) => {
   return task.status?.nombre || task.estado || 'SIN ESTADO'
@@ -318,6 +476,154 @@ const isNotOpened = (task: any) => {
   return getOrden(task) === 1 || Number(task.no_abierta || 0) === 1
 }
 
+const allTasks = computed(() => {
+  const map = new Map<number, any>()
+
+  ;(Tasks.value || []).forEach((task: any) => {
+    map.set(Number(task.id), {
+      ...task,
+      _origen_tipo: null,
+      _origen_nombre: null,
+    })
+  })
+
+  ;(Projects.value || []).forEach((project: any) => {
+    ;(project.tasks || []).forEach((task: any) => {
+      map.set(Number(task.id), {
+        ...task,
+        _origen_tipo: 'Proyecto',
+        _origen_nombre: project.nombre,
+      })
+    })
+  })
+
+  ;(Grupos.value || []).forEach((grupo: any) => {
+    ;(grupo.tasks || []).forEach((task: any) => {
+      map.set(Number(task.id), {
+        ...task,
+        _origen_tipo: 'Grupo',
+        _origen_nombre: grupo.nombre,
+      })
+    })
+  })
+
+  return Array.from(map.values()).sort((a: any, b: any) => {
+    return getTaskTimeMs(b) - getTaskTimeMs(a)
+  })
+})
+
+const projectTaskIds = computed(() => {
+  const ids = new Set<number>()
+
+  ;(Projects.value || []).forEach((project: any) => {
+    ;(project.tasks || []).forEach((task: any) => {
+      ids.add(Number(task.id))
+    })
+  })
+
+  return ids
+})
+
+const groupTaskIds = computed(() => {
+  const ids = new Set<number>()
+
+  ;(Grupos.value || []).forEach((grupo: any) => {
+    ;(grupo.tasks || []).forEach((task: any) => {
+      ids.add(Number(task.id))
+    })
+  })
+
+  return ids
+})
+
+const indexTasks = computed(() => {
+  return allTasks.value.filter((task: any) => {
+    const id = Number(task.id)
+
+    return (
+        !isClosed(task) &&
+        !projectTaskIds.value.has(id) &&
+        !groupTaskIds.value.has(id) &&
+        !task.project_id &&
+        !task.t_k_task_grupo_id
+    )
+  })
+})
+
+const closedTasks = computed(() => {
+  return allTasks.value.filter((task: any) => isClosed(task))
+})
+
+const notOpenedTasks = computed(() => {
+  return allTasks.value.filter((task: any) => isNotOpened(task) && !isClosed(task))
+})
+
+const auditorTasks = computed(() => {
+  return allTasks.value.filter((task: any) => {
+    return Number(task.soy_auditor || 0) === 1 && !isClosed(task)
+  })
+})
+
+const tabsVisibles = computed(() => [
+  {
+    label: 'Index',
+    value: 'index',
+    icon: 'mdi-view-dashboard-outline',
+    count: indexTasks.value.length,
+    color: 'primary',
+  },
+  {
+    label: 'Pendientes',
+    value: 'not_opened',
+    icon: 'mdi-clock-alert-outline',
+    count: notOpenedTasks.value.length,
+    color: 'orange',
+  },
+  {
+    label: 'Auditor',
+    value: 'auditor',
+    icon: 'mdi-account-check-outline',
+    count: auditorTasks.value.length,
+    color: 'purple',
+  },
+  {
+    label: 'Proyectos',
+    value: 'projects',
+    icon: 'mdi-folder-outline',
+    count: Projects.value.length,
+    color: 'blue',
+  },
+  {
+    label: 'Grupos',
+    value: 'groups',
+    icon: 'mdi-account-group-outline',
+    count: Grupos.value.length,
+    color: 'teal',
+  },
+  {
+    label: 'Tareas',
+    value: 'tasks',
+    icon: 'mdi-clipboard-text-outline',
+    count: allTasks.value.length,
+    color: 'primary',
+  },
+  {
+    label: 'Cerradas',
+    value: 'closed',
+    icon: 'mdi-check-circle-outline',
+    count: closedTasks.value.length,
+    color: 'red',
+  },
+])
+
+const showTaskList = computed(() => {
+  return ['index', 'not_opened', 'auditor', 'tasks', 'closed'].includes(activeTab.value)
+})
+
+const setActiveTab = (tab: ActiveTabType | string) => {
+  activeTab.value = tab as ActiveTabType
+}
+
 const makeStatusObject = (task: any) => {
   return {
     id: task.status?.id || task.estado_id || null,
@@ -326,6 +632,44 @@ const makeStatusObject = (task: any) => {
     color: getStatusColor(task),
     es_final: getEsFinal(task),
     orden: getOrden(task),
+  }
+}
+
+const getTaskOrigin = (task: any) => {
+  if (task._origen_tipo && task._origen_nombre) {
+    return {
+      tipo: task._origen_tipo,
+      nombre: task._origen_nombre,
+    }
+  }
+
+  const id = Number(task.id)
+
+  const project = (Projects.value || []).find((project: any) => {
+    return (project.tasks || []).some((t: any) => Number(t.id) === id)
+  })
+
+  if (project) {
+    return {
+      tipo: 'Proyecto',
+      nombre: project.nombre,
+    }
+  }
+
+  const grupo = (Grupos.value || []).find((grupo: any) => {
+    return (grupo.tasks || []).some((t: any) => Number(t.id) === id)
+  })
+
+  if (grupo) {
+    return {
+      tipo: 'Grupo',
+      nombre: grupo.nombre,
+    }
+  }
+
+  return {
+    tipo: null,
+    nombre: null,
   }
 }
 
@@ -339,43 +683,50 @@ const normalizeForSearch = (task: any) => {
     task.estado_general,
     task.rol,
     task.prioridad,
+    getTaskOrigin(task).tipo,
+    getTaskOrigin(task).nombre,
   ]
       .filter(Boolean)
       .join(' ')
       .toLowerCase()
 }
 
-const applyFilters = (items: any[]) => {
-  let data = [...items]
-
-  if (filterMode.value === 'closed') {
-    data = data.filter((task) => isClosed(task))
-  }
-
-  if (filterMode.value === 'not_opened') {
-    data = data.filter((task) => isNotOpened(task))
-  }
-
+const applySearch = (items: any[]) => {
   const q = search.value.trim().toLowerCase()
+
+  let data = [...items]
 
   if (q) {
     data = data.filter((task) => normalizeForSearch(task).includes(q))
   }
 
-  return data
+  return data.sort((a: any, b: any) => getTaskTimeMs(b) - getTaskTimeMs(a))
 }
 
-const filteredTasks = computed(() => {
-  return applyFilters(allTasks.value)
+const currentTasks = computed(() => {
+  if (activeTab.value === 'index') {
+    return applySearch(indexTasks.value)
+  }
+
+  if (activeTab.value === 'not_opened') {
+    return applySearch(notOpenedTasks.value)
+  }
+
+  if (activeTab.value === 'auditor') {
+    return applySearch(auditorTasks.value)
+  }
+
+  if (activeTab.value === 'closed') {
+    return applySearch(closedTasks.value)
+  }
+
+  return applySearch(allTasks.value)
 })
 
 const filteredProjects = computed(() => {
   const q = search.value.trim().toLowerCase()
 
   return (Projects.value || []).filter((project: any) => {
-    const tasks = applyFilters(project.tasks || [])
-    project._filteredTasks = tasks
-
     const text = [
       project.nombre,
       project.cod,
@@ -393,9 +744,6 @@ const filteredGrupos = computed(() => {
   const q = search.value.trim().toLowerCase()
 
   return (Grupos.value || []).filter((grupo: any) => {
-    const tasks = applyFilters(grupo.tasks || [])
-    grupo._filteredTasks = tasks
-
     const text = [
       grupo.nombre,
       grupo.cod,
@@ -408,6 +756,95 @@ const filteredGrupos = computed(() => {
     return q ? text.includes(q) : true
   })
 })
+
+const filterGroupTasks = (grupo: any, q?: string) => {
+  let tasks = [...(grupo.tasks || [])]
+  const searchText = String(q || '').trim().toLowerCase()
+
+  if (searchText) {
+    tasks = tasks.filter((task: any) => normalizeForSearch(task).includes(searchText))
+  }
+
+  return tasks.sort((a: any, b: any) => getTaskTimeMs(b) - getTaskTimeMs(a))
+}
+
+const limitedGroupTasks = (grupo: any) => {
+  return filterGroupTasks(grupo, groupSearch.value[grupo.id]).slice(0, 5)
+}
+
+const openGroupModal = (grupo: any) => {
+  selectedGroup.value = grupo
+  modalGroupSearch.value = ''
+  groupModal.value = true
+}
+
+const selectedGroupTasks = computed(() => {
+  if (!selectedGroup.value) return []
+  return filterGroupTasks(selectedGroup.value, modalGroupSearch.value)
+})
+
+const getCreatedAt = (task: any) => {
+  return task.created_at || task.fecha_creacion || task.createdAt || null
+}
+
+const parseServerDate = (fecha?: string | null) => {
+  if (!fecha) return null
+
+  const raw = String(fecha).trim()
+  const normalized = raw.includes('T') ? raw : raw.replace(' ', 'T')
+  const date = new Date(normalized)
+
+  if (Number.isNaN(date.getTime())) return null
+
+  date.setHours(date.getHours() + SERVER_OFFSET_HOURS)
+
+  return date
+}
+
+const getTaskTimeMs = (task: any) => {
+  const date = parseServerDate(getCreatedAt(task))
+  return date ? date.getTime() : 0
+}
+
+const formatFecha = (fecha?: string | null) => {
+  const date = parseServerDate(fecha)
+
+  if (!date) return 'Sin fecha'
+
+  return date.toLocaleString('es-HN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+const tiempoAbierto = (task: any) => {
+  const created = parseServerDate(getCreatedAt(task))
+
+  if (!created) return 'Sin tiempo'
+
+  const now = new Date()
+  let diffMs = now.getTime() - created.getTime()
+
+  if (diffMs < 0) diffMs = 0
+
+  const totalMinutes = Math.floor(diffMs / 60000)
+  const days = Math.floor(totalMinutes / 1440)
+  const hours = Math.floor((totalMinutes % 1440) / 60)
+  const minutes = totalMinutes % 60
+
+  if (days > 0) {
+    return `creada hace ${days} día${days === 1 ? '' : 's'} ${hours} hora${hours === 1 ? '' : 's'}`
+  }
+
+  if (hours > 0) {
+    return `${hours} hora${hours === 1 ? '' : 's'} ${minutes} min abierta`
+  }
+
+  return `${minutes} min abierta`
+}
 
 const agregarTareaAlNav = (
     task: any,
@@ -433,6 +870,9 @@ const agregarTareaAlNav = (
     estado_general: isClosed(task) ? 'CERRADA' : 'ABIERTA',
     no_abierta: isNotOpened(task) ? 1 : 0,
 
+    soy_auditor: task.soy_auditor || 0,
+    auditor_id: task.auditor_id || null,
+
     rol: task.rol || null,
     es_responsable: task.es_responsable ?? null,
 
@@ -441,6 +881,8 @@ const agregarTareaAlNav = (
 
     fecha_programada: task.fecha_programada || null,
     fecha_limite: task.fecha_limite || null,
+    created_at: task.created_at || null,
+    updated_at: task.updated_at || null,
 
     project_id: task.project_id || null,
     t_k_task_grupo_id: task.t_k_task_grupo_id || null,
@@ -470,56 +912,73 @@ const TaskChips = defineComponent({
     task: { type: Object, required: true },
     origenTipo: { type: String, default: null },
     origenNombre: { type: String, default: null },
+    onlyStatus: { type: Boolean, default: false },
   },
   setup(chipProps) {
-    return () =>
-        h('div', { class: 'task-chips' }, [
-          h('span', { class: 'tk-chip chip-status' }, [
-            h('i', { class: 'chip-dot chip-dot-status' }),
-            getStatusName(chipProps.task),
-          ]),
+    return () => {
+      const chips = [
+        h('span', { class: 'tk-chip chip-status' }, [
+          h('i', { class: 'chip-dot chip-dot-status' }),
+          getStatusName(chipProps.task),
+        ]),
 
-          isClosed(chipProps.task)
-              ? h('span', { class: 'tk-chip chip-closed' }, [
-                h('i', { class: 'chip-dot chip-dot-closed' }),
-                'Cerrada',
-              ])
-              : h('span', { class: 'tk-chip chip-open' }, [
-                h('i', { class: 'chip-dot chip-dot-open' }),
-                'Abierta',
-              ]),
+        isClosed(chipProps.task)
+            ? h('span', { class: 'tk-chip chip-closed' }, [
+              h('i', { class: 'chip-dot chip-dot-closed' }),
+              'Cerrada',
+            ])
+            : h('span', { class: 'tk-chip chip-open' }, [
+              h('i', { class: 'chip-dot chip-dot-open' }),
+              'Abierta',
+            ]),
+      ]
 
-          isNotOpened(chipProps.task)
-              ? h('span', { class: 'tk-chip chip-pending' }, [
-                h('i', { class: 'chip-dot chip-dot-pending' }),
-                'Pendiente de abrir',
-              ])
-              : null,
+      if (chipProps.onlyStatus) {
+        return h('div', { class: 'task-chips table-chip-row' }, chips)
+      }
 
-          chipProps.task.rol
-              ? h('span', { class: 'tk-chip chip-role' }, [
-                h('i', { class: 'chip-dot chip-dot-role' }),
-                chipProps.task.rol,
-              ])
-              : null,
+      return h('div', { class: 'task-chips' }, [
+        ...chips,
 
-          chipProps.task.prioridad
-              ? h('span', { class: 'tk-chip chip-priority' }, [
-                h('i', { class: 'chip-dot chip-dot-priority' }),
-                chipProps.task.prioridad,
-              ])
-              : null,
+        isNotOpened(chipProps.task)
+            ? h('span', { class: 'tk-chip chip-pending' }, [
+              h('i', { class: 'chip-dot chip-dot-pending' }),
+              'Pendiente de abrir',
+            ])
+            : null,
 
-          chipProps.origenTipo && chipProps.origenNombre
-              ? h('span', { class: 'tk-chip chip-origin' }, [
-                h('i', { class: 'chip-dot chip-dot-origin' }),
-                `${chipProps.origenTipo}: ${chipProps.origenNombre}`,
-              ])
-              : h('span', { class: 'tk-chip chip-free' }, [
-                h('i', { class: 'chip-dot chip-dot-free' }),
-                'Tarea suelta',
-              ]),
-        ])
+        chipProps.task.rol
+            ? h('span', { class: 'tk-chip chip-role' }, [
+              h('i', { class: 'chip-dot chip-dot-role' }),
+              chipProps.task.rol,
+            ])
+            : null,
+
+        Number(chipProps.task.soy_auditor || 0) === 1
+            ? h('span', { class: 'tk-chip chip-auditor' }, [
+              h('i', { class: 'chip-dot chip-dot-auditor' }),
+              'Auditor',
+            ])
+            : null,
+
+        chipProps.task.prioridad
+            ? h('span', { class: 'tk-chip chip-priority' }, [
+              h('i', { class: 'chip-dot chip-dot-priority' }),
+              chipProps.task.prioridad,
+            ])
+            : null,
+
+        chipProps.origenTipo && chipProps.origenNombre
+            ? h('span', { class: 'tk-chip chip-origin' }, [
+              h('i', { class: 'chip-dot chip-dot-origin' }),
+              `${chipProps.origenTipo}: ${chipProps.origenNombre}`,
+            ])
+            : h('span', { class: 'tk-chip chip-free' }, [
+              h('i', { class: 'chip-dot chip-dot-free' }),
+              'Tarea suelta',
+            ]),
+      ])
+    }
   },
 })
 </script>
@@ -595,8 +1054,23 @@ const TaskChips = defineComponent({
   color: #64748b;
 }
 
+.top-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  width: 100%;
+  max-width: 720px;
+}
+
 .search {
   max-width: 420px;
+  width: 100%;
+}
+
+.view-toggle {
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, .08);
 }
 
 .chips-row {
@@ -611,6 +1085,10 @@ const TaskChips = defineComponent({
   border-radius: 999px !important;
 }
 
+.active_filter {
+  border: 1px solid currentColor;
+}
+
 .chip-count {
   margin-left: 8px;
   font-size: 11px;
@@ -619,7 +1097,7 @@ const TaskChips = defineComponent({
 
 .items-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(320px, 1fr));
   gap: 14px;
 }
 
@@ -676,6 +1154,22 @@ const TaskChips = defineComponent({
   font-weight: 950;
   color: #172033;
   line-height: 1.25;
+}
+
+.work-date,
+.mini-date {
+  margin-top: 6px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.dot-sep {
+  color: #94a3b8;
 }
 
 .work-meta {
@@ -798,6 +1292,10 @@ const TaskChips = defineComponent({
   background: #64748b;
 }
 
+:deep(.table-chip-row) {
+  margin-top: 0;
+}
+
 .work-origin {
   margin-top: 12px;
   color: #0284c7;
@@ -826,6 +1324,22 @@ const TaskChips = defineComponent({
   gap: 12px;
   align-items: center;
   margin-bottom: 14px;
+}
+
+.group-head-actions {
+  justify-content: space-between;
+}
+
+.group-title-box {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+
+.group-search :deep(.v-field) {
+  border-radius: 14px;
+  background: #fff;
 }
 
 .mini-task-list {
@@ -868,9 +1382,98 @@ const TaskChips = defineComponent({
   font-weight: 800;
 }
 
+.empty-mini {
+  padding: 16px;
+  text-align: center;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid rgba(15, 23, 42, .08);
+  border-radius: 18px;
+  background: white;
+}
+
+.task-table {
+  min-width: 1040px;
+}
+
+.task-table :deep(th) {
+  font-size: 12px;
+  font-weight: 900;
+  color: #64748b;
+  text-transform: uppercase;
+  background: #f8fafc;
+}
+
+.task-table :deep(td) {
+  padding: 14px 16px !important;
+  vertical-align: middle;
+}
+
+.table-title {
+  font-size: 13px;
+  font-weight: 900;
+  color: #172033;
+}
+
+.table-title.small {
+  font-size: 12px;
+}
+
+.table-sub {
+  margin-top: 3px;
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.table-pill {
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.table-pill.role {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.table-pill.priority {
+  background: #ccfbf1;
+  color: #0f766e;
+}
+
+.modal-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 22px;
+}
+
+.modal-title p {
+  margin: 2px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.modal-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-task {
+  width: 100%;
+}
+
 @media (max-width: 1200px) {
   .items-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(320px, 1fr));
   }
 
   .hero-layout {
@@ -881,11 +1484,20 @@ const TaskChips = defineComponent({
   .hero-actions {
     justify-content: flex-start;
   }
+
+  .top-actions {
+    max-width: 100%;
+  }
 }
 
 @media (max-width: 760px) {
   .top-line {
     flex-direction: column;
+  }
+
+  .top-actions {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .search {
@@ -946,13 +1558,10 @@ const TaskChips = defineComponent({
     height: 40px;
   }
 
-  .tk-chip,
-  .chip-custom {
+  :deep(.tk-chip) {
     max-width: 100%;
     height: 26px;
     font-size: 10px;
   }
 }
 </style>
-
-

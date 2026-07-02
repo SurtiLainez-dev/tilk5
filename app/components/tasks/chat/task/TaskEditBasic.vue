@@ -10,6 +10,7 @@
         </div>
 
         <v-btn
+            v-if="puedeEditarEstado"
             color="primary"
             variant="flat"
             :loading="saving"
@@ -26,7 +27,6 @@
           </v-chip>
         </v-col>
 
-        <!-- FORMULARIO ESPECIAL CUANDO LA TAREA YA VIENE CERRADA POR EL USUARIO -->
         <template v-if="taskCerradaPorUsuario">
           <v-col cols="12">
             <v-alert type="info" variant="tonal" rounded="lg">
@@ -65,8 +65,7 @@
           </v-col>
         </template>
 
-        <!-- FORMULARIO NORMAL -->
-        <template v-else>
+        <template v-else-if="esResponsableDeLaTarea && !taskYaCerradaPorUsuario">
           <v-col cols="12">
             <v-select
                 v-model="form.t_k_task_status_id"
@@ -94,6 +93,34 @@
                 </v-list-item>
               </template>
             </v-select>
+          </v-col>
+          <v-col cols="12">
+            <v-textarea
+                v-model="form.comentario_usuario"
+                label="Comentario de cierre"
+                placeholder="Describe qué realizaste y por qué consideras que la tarea está lista."
+                variant="outlined"
+                density="comfortable"
+                rows="4"
+                auto-grow
+                clearable
+                :required="requiereComentarioUsuario"
+                :rules="[
+        v => {
+          if (!requiereComentarioUsuario) return true
+          return !!v || 'Debes escribir un comentario para cerrar la tarea.'
+        }
+      ]"
+            />
+
+          </v-col>
+        </template>
+
+        <template v-else>
+          <v-col cols="12">
+            <v-alert type="warning" variant="tonal" rounded="lg">
+              No puedes editar el estado de esta tarea porque no eres el usuario responsable ni el auditor asignado.
+            </v-alert>
           </v-col>
         </template>
       </v-row>
@@ -194,7 +221,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch, onMounted } from "vue"
-import { useTKStore, VistaTaskInboxEnum } from '~/store/tk/tk.store'
+import { useTKStore, VistaTaskInboxEnum } from "~/store/tk/tk.store"
 import type { TKTaskType, TKStatusType, TKTagType } from "@apptypes/tk/TKType"
 import { TKTagService } from "~/services/tk/tag.service"
 import { TKStatusService } from "~/services/tk/status.service"
@@ -203,16 +230,20 @@ const props = defineProps<{
   task: TKTaskType
 }>()
 
+const tkStore = useTKStore()
+const { setVistaInbox } = tkStore
+
 const Tags = ref<TKTagType[]>([])
 const Statuses = ref<TKStatusType[]>([])
-const tkStore = useTKStore();
-
-const {setVistaInbox} = tkStore
 
 const saving = ref(false)
 const savingTags = ref(false)
 
 const { getTagTK, addTagsOnTask, removeTagOnTask } = TKTagService()
+const taskYaCerradaPorUsuario = computed(() => {
+  const cod = String(props.task?.status?.cod || '').trim().toUpperCase()
+  return cod === 'CERRADA_POR_EL_USUARIO'
+})
 const {
   getStatusTK,
   updateStatusOnTask,
@@ -222,8 +253,35 @@ const {
 const form = reactive({
   t_k_task_status_id: null as number | null,
   tag_ids: [] as number[],
+  comentario_usuario: null as string | null,
   comentario_auditor: null as string | null,
   tarea_cerrada: null as boolean | null,
+})
+
+const userId = computed(() => {
+  if (!process.client) return 0
+  return Number(localStorage.getItem("idUser") || 0)
+})
+
+const esAuditorDeLaTarea = computed(() => {
+  return Number(props.task?.auditor_id || 0) === Number(userId.value)
+})
+
+const esResponsableDeLaTarea = computed(() => {
+  return Number(userId.value) === Number(props.task.assigned_to_user_id)
+})
+
+const taskCerradaPorUsuario = computed(() => {
+  const cod = String(props.task?.status?.cod || "").trim().toUpperCase()
+
+  return (
+      cod === "CERRADA_POR_EL_USUARIO" &&
+      esAuditorDeLaTarea.value
+  )
+})
+
+const puedeEditarEstado = computed(() => {
+  return taskCerradaPorUsuario.value || esResponsableDeLaTarea.value
 })
 
 onMounted(async () => {
@@ -236,36 +294,44 @@ onMounted(async () => {
 
 const hydrateForm = () => {
   form.t_k_task_status_id = null
+  form.comentario_usuario = null
   form.comentario_auditor = null
   form.tarea_cerrada = null
 
-  form.tag_ids = Array.isArray(props.task?.tags)
-      ? props.task.tags.map((x: any) => Number(x.id))
+  form.tag_ids = Array.isArray((props.task as any)?.tags)
+      ? (props.task as any).tags.map((x: any) => Number(x.id))
       : []
 }
+const requiereComentarioUsuario = computed(() => {
+  const status = Statuses.value.find(
+      x => Number(x.id) === Number(form.t_k_task_status_id)
+  )
 
+  if (!status) return false
+
+  return String(status.cod).toUpperCase() === 'CERRADA_POR_EL_USUARIO'
+})
 watch(
     () => props.task,
     () => hydrateForm(),
     { immediate: true, deep: true }
 )
 
-const taskCerradaPorUsuario = computed(() => {
-  const cod = String(props.task?.status?.cod || '').trim().toUpperCase()
-  return cod === 'CERRADA_POR_EL_USUARIO'
-})
-
 const StatusesDisponibles = computed(() => {
   const bloqueados = [
-    'RECIBIDO',
-    'ABIERTO',
-    'COMPLETADA',
-    'CERRADA POR EL USUARIO',
+    "RECIBIDO",
+    "ABIERTO",
+    "COMPLETADA",
   ]
 
   return (Statuses.value || []).filter((item: any) => {
-    const nombre = String(item?.nombre || '').trim().toUpperCase()
-    return !bloqueados.includes(nombre)
+    const nombre = String(item?.nombre || "").trim().toUpperCase()
+    const cod = String(item?.cod || "").trim().toUpperCase()
+
+    return (
+        !bloqueados.includes(nombre) &&
+        cod !== "COMPLETADA"
+    )
   })
 })
 
@@ -275,11 +341,16 @@ const removeTag = async (tagId: number) => {
 
 const guardarCambios = async () => {
   if (!props.task?.id) return
+  if (!puedeEditarEstado.value) return
+
 
   saving.value = true
 
   try {
     if (taskCerradaPorUsuario.value) {
+      if (form.tarea_cerrada === null) return
+
+
       await revisarCierreAuditor(
           props.task.id,
           form.tarea_cerrada,
@@ -290,12 +361,17 @@ const guardarCambios = async () => {
       return
     }
 
+    if (!esResponsableDeLaTarea.value) return
     if (!form.t_k_task_status_id) return
+    if (requiereComentarioUsuario.value && !form.comentario_usuario?.trim()) {
+      return
+    }
+
 
     await updateStatusOnTask(
         props.task.id,
         form.t_k_task_status_id,
-        null
+        form.comentario_usuario
     )
   } finally {
     saving.value = false
