@@ -21,6 +21,7 @@ export function useLoginAuthUser(){
             idUser: data.user.id,
         });
         localStorage.setItem("idUser", data.user.id)
+        localStorage.setItem('usuario', data.user.usuario)
         localStorage.setItem("admin", (1).toString())
         return data;
     };

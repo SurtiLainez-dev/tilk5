@@ -89,7 +89,6 @@
           </div>
         </div>
       </div>
-
     </v-card-text>
 
     <CarritoDetalleModal
@@ -98,33 +97,51 @@
         :detalle="detalleCarrito"
         :slug-cliente="slugCliente"
         :perfil="perfil"
+        @crear-precalificacion="abrirPrecalificacionDesdeCarrito"
+    />
+
+    <ClientePrecalificaciones
+        ref="precalificacionRef"
+        :cliente="perfil"
+        origen="carrito"
+        :carrito-id="precalificacionData?.carrito_id"
+        :monto-credito="precalificacionData?.monto_credito"
+        :prima="precalificacionData?.prima"
+        :modelo-articulo="precalificacionData?.modelo_articulo"
+        :nombre-articulo="precalificacionData?.nombre_articulo"
+        @actualizado="precalificacionActualizada"
     />
   </v-card>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { CarritoCompraService } from '~/services/ventas/carritocompra.service'
 import { CarritoCompraType } from '@apptypes/api/cliente/CarritoCompraType'
-import CarritoDetalleModal from "~/components/tilk/ventas/carritos/CarritoDetalleModal.vue";
-import {ClienteType} from "@apptypes/api/cliente/ClienteType";
+import { ClienteType } from '@apptypes/api/cliente/ClienteType'
+import CarritoDetalleModal from '~/components/tilk/ventas/carritos/CarritoDetalleModal.vue'
+import ClientePrecalificaciones from '~/components/tilk/perfiles/ClientePrecalificaciones.vue'
 
 const { getDetallesCarrito } = CarritoCompraService()
 
-defineProps<{
+const props = defineProps<{
   carritos: any[]
-  slugCliente: string,
+  slugCliente: string
   perfil: ClienteType
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'ver-carrito', carrito: any): void
   (e: 'editar-nombre', carrito: any): void
+  (e: 'actualizado'): void
 }>()
 
 const modalDetalle = ref(false)
 const loadingDetalle = ref(false)
 const detalleCarrito = ref<any>(null)
+
+const precalificacionRef = ref<any>(null)
+const precalificacionData = ref<any>(null)
 
 function money(value: any) {
   return Number(value || 0).toLocaleString('es-HN', {
@@ -167,6 +184,28 @@ const seleccionarCarrito = async (data: CarritoCompraType) => {
   } finally {
     loadingDetalle.value = false
   }
+}
+
+async function abrirPrecalificacionDesdeCarrito(data: any) {
+  console.log('ABRIR PRECALIFICACION DESDE CARRITO', data)
+
+  precalificacionData.value = {
+    ...data,
+    carrito_id: data?.carrito_id ?? detalleCarrito.value?.carrito?.id ?? null,
+    carrito_slug: data?.carrito_slug ?? detalleCarrito.value?.carrito?.slug ?? null,
+  }
+
+  modalDetalle.value = false
+
+  await nextTick()
+
+  setTimeout(() => {
+    precalificacionRef.value?.abrirNuevaPrecalificacion?.()
+  }, 150)
+}
+
+function precalificacionActualizada() {
+  emit('actualizado')
 }
 </script>
 

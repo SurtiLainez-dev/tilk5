@@ -20,61 +20,100 @@
       </div>
 
       <v-row>
-        <v-chip class="ml-3" :color="props.task.status.color">Estado: {{props.task.status.nombre}}</v-chip>
-        <v-col cols="12" md="12">
-          <v-select
-              v-model="form.t_k_task_status_id"
-              :items="StatusesDisponibles"
-              item-title="nombre"
-              item-value="id"
-              label="Estado"
-              variant="outlined"
-              density="comfortable"
-              clearable
-              hide-details
-          >
-            <template #item="{ props, item }">
-              <v-list-item v-bind="props">
-                <template #prepend>
-                  <v-avatar
-                      size="14"
-                      :style="{ backgroundColor: item.raw.color || '#ccc' }"
-                  />
-                </template>
-                <v-list-item-subtitle style="font-size: 10px">{{ item.raw.detalle }}</v-list-item-subtitle>
-              </v-list-item>
-            </template>
-          </v-select>
+        <v-col cols="12">
+          <v-chip :color="props.task.status?.color || 'primary'">
+            Estado: {{ props.task.status?.nombre }}
+          </v-chip>
         </v-col>
 
-        <v-col cols="12" md="12" v-if="esCierreUsuario">
-          <v-textarea
-              v-model="form.comentario_cierre"
-              label="Comentario de cierre"
-              variant="outlined"
-              density="comfortable"
-              rows="3"
-              auto-grow
-              clearable
-          />
-        </v-col>
+        <!-- FORMULARIO ESPECIAL CUANDO LA TAREA YA VIENE CERRADA POR EL USUARIO -->
+        <template v-if="taskCerradaPorUsuario">
+          <v-col cols="12">
+            <v-alert type="info" variant="tonal" rounded="lg">
+              El usuario responsable cerró esta tarea. Ahora debes revisar si se cierra completamente o se devuelve al responsable.
+            </v-alert>
+          </v-col>
+
+          <v-col cols="12">
+            <v-radio-group
+                v-model="form.tarea_cerrada"
+                label="Decisión del auditor"
+                hide-details
+            >
+              <v-radio
+                  label="Tarea cerrada completamente"
+                  :value="true"
+              />
+
+              <v-radio
+                  label="Volver a mandar tarea al usuario responsable"
+                  :value="false"
+              />
+            </v-radio-group>
+          </v-col>
+
+          <v-col cols="12">
+            <v-textarea
+                v-model="form.comentario_auditor"
+                label="Comentario del auditor"
+                variant="outlined"
+                density="comfortable"
+                rows="3"
+                auto-grow
+                clearable
+            />
+          </v-col>
+        </template>
+
+        <!-- FORMULARIO NORMAL -->
+        <template v-else>
+          <v-col cols="12">
+            <v-select
+                v-model="form.t_k_task_status_id"
+                :items="StatusesDisponibles"
+                item-title="nombre"
+                item-value="id"
+                label="Estado"
+                variant="outlined"
+                density="comfortable"
+                clearable
+                hide-details
+            >
+              <template #item="{ props, item }">
+                <v-list-item v-bind="props">
+                  <template #prepend>
+                    <v-avatar
+                        size="14"
+                        :style="{ backgroundColor: item.raw.color || '#ccc' }"
+                    />
+                  </template>
+
+                  <v-list-item-subtitle style="font-size: 10px">
+                    {{ item.raw.detalle }}
+                  </v-list-item-subtitle>
+                </v-list-item>
+              </template>
+            </v-select>
+          </v-col>
+        </template>
       </v-row>
     </v-card-text>
-    <v-divider></v-divider>
+
+    <v-divider />
 
     <v-card-text class="pa-4 pa-md-5">
       <div class="d-flex align-center justify-space-between mb-5">
         <div>
           <div class="text-h6 font-weight-bold">Agregar Etiquetas</div>
           <div class="text-caption text-medium-emphasis">
-            Agrega etiquetas la tarea
+            Agrega etiquetas a la tarea
           </div>
         </div>
 
         <v-btn
             color="primary"
             variant="flat"
-            :loading="saving"
+            :loading="savingTags"
             @click="guardarTags"
         >
           Agregar Etiquetas
@@ -82,7 +121,7 @@
       </div>
 
       <v-row>
-        <v-col cols="12" md="12">
+        <v-col cols="12">
           <v-autocomplete
               v-model="form.tag_ids"
               :items="Tags"
@@ -106,58 +145,46 @@
                   color: item.raw.color ? '#fff' : undefined
                 }"
               >
-                {{ item.raw.detalle }}
+                {{ item.raw.nombre }}
               </v-chip>
-            </template>
-
-            <template #item="{ props, item }">
-              <v-list-item v-bind="props">
-                <template #prepend>
-                  <v-avatar
-                      size="14"
-                      :style="{ backgroundColor: item.raw.color || '#ccc' }"
-                  />
-                </template>
-                <v-list-item-subtitle style="font-size: 11px" v-if="item.raw.detalle">
-                  {{ item.raw.detalle }}
-                </v-list-item-subtitle>
-              </v-list-item>
             </template>
           </v-autocomplete>
         </v-col>
 
         <v-col cols="12">
-          <div class="mt-2">
-            <div class="text-caption text-medium-emphasis mb-2">
-              Tags seleccionados
-            </div>
+          <div class="text-caption text-medium-emphasis mb-2">
+            Tags seleccionados
+          </div>
 
-            <div class="d-flex flex-wrap ga-2">
-              <v-tooltip location="top" v-for="tag in task.tag_items" :text="tag.tag.detalle">
-                <template v-slot:activator="{ props }">
-                  <v-chip
-                      v-bind="props"
-                      :key="tag.id"
-                      size="small"
-                      closable
-                      @click:close="removeTag(tag.id)"
-                      :style="{
-                  backgroundColor: tag.tag.color || undefined,
-                  color: tag.tag.color ? '#fff' : undefined
-                }"
-                  >
-                    {{ tag.tag.nombre }}
-                  </v-chip>
-                </template>
-              </v-tooltip>
+          <div class="d-flex flex-wrap ga-2">
+            <v-tooltip
+                v-for="tag in props.task.tag_items || []"
+                :key="tag.id"
+                location="top"
+                :text="tag.tag.detalle"
+            >
+              <template #activator="{ props: tooltipProps }">
+                <v-chip
+                    v-bind="tooltipProps"
+                    size="small"
+                    closable
+                    @click:close="removeTag(tag.id)"
+                    :style="{
+                    backgroundColor: tag.tag.color || undefined,
+                    color: tag.tag.color ? '#fff' : undefined
+                  }"
+                >
+                  {{ tag.tag.nombre }}
+                </v-chip>
+              </template>
+            </v-tooltip>
 
-              <span
-                  v-if="task.tag_items.length === 0"
-                  class="text-caption text-medium-emphasis"
-              >
-                No hay tags seleccionados.
-              </span>
-            </div>
+            <span
+                v-if="!props.task.tag_items || props.task.tag_items.length === 0"
+                class="text-caption text-medium-emphasis"
+            >
+              No hay tags seleccionados.
+            </span>
           </div>
         </v-col>
       </v-row>
@@ -167,76 +194,79 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch, onMounted } from "vue"
-import type {
-  TKTaskType,
-  TKStatusType,
-  TKTagType,
-} from "@apptypes/tk/TKType"
-import { useNuxtApp } from "#app"
-import {TKTagService} from "~/services/tk/tag.service";
-import {TKStatusService} from "~/services/tk/status.service";
+import { useTKStore, VistaTaskInboxEnum } from '~/store/tk/tk.store'
+import type { TKTaskType, TKStatusType, TKTagType } from "@apptypes/tk/TKType"
+import { TKTagService } from "~/services/tk/tag.service"
+import { TKStatusService } from "~/services/tk/status.service"
 
 const props = defineProps<{
   task: TKTaskType
 }>()
 
-const Tags     = ref<TKTagType[]>([]);
-const { $api } = useNuxtApp()
-const {getTagTK, addTagsOnTask, removeTagOnTask} = TKTagService();
-const {getStatusTK, updateStatusOnTask} = TKStatusService()
-const Statuses      = ref<TKStatusType[]>([])
+const Tags = ref<TKTagType[]>([])
+const Statuses = ref<TKStatusType[]>([])
+const tkStore = useTKStore();
 
-onMounted(async ()=>{
-  let statuses = await getStatusTK()
-  let tags     = await getTagTK();
-  Statuses.value = statuses.data;
-  Tags.value     = tags.data;
-})
+const {setVistaInbox} = tkStore
+
 const saving = ref(false)
+const savingTags = ref(false)
 
-const form = reactive<{
-  t_k_task_status_id: number | null
-  tag_ids: number[]
-  comentario_cierre: string | null
-}>({
-  t_k_task_status_id: null,
-  tag_ids: [],
-  comentario_cierre: null,
+const { getTagTK, addTagsOnTask, removeTagOnTask } = TKTagService()
+const {
+  getStatusTK,
+  updateStatusOnTask,
+  revisarCierreAuditor,
+} = TKStatusService()
+
+const form = reactive({
+  t_k_task_status_id: null as number | null,
+  tag_ids: [] as number[],
+  comentario_auditor: null as string | null,
+  tarea_cerrada: null as boolean | null,
+})
+
+onMounted(async () => {
+  const statuses = await getStatusTK()
+  const tags = await getTagTK()
+
+  Statuses.value = statuses.data
+  Tags.value = tags.data
 })
 
 const hydrateForm = () => {
-  form.t_k_task_status_id =  null
+  form.t_k_task_status_id = null
+  form.comentario_auditor = null
+  form.tarea_cerrada = null
+
   form.tag_ids = Array.isArray(props.task?.tags)
-      ? props.task.tags.map((x) => Number(x.id))
+      ? props.task.tags.map((x: any) => Number(x.id))
       : []
-  form.comentario_cierre = props.task?.comentario_cierre || null
 }
 
 watch(
     () => props.task,
-    () => {
-      hydrateForm()
-    },
+    () => hydrateForm(),
     { immediate: true, deep: true }
 )
 
-const StatusesDisponibles = computed(() => {
-  const bloqueados = ['RECIBIDO', 'ABIERTO', 'COMPLETADA']
+const taskCerradaPorUsuario = computed(() => {
+  const cod = String(props.task?.status?.cod || '').trim().toUpperCase()
+  return cod === 'CERRADA_POR_EL_USUARIO'
+})
 
-  return (Statuses.value || []).filter((item) => {
+const StatusesDisponibles = computed(() => {
+  const bloqueados = [
+    'RECIBIDO',
+    'ABIERTO',
+    'COMPLETADA',
+    'CERRADA POR EL USUARIO',
+  ]
+
+  return (Statuses.value || []).filter((item: any) => {
     const nombre = String(item?.nombre || '').trim().toUpperCase()
     return !bloqueados.includes(nombre)
   })
-})
-
-const esCierreUsuario = computed(() => {
-  const status = (Statuses.value || []).find((item) => {
-    return Number(item.id) === Number(form.t_k_task_status_id)
-  })
-
-  const nombre = String(status?.nombre || '').trim().toUpperCase()
-
-  return nombre === 'CERRADA POR EL USUARIO'
 })
 
 const removeTag = async (tagId: number) => {
@@ -246,16 +276,42 @@ const removeTag = async (tagId: number) => {
 const guardarCambios = async () => {
   if (!props.task?.id) return
 
-  await updateStatusOnTask(
-      props.task.id,
-      form.t_k_task_status_id,
-      form.comentario_cierre
-  );
+  saving.value = true
+
+  try {
+    if (taskCerradaPorUsuario.value) {
+      await revisarCierreAuditor(
+          props.task.id,
+          form.tarea_cerrada,
+          form.comentario_auditor
+      )
+
+      setVistaInbox(VistaTaskInboxEnum.index)
+      return
+    }
+
+    if (!form.t_k_task_status_id) return
+
+    await updateStatusOnTask(
+        props.task.id,
+        form.t_k_task_status_id,
+        null
+    )
+  } finally {
+    saving.value = false
+  }
 }
-const guardarTags = async ()=>{
+
+const guardarTags = async () => {
   if (form.tag_ids.length === 0) return
 
-  await addTagsOnTask(props.task.id, form.tag_ids)
+  savingTags.value = true
+
+  try {
+    await addTagsOnTask(props.task.id, form.tag_ids)
+  } finally {
+    savingTags.value = false
+  }
 }
 </script>
 

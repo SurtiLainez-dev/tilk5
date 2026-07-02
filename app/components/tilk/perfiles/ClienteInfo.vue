@@ -1,6 +1,5 @@
 <template>
   <div>
-    <!-- WARNING MIGRACION -->
     <v-alert
         v-if="showMigracionWarning"
         type="warning"
@@ -14,80 +13,63 @@
           <div class="text-subtitle-2 font-weight-bold">Información no migrada</div>
           <div class="text-body-2">
             Actualmente la información de este cliente no se ha migrado al nuevo sistema.
-            Por favor presiona el botón <b>Migrar</b> para migrar la información de este cliente.
+            Presiona <b>Migrar</b> para migrar la información.
           </div>
         </div>
 
-        <div class="d-flex ga-2">
-          <v-btn
-              color="warning"
-              variant="flat"
-              rounded="lg"
-              prepend-icon="mdi-database-import-outline"
-              @click="startMigrateClienteInfo"
-          >
-            Migrar
-          </v-btn>
-        </div>
+        <v-btn
+            color="warning"
+            variant="flat"
+            rounded="lg"
+            prepend-icon="mdi-database-import-outline"
+            @click="startMigrateClienteInfo"
+        >
+          Migrar
+        </v-btn>
       </div>
     </v-alert>
 
-    <!-- CARD PRINCIPAL -->
     <v-card v-else class="cliente-info-card" rounded="lg" elevation="1">
-      <!-- HEADER -->
       <v-card-title class="d-flex align-center justify-space-between py-4">
         <div class="text-subtitle-1 font-weight-bold">
           {{ vista === 1 ? "Datos del Perfil" : "Editando Perfil" }}
         </div>
 
-        <div class="d-flex ga-2">
-          <v-btn
-              v-if="vista === 1"
-              color="primary"
-              variant="flat"
-              rounded="lg"
-              class="text-none"
-              prepend-icon="mdi-pencil"
-              @click="vista = 2"
-          >
-            Editar
-          </v-btn>
+        <v-btn
+            v-if="vista === 1"
+            color="primary"
+            variant="flat"
+            rounded="lg"
+            class="text-none"
+            prepend-icon="mdi-pencil"
+            @click="vista = 2"
+        >
+          Editar
+        </v-btn>
 
-          <v-btn
-              v-else
-              color="orange"
-              variant="flat"
-              rounded="lg"
-              class="text-none text-white"
-              prepend-icon="mdi-close"
-              @click="vista = 1"
-          >
-            Cancelar
-          </v-btn>
-        </div>
+        <v-btn
+            v-else
+            color="orange"
+            variant="flat"
+            rounded="lg"
+            class="text-none text-white"
+            prepend-icon="mdi-close"
+            @click="vista = 1"
+        >
+          Cancelar
+        </v-btn>
       </v-card-title>
 
       <v-divider />
 
-      <!-- ===========================
-           VISTA 1: PERFIL (NUEVO UI)
-           =========================== -->
       <v-card-text v-if="vista === 1" class="pt-6">
-        <!-- Resumen superior (vistoso) -->
-        <v-card
-            variant="tonal"
-            color="primary"
-            rounded="xl"
-            class="pa-4 mb-5 summary-card"
-        >
+        <v-card variant="tonal" color="primary" rounded="xl" class="pa-4 mb-5 summary-card">
           <div class="d-flex align-start flex-wrap ga-4">
-            <div class="summary-avatar">
-              <v-avatar size="54" color="primary" variant="flat">
-                <span class="text-h6 font-weight-bold text-white">
-                  {{ initials(cliente?.nombres, cliente?.apellidos) }}
-                </span>
-              </v-avatar>
-            </div>
+            <v-avatar size="54" color="primary" variant="flat">
+              <span class="text-h6 font-weight-bold text-white">
+                {{ initials(cliente?.nombres, cliente?.apellidos) }}
+              </span>
+            </v-avatar>
 
             <div class="flex-1" style="min-width: 260px;">
               <div class="text-subtitle-1 font-weight-black">
@@ -114,7 +96,6 @@
 
             <div class="d-flex flex-wrap ga-2 justify-end" style="min-width: 220px;">
               <v-chip
-                  v-if="cliente"
                   size="small"
                   label
                   :color="cliente?.migrado ? 'success' : 'grey'"
@@ -136,20 +117,122 @@
                 <v-icon start size="16">mdi-flag</v-icon>
                 {{ cliente?.nacionalidad ?? "—" }}
               </v-chip>
-
-              <v-chip size="small" label color="primary" variant="outlined" class="font-weight-bold">
-                <v-icon start size="16">mdi-calendar</v-icon>
-                {{ cliente?.fecha_nacimiento ? formatDia(cliente.fecha_nacimiento) : '—' }}
-              </v-chip>
             </div>
           </div>
         </v-card>
 
-        <!-- Grid de secciones -->
         <v-row dense>
+          <v-col cols="12">
+            <v-card variant="outlined" rounded="xl" class="section-card credito-card">
+              <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-2">
+                <div class="d-flex align-center ga-2">
+                  <v-icon color="primary">mdi-credit-card-check-outline</v-icon>
+                  <span class="text-subtitle-2 font-weight-black">Límite de Crédito</span>
+                </div>
 
-          <!-- Contacto -->
-          <v-col cols="12" md="6" lg="6">
+                <div class="d-flex align-center ga-2">
+                  <v-rating
+                      :model-value="clienteRating"
+                      color="amber"
+                      density="compact"
+                      half-increments
+                      readonly
+                      size="small"
+                  />
+
+                  <v-chip size="small" color="primary" variant="tonal" label>
+                    Rating: {{ clienteRating.toFixed(1) }}
+                  </v-chip>
+                </div>
+              </v-card-title>
+
+              <v-divider />
+
+              <v-card-text>
+                <template v-if="limiteCreditoActual">
+                  <v-row dense>
+                    <v-col cols="12" md="3">
+                      <div class="credito-box">
+                        <div class="credito-label">Límite aprobado</div>
+                        <div class="credito-value">
+                          {{ fmtMoney(limiteCreditoActual.monto_aprobado) }}
+                        </div>
+                      </div>
+                    </v-col>
+
+                    <v-col cols="12" md="3">
+                      <div class="credito-box">
+                        <div class="credito-label">Usado</div>
+                        <div class="credito-value text-orange">
+                          {{ fmtMoney(limiteCreditoActual.monto_utilizado) }}
+                        </div>
+                      </div>
+                    </v-col>
+
+                    <v-col cols="12" md="3">
+                      <div class="credito-box">
+                        <div class="credito-label">Disponible</div>
+                        <div class="credito-value text-green">
+                          {{ fmtMoney(limiteCreditoActual.monto_disponible) }}
+                        </div>
+                      </div>
+                    </v-col>
+
+                    <v-col cols="12" md="3">
+                      <div class="credito-box">
+                        <div class="credito-label">Estado</div>
+                        <v-chip
+                            size="small"
+                            label
+                            :color="limiteCreditoActual.estado === 'ACTIVO' ? 'success' : 'warning'"
+                            variant="tonal"
+                            class="font-weight-bold"
+                        >
+                          {{ limiteCreditoActual.estado ?? "—" }}
+                        </v-chip>
+                      </div>
+                    </v-col>
+                  </v-row>
+
+                  <v-progress-linear
+                      class="mt-4"
+                      :model-value="porcentajeUsado"
+                      height="10"
+                      rounded
+                      color="primary"
+                  />
+
+                  <div class="text-caption mt-2 text-medium-emphasis">
+                    Este cliente ha utilizado el {{ porcentajeUsado.toFixed(0) }}% de su límite aprobado.
+                  </div>
+                </template>
+
+                <template v-else>
+                  <v-alert
+                      type="info"
+                      variant="tonal"
+                      rounded="lg"
+                      icon="mdi-information-outline"
+                  >
+                    Este cliente aún no tiene un límite de crédito asignado.
+                  </v-alert>
+
+                  <v-btn
+                      color="primary"
+                      variant="flat"
+                      rounded="xl"
+                      class="mt-3 text-none font-weight-bold"
+                      prepend-icon="mdi-plus-circle-outline"
+                      @click="$emit('crear-precalificacion')"
+                  >
+                    Crear precalificación para el cliente
+                  </v-btn>
+                </template>
+              </v-card-text>
+            </v-card>
+          </v-col>
+
+          <v-col cols="12" md="6">
             <v-card variant="outlined" rounded="xl" class="section-card">
               <v-card-title class="d-flex align-center ga-2">
                 <v-icon color="primary">mdi-at</v-icon>
@@ -160,13 +243,12 @@
                 <KeyVal label="Email" :value="cliente?.email ?? '—'" />
                 <KeyVal label="Nacionalidad" :value="cliente?.nacionalidad ?? '—'" />
                 <KeyVal label="Sexo" :value="sexoLabel(cliente?.sexo)" />
-                <KeyVal label="Estado Civil" :value="cliente?.estado_civil ? cliente.estado_civil : '—'" />
+                <KeyVal label="Estado Civil" :value="cliente?.estado_civil || '—'" />
               </v-card-text>
             </v-card>
           </v-col>
 
-          <!-- Laboral -->
-          <v-col cols="12" md="6" lg="6">
+          <v-col cols="12" md="6">
             <v-card variant="outlined" rounded="xl" class="section-card">
               <v-card-title class="d-flex align-center ga-2">
                 <v-icon color="primary">mdi-briefcase-outline</v-icon>
@@ -185,8 +267,7 @@
             </v-card>
           </v-col>
 
-          <!-- Hogar -->
-          <v-col cols="12" md="6" lg="6">
+          <v-col cols="12" md="6">
             <v-card variant="outlined" rounded="xl" class="section-card">
               <v-card-title class="d-flex align-center ga-2">
                 <v-icon color="primary">mdi-home-outline</v-icon>
@@ -197,7 +278,6 @@
                 <KeyVal label="¿Casa Propia?" :value="cliente?.is_casa === 1 ? 'Sí' : 'No'" />
                 <KeyVal label="Tipo de Vivienda" :value="cliente?.tipo_vivienda ?? '—'" />
                 <KeyVal label="Tiempo en la Vivienda" :value="cliente?.tiempo_domicilio ?? '—'" />
-
                 <KeyVal label="Nombre del Cónyuge" :value="cliente?.nombre_conyugue ?? '—'" />
                 <KeyVal label="Cant. Hijos" :value="toNum(cliente?.cant_hijos)" />
                 <KeyVal label="Cant. Dependientes" :value="toNum(cliente?.cant_dependientes)" />
@@ -205,8 +285,7 @@
             </v-card>
           </v-col>
 
-          <!-- Finanzas -->
-          <v-col cols="12" md="6" lg="6">
+          <v-col cols="12" md="6">
             <v-card variant="outlined" rounded="xl" class="section-card">
               <v-card-title class="d-flex align-center ga-2">
                 <v-icon color="primary">mdi-cash-multiple</v-icon>
@@ -215,20 +294,25 @@
               <v-divider />
               <v-card-text class="pt-4">
                 <KeyVal label="Otros Ingresos" :value="cliente?.otros_ingresos ?? '—'" />
-                <KeyVal label="Total de Otros Ingresos" :value="cliente?.total_otros_ingresos ? fmtMoney(cliente.total_otros_ingresos) : 'L 0.00'" />
-                <KeyVal label="Capacidad de Pago" :value="cliente?.cuanto_puede_pagar ? fmtMoney(cliente.cuanto_puede_pagar) : 'L 0.00'" />
+                <KeyVal
+                    label="Total de Otros Ingresos"
+                    :value="cliente?.total_otros_ingresos ? fmtMoney(cliente.total_otros_ingresos) : 'L 0.00'"
+                />
+                <KeyVal
+                    label="Capacidad de Pago"
+                    :value="cliente?.cuanto_puede_pagar ? fmtMoney(cliente.cuanto_puede_pagar) : 'L 0.00'"
+                />
 
-                <div class="mt-4">
-                  <v-alert
-                      variant="tonal"
-                      type="info"
-                      rounded="lg"
-                      density="compact"
-                      icon="mdi-lightbulb-outline"
-                  >
-                    Estos datos ayudan a evaluar el perfil crediticio y validar información del cliente.
-                  </v-alert>
-                </div>
+                <v-alert
+                    class="mt-4"
+                    variant="tonal"
+                    type="info"
+                    rounded="lg"
+                    density="compact"
+                    icon="mdi-lightbulb-outline"
+                >
+                  Estos datos ayudan a evaluar el perfil crediticio y validar información del cliente.
+                </v-alert>
               </v-card-text>
             </v-card>
           </v-col>
@@ -236,48 +320,33 @@
       </v-card-text>
 
       <v-card-text v-else class="d-flex align-center justify-center">
-        <v-card class="" flat title width="85%">
+        <v-card flat width="85%">
           <v-form ref="formRef">
             <v-row dense>
-              <v-col cols="12"  md="4">
+              <v-col cols="12" md="4">
                 <v-text-field
                     v-model="formEditPerfil.nombres"
                     label="Nombres"
                     variant="outlined"
                     density="compact"
-                    required
                 >
                   <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        variant="text"
-                        @click="editfield('nombres')"
-                        color="green"
-                    >
+                    <v-btn icon size="small" variant="text" color="green" @click="editfield('nombres')">
                       <v-icon>mdi-arrow-right</v-icon>
                     </v-btn>
                   </template>
                 </v-text-field>
               </v-col>
 
-              <!-- APELLIDOS -->
               <v-col cols="12" md="4">
                 <v-text-field
                     v-model="formEditPerfil.apellidos"
                     label="Apellidos"
                     variant="outlined"
                     density="compact"
-                    required
                 >
                   <template #append-inner>
-                    <v-btn
-                        icon
-                        @click="editfield('apellidos')"
-                        size="small"
-                        variant="text"
-                        color="green"
-                    >
+                    <v-btn icon size="small" variant="text" color="green" @click="editfield('apellidos')">
                       <v-icon>mdi-arrow-right</v-icon>
                     </v-btn>
                   </template>
@@ -294,7 +363,6 @@
                 />
               </v-col>
 
-              <!-- EMAIL -->
               <v-col cols="12" md="4">
                 <v-text-field
                     v-model="formEditPerfil.email"
@@ -304,20 +372,13 @@
                     density="compact"
                 >
                   <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        variant="text"
-                        color="green"
-                        @click="editfield('email')"
-                    >
+                    <v-btn icon size="small" variant="text" color="green" @click="editfield('email')">
                       <v-icon>mdi-arrow-right</v-icon>
                     </v-btn>
                   </template>
                 </v-text-field>
               </v-col>
 
-              <!-- RTN -->
               <v-col cols="12" md="4">
                 <v-text-field
                     v-model="formEditPerfil.rtn"
@@ -326,20 +387,13 @@
                     density="compact"
                 >
                   <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        @click="editfield('rtn')"
-                        variant="text"
-                        color="green"
-                    >
+                    <v-btn icon size="small" variant="text" color="green" @click="editfield('rtn')">
                       <v-icon>mdi-arrow-right</v-icon>
                     </v-btn>
                   </template>
                 </v-text-field>
               </v-col>
 
-              <!-- FECHA NACIMIENTO -->
               <v-col cols="12" md="4">
                 <v-text-field
                     v-model="formEditPerfil.fecha_nacimiento"
@@ -350,20 +404,13 @@
                     clearable
                 >
                   <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        variant="text"
-                        @click="editfield('fecha_nacimiento')"
-                        color="green"
-                    >
+                    <v-btn icon size="small" variant="text" color="green" @click="editfield('fecha_nacimiento')">
                       <v-icon>mdi-arrow-right</v-icon>
                     </v-btn>
                   </template>
                 </v-text-field>
               </v-col>
 
-              <!-- SEXO -->
               <v-col cols="12" md="4">
                 <v-select
                     v-model="formEditPerfil.sexo"
@@ -371,28 +418,21 @@
                     variant="outlined"
                     density="compact"
                     :items="[
-              { title: 'Masculino', value: 1 },
-              { title: 'Femenino', value: 2 },
-              { title: 'Empresa', value: 3 },
-            ]"
+                    { title: 'Masculino', value: 1 },
+                    { title: 'Femenino', value: 2 },
+                    { title: 'Empresa', value: 3 },
+                  ]"
                     item-title="title"
                     item-value="value"
                 >
                   <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        variant="text"
-                        @click="editfield('sexo')"
-                        color="green"
-                    >
+                    <v-btn icon size="small" variant="text" color="green" @click="editfield('sexo')">
                       <v-icon>mdi-arrow-right</v-icon>
                     </v-btn>
                   </template>
                 </v-select>
               </v-col>
 
-              <!-- NACIONALIDAD -->
               <v-col cols="12" md="4">
                 <v-text-field
                     v-model="formEditPerfil.nacionalidad"
@@ -401,20 +441,13 @@
                     density="compact"
                 >
                   <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        variant="text"
-                        @click="editfield('nacionalidad')"
-                        color="green"
-                    >
+                    <v-btn icon size="small" variant="text" color="green" @click="editfield('nacionalidad')">
                       <v-icon>mdi-arrow-right</v-icon>
                     </v-btn>
                   </template>
                 </v-text-field>
               </v-col>
 
-              <!-- SALARIO -->
               <v-col cols="12" md="4">
                 <v-text-field
                     v-model="formEditPerfil.salario"
@@ -425,20 +458,13 @@
                     prefix="L"
                 >
                   <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        @click="editfield('salario')"
-                        variant="text"
-                        color="green"
-                    >
+                    <v-btn icon size="small" variant="text" color="green" @click="editfield('salario')">
                       <v-icon>mdi-arrow-right</v-icon>
                     </v-btn>
                   </template>
                 </v-text-field>
               </v-col>
 
-              <!-- EMPRESA TRABAJA -->
               <v-col cols="12" md="4">
                 <v-text-field
                     v-model="formEditPerfil.empresa_trabaja"
@@ -447,20 +473,13 @@
                     density="compact"
                 >
                   <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        variant="text"
-                        @click="editfield('empresa_trabaja')"
-                        color="green"
-                    >
+                    <v-btn icon size="small" variant="text" color="green" @click="editfield('empresa_trabaja')">
                       <v-icon>mdi-arrow-right</v-icon>
                     </v-btn>
                   </template>
                 </v-text-field>
               </v-col>
 
-              <!-- TRABAJA (BOOL / 0-1) -->
               <v-col cols="12" md="4">
                 <v-select
                     v-model="formEditPerfil.is_trabaja"
@@ -468,27 +487,20 @@
                     variant="outlined"
                     density="compact"
                     :items="[
-              { title: 'Sí', value: 1 },
-              { title: 'No', value: 0 },
-            ]"
+                    { title: 'Sí', value: 1 },
+                    { title: 'No', value: 0 },
+                  ]"
                     item-title="title"
                     item-value="value"
                 >
                   <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        @click="editfield('is_trabaja')"
-                        variant="text"
-                        color="green"
-                    >
+                    <v-btn icon size="small" variant="text" color="green" @click="editfield('is_trabaja')">
                       <v-icon>mdi-arrow-right</v-icon>
                     </v-btn>
                   </template>
                 </v-select>
               </v-col>
 
-              <!-- CASA (BOOL / 0-1) -->
               <v-col cols="12" md="4">
                 <v-select
                     v-model="formEditPerfil.is_casa"
@@ -496,372 +508,38 @@
                     variant="outlined"
                     density="compact"
                     :items="[
-              { title: 'Sí', value: 1 },
-              { title: 'No', value: 0 },
-            ]"
+                    { title: 'Sí', value: 1 },
+                    { title: 'No', value: 0 },
+                  ]"
                     item-title="title"
                     item-value="value"
                 >
                   <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        @click="editfield('is_casa')"
-                        variant="text"
-                        color="green"
-                    >
+                    <v-btn icon size="small" variant="text" color="green" @click="editfield('is_casa')">
                       <v-icon>mdi-arrow-right</v-icon>
                     </v-btn>
                   </template>
                 </v-select>
               </v-col>
 
-              <!-- ESTADO CIVIL -->
-              <v-col cols="12" md="4">
-                <v-select
-                    v-model="formEditPerfil.estado_civil"
-                    label="Estado civil"
-                    variant="outlined"
-                    density="compact"
-                    clearable
-                    :items="[
-              { title: 'Solter@', value: 'SOLTER@' },
-              { title: 'Casad@', value: 'CASAD@' },
-              { title: 'Unión libre', value: 'UNION LIBRE' },
-              { title: 'Viudo', value: 'VIUD@' },
-            ]"
-                    item-title="title"
-                    item-value="value"
-                >
-                  <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        variant="text"
-                        color="green"
-                        @click="editfield('estado_civil')"
-                    >
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-select>
-              </v-col>
-
-              <!-- TIPO INGRESOS -->
-              <v-col cols="12" md="4">
-                <v-select
-                    v-model="formEditPerfil.tipo_ingresos"
-                    label="Tipo de ingresos"
-                    variant="outlined"
-                    density="compact"
-                    clearable
-                    :items="[
-              { title: 'Asalariado', value: 'ASALARIADO' },
-              { title: 'Negocio propio', value: 'NEGOCIO PROPIO' },
-              { title: 'Informal', value: 'INFORMAL' },
-              { title: 'Remesas', value: 'REMESAS' },
-              { title: 'Alquileres', value: 'ALQUILERES' },
-            ]"
-                    item-title="title"
-                    item-value="value"
-                >
-                  <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        @click="editfield('tipo_ingresos')"
-                        variant="text"
-                        color="green"
-                    >
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-select>
-              </v-col>
-
-              <!-- FRECUENCIA INGRESO -->
-              <v-col cols="12" md="4">
-                <v-select
-                    v-model="formEditPerfil.frecuencia_ingreso"
-                    label="Frecuencia de ingreso"
-                    variant="outlined"
-                    density="compact"
-                    clearable
-                    :items="[
-              { title: 'Diario', value: 'DIARIO' },
-              { title: 'Semanal', value: 'SEMANAL' },
-              { title: 'Quincenal', value: 'QUINCENAL' },
-              { title: 'Mensual', value: 'MENSUAL' },
-            ]"
-                    item-title="title"
-                    item-value="value"
-                >
-                  <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        @click="editfield('frecuencia_ingreso')"
-                        variant="text"
-                        color="green"
-                    >
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-select>
-              </v-col>
-
-              <!-- CUANTO PUEDE PAGAR -->
               <v-col cols="12" md="4">
                 <v-text-field
-                    v-model="formEditPerfil.cuanto_puede_pagar"
-                    label="Cuánto puede pagar"
+                    v-model="formEditPerfil.rating"
+                    label="Rating"
                     type="number"
                     variant="outlined"
                     density="compact"
-                    prefix="L"
-                    clearable
+                    min="0"
+                    max="5"
+                    step="0.5"
                 >
                   <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        variant="text"
-                        @click="editfield('cuanto_puede_pagar')"
-                        color="green"
-                    >
+                    <v-btn icon size="small" variant="text" color="green" @click="editfield('rating')">
                       <v-icon>mdi-arrow-right</v-icon>
                     </v-btn>
                   </template>
                 </v-text-field>
               </v-col>
-
-              <!-- NOMBRE CONYUGUE -->
-              <v-col cols="12" md="4">
-                <v-text-field
-                    v-model="formEditPerfil.nombre_conyugue"
-                    label="Nombre del cónyuge"
-                    variant="outlined"
-                    density="compact"
-                    clearable
-                >
-                  <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        variant="text"
-                        @click="editfield('nombre_conyugue')"
-                        color="green"
-                    >
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-text-field>
-              </v-col>
-
-              <!-- CANT HIJOS -->
-              <v-col cols="12" md="4">
-                <v-text-field
-                    v-model="formEditPerfil.cant_hijos"
-                    label="Cantidad de hijos"
-                    type="number"
-                    variant="outlined"
-                    density="compact"
-                >
-                  <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        variant="text"
-                        color="green"
-                        @click="editfield('cant_hijos')"
-                    >
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-text-field>
-              </v-col>
-
-              <!-- CANT DEPENDIENTES -->
-              <v-col cols="12" md="4">
-                <v-text-field
-                    v-model="formEditPerfil.cant_dependientes"
-                    label="Cantidad de dependientes"
-                    type="number"
-                    variant="outlined"
-                    density="compact"
-                >
-                  <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        variant="text"
-                        @click="editfield('cant_dependientes')"
-                        color="green"
-                    >
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-text-field>
-              </v-col>
-
-              <!-- TIPO VIVIENDA -->
-              <v-col cols="12" md="4">
-                <v-select
-                    v-model="formEditPerfil.tipo_vivienda"
-                    label="Tipo de vivienda"
-                    variant="outlined"
-                    density="compact"
-                    clearable
-                    :items="[
-              { title: 'Casa propia', value: 'CASA PROPIA' },
-              { title: 'Casa familiar', value: 'CASA FAMILIAR' },
-              { title: 'Condominio de apartamentos', value: 'CONDOMINIO DE APARTAMENTOS' },
-              { title: 'Apartamentos', value: 'APARTAMENTOS' },
-              { title: 'Guardería', value: 'GUARDERIA' },
-              { title: 'Cuarto compartido', value: 'CUARTO COMPARTIDO' },
-            ]"
-                    item-title="title"
-                    item-value="value"
-                >
-                  <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        variant="text"
-                        @click="editfield('tipo_vivienda')"
-                        color="green"
-                    >
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-select>
-              </v-col>
-
-              <!-- TIEMPO DOMICILIO -->
-              <v-col cols="12" md="4">
-                <v-text-field
-                    v-model="formEditPerfil.tiempo_domicilio"
-                    label="Tiempo de domicilio"
-                    variant="outlined"
-                    density="compact"
-                    placeholder="Ej: 2 años, 6 meses"
-                    clearable
-                >
-                  <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        variant="text"
-                        @click="editfield('tiempo_domicilio')"
-                        color="green"
-                    >
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-text-field>
-              </v-col>
-
-              <v-col cols="12">
-                <v-textarea
-                    v-model="formEditPerfil.otros_ingresos"
-                    label="Otros ingresos (detalle)"
-                    variant="outlined"
-                    density="compact"
-                    rows="2"
-                    auto-grow
-                    clearable
-                >
-                  <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        variant="text"
-                        @click="editfield('otros_ingresos')"
-                        color="green"
-                    >
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-textarea>
-              </v-col>
-
-              <!-- TOTAL OTROS INGRESOS -->
-              <v-col cols="12" md="4">
-                <v-text-field
-                    v-model="formEditPerfil.total_otros_ingresos"
-                    label="Total de otros ingresos"
-                    type="number"
-                    variant="outlined"
-                    density="compact"
-                    prefix="L"
-                    clearable
-                >
-                  <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        @click="editfield('total_otros_ingresos')"
-                        variant="text"
-                        color="green"
-                    >
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-text-field>
-              </v-col>
-
-              <!-- CONTRATO LABORAL (BOOL / 0-1) -->
-              <v-col cols="12" md="4">
-                <v-select
-                    v-model="formEditPerfil.contrato_laboral"
-                    label="Contrato laboral"
-                    variant="outlined"
-                    density="compact"
-                    :items="[
-              { title: 'Sí', value: 1 },
-              { title: 'No', value: 0 },
-            ]"
-                    item-title="title"
-                    item-value="value"
-                >
-                  <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        variant="text"
-                        @click="editfield('contrato_laboral')"
-                        color="green"
-                    >
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-select>
-              </v-col>
-
-              <!-- TIEMPO LABORANDO -->
-              <v-col cols="12" md="4">
-                <v-text-field
-                    v-model="formEditPerfil.tiempo_laborando"
-                    label="Tiempo laborando"
-                    variant="outlined"
-                    density="compact"
-                    placeholder="Ej: 1 año, 3 meses"
-                    clearable
-                >
-                  <template #append-inner>
-                    <v-btn
-                        icon
-                        size="small"
-                        variant="text"
-                        @click="editfield('tiempo_laborando')"
-                        color="green"
-                    >
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-text-field>
-              </v-col>
-
             </v-row>
           </v-form>
         </v-card>
@@ -875,17 +553,26 @@ import { computed, defineComponent, h, onMounted, ref } from "vue";
 import { ClienteType } from "@/types/api/cliente/ClienteType";
 import { usePerfil } from "@/composables/ventas/perfiles/usePerfil";
 import { useTabsStore } from "@/store/tabs.store";
-import { formatDia, fmtMoney } from "@/helpers/formatters";
+import { fmtMoney } from "@/helpers/formatters";
 
 const props = defineProps<{
   cliente: ClienteType | null;
 }>();
 
+defineEmits<{
+  (e: "crear-precalificacion"): void;
+}>();
+
 const tabs = useTabsStore();
 const vista = ref(1);
-const formOk = ref(true);
 
-const { formEditPerfil, saveMigrateInfoCliente, formatFormEditPerfil, onEditfieldPerfil } = usePerfil();
+const {
+  formEditPerfil,
+  saveMigrateInfoCliente,
+  formatFormEditPerfil,
+  onEditfieldPerfil,
+} = usePerfil();
+
 const form = formEditPerfil;
 
 const fullName = computed(() => {
@@ -895,25 +582,63 @@ const fullName = computed(() => {
   return x.length ? x : "—";
 });
 
+const limiteCreditoActual = computed(() => {
+  return (
+      (props.cliente as any)?.limite_credito_actual ??
+      (props.cliente as any)?.limiteCreditoActual ??
+      null
+  );
+});
+
+const clienteRating = computed(() => {
+  const value = (props.cliente as any)?.rating ?? (props.cliente as any)?.raking ?? 0;
+  const n = Number(value);
+
+  if (!Number.isFinite(n)) return 0;
+  if (n > 5) return 5;
+  if (n < 0) return 0;
+
+  return n;
+});
+
+const porcentajeUsado = computed(() => {
+  const aprobado = Number(limiteCreditoActual.value?.monto_aprobado ?? 0);
+  const usado = Number(limiteCreditoActual.value?.monto_utilizado ?? 0);
+
+  if (!aprobado) return 0;
+
+  return Math.min((usado / aprobado) * 100, 100);
+});
+
 const showMigracionWarning = computed(() => {
   const detallesOk = !!props.cliente?.detalles && String(props.cliente.detalles).trim().length > 0;
   const migradoExiste = props.cliente?.migrado !== undefined && props.cliente?.migrado !== null;
   const noMigrado = props.cliente?.migrado === 0 || props.cliente?.migrado === false;
+
   return detallesOk && migradoExiste && noMigrado;
 });
 
 const startMigrateClienteInfo = async () => {
   if (!props.cliente?.id) return;
+
   const tabId = tabs.activeId;
   await saveMigrateInfoCliente(props.cliente.id, tabId);
 };
 
 const editfield = async (field: string) => {
   if (!props.cliente?.id) return;
+
   const value = (form.value as any)[field];
   const tabId = tabs.activeId;
 
-  await onEditfieldPerfil({ cliente_id: props.cliente.id, field, value}, tabId);
+  await onEditfieldPerfil(
+      {
+        cliente_id: props.cliente.id,
+        field,
+        value,
+      },
+      tabId
+  );
 };
 
 function sexoLabel(sexo: any) {
@@ -930,16 +655,13 @@ function initials(n?: string | null, a?: string | null) {
   const y = (a ?? "").trim();
   const i1 = x ? x[0].toUpperCase() : "";
   const i2 = y ? y[0].toUpperCase() : "";
-  return (i1 + i2) || "—";
+  return i1 + i2 || "—";
 }
 
 onMounted(() => {
   formatFormEditPerfil(props.cliente);
 });
 
-/**
- * Mini-componente local Key/Value
- */
 const KeyVal = defineComponent({
   name: "KeyVal",
   props: {
@@ -957,48 +679,96 @@ const KeyVal = defineComponent({
 </script>
 
 <style scoped>
-/* Layout */
-.summary-card{
-  border: 1px solid rgba(255,255,255,.35);
+.summary-card {
+  border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
-.chip-soft{
-  color:#0f172a;
+.chip-soft {
+  color: #0f172a;
 }
 
-/* Secciones */
-.section-card{
-  transition: transform .12s ease, box-shadow .12s ease;
+.section-card {
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
-.section-card:hover{
+
+.section-card:hover {
   transform: translateY(-1px);
-  box-shadow: 0 10px 22px rgba(15, 23, 42, .08);
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.08);
 }
 
-/* KeyVal */
-.kv{
-  display:flex;
-  justify-content:space-between;
-  gap:12px;
-  padding:10px 0;
-  border-bottom: 1px dashed rgba(0,0,0,.10);
+.credito-card {
+  border-color: rgba(0, 169, 214, 0.35);
 }
-.kv:last-child{
-  border-bottom:none;
+
+.credito-box {
+  background: #f8fbfd;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 16px;
+  padding: 14px;
+  height: 100%;
 }
-.kv-label{
-  font-size:.85rem;
-  font-weight:800;
-  color: rgba(15, 23, 42, .62);
+
+.credito-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: rgba(15, 23, 42, 0.55);
+  margin-bottom: 6px;
 }
-.kv-value{
-  font-size:.85rem;
-  font-weight:700;
-  color: rgba(15, 23, 42, .92);
-  text-align:right;
+
+.credito-value {
+  font-size: 18px;
+  font-weight: 900;
+  color: #263238;
+}
+
+.text-green {
+  color: #16a34a;
+}
+
+.text-orange {
+  color: #f97316;
+}
+
+.kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px dashed rgba(0, 0, 0, 0.1);
+}
+
+.kv:last-child {
+  border-bottom: none;
+}
+
+.kv-label {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: rgba(15, 23, 42, 0.62);
+}
+
+.kv-value {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: rgba(15, 23, 42, 0.92);
+  text-align: right;
   max-width: 60%;
   word-break: break-word;
 }
-.addr-wrap{ display:flex; flex-direction:column; gap:12px; }
-</style>
 
+@media (max-width: 600px) {
+  .kv {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .kv-value {
+    text-align: left;
+    max-width: 100%;
+  }
+
+  .credito-value {
+    font-size: 16px;
+  }
+}
+</style>

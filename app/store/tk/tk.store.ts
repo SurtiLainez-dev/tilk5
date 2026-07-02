@@ -49,7 +49,8 @@ export enum VistaProjectEnum {
     checklist = 'checklist',
     documents = 'documents',
     edit = 'edit',
-    auditar = 'auditar'
+    auditar = 'auditar',
+    proceso = 'proceso'
 }
 type TKInboxRes = {
     data:{

@@ -30,5 +30,6 @@ export const VentasRoutes = {
     cliente_registros: (id: number)=>{
         return `cliente/${id}/registros`
     },
-    carrtito_compra: "carrito_compra"
+    carrtito_compra: "carrito_compra",
+    precalificacion: "precalificacion2"
 } as const

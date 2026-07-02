@@ -59,6 +59,27 @@
               El carrito tiene mezcla incorrecta: si es contado, todos los planes deben ser contado sin plan_id. Si es crédito, todos los artículos deben tener plan de pago.
             </v-alert>
 
+            <v-alert
+                v-if="politicaCredito && planesTodosConPlan"
+                :type="tipoAlertaCredito"
+                variant="tonal"
+                rounded="xl"
+                class="mb-4 credito-alert"
+                :icon="politicaCredito.icon"
+            >
+              <div>
+                <div class="font-weight-black">{{ politicaCredito.titulo }}</div>
+                <div class="text-body-2 mt-1">{{ politicaCredito.mensaje }}</div>
+
+                <div class="credito-resumen mt-3">
+                  <span>Disponible: <b>L {{ money(creditoDisponible) }}</b></span>
+                  <span>Gran total: <b>L {{ money(totalCredito) }}</b></span>
+                  <span>Frecuencia aprobada: <b>{{ frecuenciaPagoAprobada || '—' }}</b></span>
+                  <span>Sin prima: <b>{{ aplicaSinPrima ? 'Sí' : 'No' }}</b></span>
+                </div>
+              </div>
+            </v-alert>
+
             <div
                 v-for="item in detalleLocal.items"
                 :key="item.id"
@@ -130,6 +151,7 @@
 
             <CarritoResumenPlanesSeleccionados
                 :planes="planesSeleccionados"
+                :perfil="perfil"
                 @quitar-plan="quitarPlanSeleccionadoPorLinea($event.cuerpo_carrito_compra_id)"
             />
           </div>
@@ -173,6 +195,18 @@
           </div>
 
           <v-btn
+              v-if="bloqueoPorPrecalificacion"
+              color="warning"
+              size="large"
+              prepend-icon="mdi-file-sign"
+              :disabled="!puedeAvanzar || guardandoPlanes"
+              @click="crearPrecalificacion"
+          >
+            Requiere precalificación
+          </v-btn>
+
+          <v-btn
+              v-else
               color="primary"
               size="large"
               prepend-icon="mdi-arrow-right-bold"
@@ -322,7 +356,7 @@ import CarritoResumenPlanesSeleccionados from '~/components/tilk/ventas/carritos
 import { CarritoCompraService } from '~/services/ventas/carritocompra.service'
 import { useUiStore } from '~/store/ui'
 import CarritoSeleccionReferencias from '~/components/tilk/ventas/carritos/CarritoSeleccionReferencias.vue'
-import {ClienteType} from "@apptypes/api/cliente/ClienteType";
+import { ClienteType } from '@apptypes/api/cliente/ClienteType'
 import CarritoTerminosCondiciones from '~/components/tilk/ventas/carritos/CarritoTerminosCondiciones.vue'
 import CarritoFirmaCliente from '~/components/tilk/ventas/carritos/CarritoFirmaCliente.vue'
 
@@ -330,7 +364,7 @@ const props = defineProps<{
   modelValue: boolean
   loading: boolean
   detalle: any
-  slugCliente: string,
+  slugCliente: string
   perfil: ClienteType
 }>()
 
@@ -338,6 +372,7 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
   (e: 'guardar-info-carrito', data: any): void
   (e: 'siguiente', data: any): void
+  (e: 'crear-precalificacion', data: any): void
 }>()
 
 const useUi = useUiStore()
@@ -357,6 +392,7 @@ const loadingInterno = ref(false)
 const guardandoPlanes = ref(false)
 const itemEliminandoId = ref<number | null>(null)
 const infoGuardada = ref(false)
+
 const dialogReferencias = ref(false)
 const dialogTerminos = ref(false)
 const dialogFirma = ref(false)
@@ -368,7 +404,7 @@ const dialogCuotas = ref(false)
 const fechaPrimeraCuota = ref(new Date().toISOString().slice(0, 10))
 
 const totalArticulos = computed(() => {
-  return detalleLocal.value && detalleLocal.value.items ? detalleLocal.value.items.length : 0
+  return detalleLocal.value?.items ? detalleLocal.value.items.length : 0
 })
 
 const planesConfigurados = computed(() => planesSeleccionados.value.length)
@@ -379,6 +415,29 @@ const totalCredito = computed(() => {
 
 const totalPrima = computed(() => {
   return planesSeleccionados.value.reduce((total, item) => total + Number(item.prima_cliente || 0), 0)
+})
+
+const limiteCreditoActual = computed(() => {
+  return (
+      (props.perfil as any)?.limite_credito_actual ??
+      (props.perfil as any)?.limiteCreditoActual ??
+      (props.perfil as any)?.registro_limite_credito ??
+      null
+  )
+})
+
+const creditoDisponible = computed(() => {
+  return Number(limiteCreditoActual.value?.monto_disponible ?? 0)
+})
+
+const frecuenciaPagoAprobada = computed(() => {
+  return String(limiteCreditoActual.value?.forma_pago_aprobado ?? '')
+      .trim()
+      .toUpperCase()
+})
+
+const aplicaSinPrima = computed(() => {
+  return Number(limiteCreditoActual.value?.aplica_sin_prima ?? 0) === 1
 })
 
 const planesTodosContado = computed(() => {
@@ -395,9 +454,104 @@ const planesTodosConPlan = computed(() => {
 
 const carritoMixtoInvalido = computed(() => {
   if (planesConfigurados.value === 0) return false
+
   const tieneContado = planesSeleccionados.value.some((plan) => !plan.id_plan)
   const tienePlan = planesSeleccionados.value.some((plan) => !!plan.id_plan)
+
   return tieneContado && tienePlan
+})
+
+const hayFrecuenciaNoAprobada = computed(() => {
+  if (!frecuenciaPagoAprobada.value) return false
+
+  return planesSeleccionados.value
+      .filter((plan) => !!plan.id_plan)
+      .some((plan) => {
+        return String(plan.periodo_pago ?? '').trim().toUpperCase() !== frecuenciaPagoAprobada.value
+      })
+})
+
+const hayPrimaNoPermitida = computed(() => {
+  if (aplicaSinPrima.value) return false
+
+  return planesSeleccionados.value
+      .filter((plan) => !!plan.id_plan)
+      .some((plan) => Number(plan.prima_cliente ?? 0) <= 0)
+})
+
+const politicaCredito = computed(() => {
+  if (!planesTodosConPlan.value) return null
+
+  if (!limiteCreditoActual.value) {
+    return {
+      requierePrecalificacion: true,
+      color: 'warning',
+      icon: 'mdi-alert-circle-outline',
+      titulo: 'Precalificación requerida',
+      mensaje: 'Este cliente no tiene un límite de crédito asignado.',
+    }
+  }
+
+  if (limiteCreditoActual.value.estado !== 'ACTIVO') {
+    return {
+      requierePrecalificacion: true,
+      color: 'warning',
+      icon: 'mdi-lock-alert-outline',
+      titulo: 'Límite no activo',
+      mensaje: `El límite de crédito está en estado ${limiteCreditoActual.value.estado}.`,
+    }
+  }
+
+  if (totalCredito.value > creditoDisponible.value) {
+    return {
+      requierePrecalificacion: true,
+      color: 'warning',
+      icon: 'mdi-credit-card-alert-outline',
+      titulo: 'Supera el crédito disponible',
+      mensaje: 'El gran total supera el crédito disponible del cliente.',
+    }
+  }
+
+  if (hayFrecuenciaNoAprobada.value) {
+    return {
+      requierePrecalificacion: true,
+      color: 'warning',
+      icon: 'mdi-calendar-alert-outline',
+      titulo: 'Frecuencia no aprobada',
+      mensaje: `Hay planes con frecuencia diferente a ${frecuenciaPagoAprobada.value}.`,
+    }
+  }
+
+  if (hayPrimaNoPermitida.value) {
+    return {
+      requierePrecalificacion: true,
+      color: 'warning',
+      icon: 'mdi-cash-alert',
+      titulo: 'Prima requerida',
+      mensaje: 'Este cliente no aplica sin prima y hay planes sin prima.',
+    }
+  }
+
+  return {
+    requierePrecalificacion: false,
+    color: 'success',
+    icon: 'mdi-check-circle-outline',
+    titulo: 'Compra dentro del límite',
+    mensaje: 'Este cliente puede continuar porque la compra cumple con su límite, frecuencia aprobada y política de prima.',
+  }
+})
+
+const bloqueoPorPrecalificacion = computed(() => {
+  return planesTodosConPlan.value &&
+      !!politicaCredito.value &&
+      politicaCredito.value.requierePrecalificacion === true
+})
+
+const tipoAlertaCredito = computed(() => {
+  if (!politicaCredito.value) return 'info'
+  if (politicaCredito.value.color === 'success') return 'success'
+  if (politicaCredito.value.color === 'error') return 'error'
+  return 'warning'
 })
 
 const esTodoContado = computed(() => planesTodosContado.value)
@@ -413,7 +567,7 @@ const previewCuotas = computed(() => generarPreviewCuotas())
 
 const tituloHeader = computed(() => {
   if (vista.value === 'planes' && itemSeleccionado.value) return 'Plan de pago del artículo'
-  return detalleLocal.value && detalleLocal.value.carrito ? detalleLocal.value.carrito.nombre : 'Detalle del carrito'
+  return detalleLocal.value?.carrito ? detalleLocal.value.carrito.nombre : 'Detalle del carrito'
 })
 
 const subtituloHeader = computed(() => {
@@ -437,6 +591,30 @@ watch(
     },
     { immediate: true }
 )
+
+function crearPrecalificacion() {
+  emit('crear-precalificacion', {
+    origen: 'carrito',
+    cliente: props.perfil,
+    carrito_id: detalleLocal.value?.carrito?.id ?? null,
+    carrito_slug: detalleLocal.value?.carrito?.slug ?? null,
+    monto_credito: redondear(totalCredito.value),
+    prima: redondear(totalPrima.value),
+    modelo_articulo: planesSeleccionados.value?.[0]?.codigo_sistema ?? '',
+    nombre_articulo: planesSeleccionados.value?.[0]?.nombre_articulo ?? '',
+    frecuencia_solicitada: frecuenciaPagoMasUsada(),
+    planes: planesSeleccionados.value,
+  })
+}
+
+function frecuenciaPagoMasUsada() {
+  const frecuencias = planesSeleccionados.value
+      .filter((plan) => !!plan.id_plan)
+      .map((plan) => String(plan.periodo_pago ?? '').trim().toUpperCase())
+      .filter(Boolean)
+
+  return frecuencias[0] ?? ''
+}
 
 function cargarPlanesGuardados(detalle: any) {
   if (!detalle) {
@@ -482,7 +660,6 @@ function volverArticulos() {
 
 async function aplicarContadoTodos(value: boolean) {
   if (!value) return
-
   if (!detalleLocal.value || !detalleLocal.value.items) return
 
   planesSeleccionados.value = detalleLocal.value.items.map((item: any) => crearPlanContadoItem(item))
@@ -526,11 +703,8 @@ async function registrarPlanArticulo(data: any) {
     return Number(item.cuerpo_carrito_compra_id) === Number(nuevo.cuerpo_carrito_compra_id)
   })
 
-  if (index >= 0) {
-    planesSeleccionados.value[index] = nuevo
-  } else {
-    planesSeleccionados.value.push(nuevo)
-  }
+  if (index >= 0) planesSeleccionados.value[index] = nuevo
+  else planesSeleccionados.value.push(nuevo)
 
   vista.value = 'articulos'
   itemSeleccionado.value = null
@@ -679,6 +853,11 @@ function siguientePaso() {
   }
 
   if (planesTodosConPlan.value) {
+    if (politicaCredito.value?.requierePrecalificacion) {
+      useUi.notify(politicaCredito.value.mensaje, 'warning')
+      return
+    }
+
     dialogCuotas.value = true
     return
   }
@@ -773,13 +952,9 @@ function generarPreviewCuotas() {
 function calcularFechaCuota(fechaInicio: string, numero: number, periodo: string) {
   const fecha = new Date(`${fechaInicio}T00:00:00`)
 
-  if (periodo === 'SEMANAL') {
-    fecha.setDate(fecha.getDate() + numero * 7)
-  } else if (periodo === 'QUINCENAL') {
-    fecha.setDate(fecha.getDate() + numero * 15)
-  } else {
-    fecha.setMonth(fecha.getMonth() + numero)
-  }
+  if (periodo === 'SEMANAL') fecha.setDate(fecha.getDate() + numero * 7)
+  else if (periodo === 'QUINCENAL') fecha.setDate(fecha.getDate() + numero * 15)
+  else fecha.setMonth(fecha.getMonth() + numero)
 
   return fecha.toISOString().slice(0, 10)
 }
@@ -832,11 +1007,8 @@ function unirFechasCercanas(pagos: any[]) {
       return diffDias <= 2
     })
 
-    if (fechaCercana) {
-      pago.fecha = fechaCercana
-    } else {
-      fechasBase.push(pago.fecha)
-    }
+    if (fechaCercana) pago.fecha = fechaCercana
+    else fechasBase.push(pago.fecha)
   })
 
   return ordenados
@@ -931,6 +1103,23 @@ function agruparPagosPorFecha(pagos: any[]) {
   gap: 10px;
   font-weight: 900;
   font-size: 22px;
+}
+
+.credito-alert {
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.credito-resumen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.credito-resumen span {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.65);
 }
 
 .item-row {
@@ -1129,6 +1318,7 @@ function agruparPagosPorFecha(pagos: any[]) {
     justify-content: space-between;
   }
 }
+
 .cuotas-card {
   border-radius: 22px;
   overflow: hidden;
@@ -1158,32 +1348,6 @@ function agruparPagosPorFecha(pagos: any[]) {
   gap: 10px;
 }
 
-.cuota-row {
-  display: grid;
-  grid-template-columns: 1fr 120px 120px;
-  gap: 12px;
-  align-items: center;
-  padding: 14px;
-  border-radius: 16px;
-  background: rgba(var(--v-theme-primary), 0.06);
-}
-
-.cuota-row strong {
-  display: block;
-  font-weight: 900;
-}
-
-.cuota-row span,
-.cuota-row small {
-  display: block;
-  color: rgba(var(--v-theme-on-surface), 0.55);
-}
-
-@media (max-width: 600px) {
-  .cuota-row {
-    grid-template-columns: 1fr;
-  }
-}
 .fecha-grupo {
   border-radius: 20px;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
@@ -1223,5 +1387,22 @@ function agruparPagosPorFecha(pagos: any[]) {
   padding: 14px 16px;
   border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   background: rgba(var(--v-theme-primary), 0.04);
+}
+
+.cuota-row strong {
+  display: block;
+  font-weight: 900;
+}
+
+.cuota-row span,
+.cuota-row small {
+  display: block;
+  color: rgba(var(--v-theme-on-surface), 0.55);
+}
+
+@media (max-width: 600px) {
+  .cuota-row {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

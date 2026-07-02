@@ -177,28 +177,35 @@
       </v-card>
     </v-dialog>
 
-    <v-dialog v-model="dialogImage" max-width="900">
-      <v-card rounded="xl">
-        <v-card-title class="d-flex align-center justify-space-between px-4 py-3">
-          <span class="text-subtitle-1 font-weight-bold">
-            {{ selectedImage?.nombre || selectedImage?.nombre_original || 'Vista previa' }}
-          </span>
+    <v-dialog v-model="dialogViewer" fullscreen transition="dialog-bottom-transition">
+      <v-card>
+        <v-toolbar density="comfortable" color="primary">
+          <v-toolbar-title>
+            {{ selectedDocument?.nombre || selectedDocument?.nombre_original || 'Vista previa' }}
+          </v-toolbar-title>
 
-          <v-btn icon variant="text" @click="dialogImage = false">
+          <v-spacer />
+
+          <v-btn icon @click="closeViewer">
             <v-icon>mdi-close</v-icon>
           </v-btn>
-        </v-card-title>
+        </v-toolbar>
 
-        <v-divider />
-
-        <v-card-text class="pa-4 d-flex justify-center">
-          <img
-              v-if="selectedImage?.ruta"
+        <v-card-text class="pa-0 viewer-body">
+          <iframe
+              v-if="urlSelected"
               :src="urlSelected"
-              alt="preview"
-              style="max-width: 100%; max-height: 70vh; object-fit: contain;"
+              class="viewer-frame"
           />
         </v-card-text>
+
+        <v-card-actions class="pa-3 border-t">
+          <v-spacer />
+
+          <v-btn color="primary" variant="flat" @click="closeViewer">
+            Cerrar
+          </v-btn>
+        </v-card-actions>
       </v-card>
     </v-dialog>
   </v-card>
@@ -222,8 +229,9 @@ const {saveAttachment} = TKAttachmentService()
 const loading = ref(false)
 const saving = ref(false)
 const dialogCreate = ref(false)
-const dialogImage = ref(false)
-const urlSelected = ref<string | null>(null)
+const urlSelected = ref(null)
+const dialogViewer = ref(false)
+const selectedDocument = ref<TKTaskAttachemntsType | null>(null)
 const documentos = ref<TKTaskAttachemntsType[]>([])
 const selectedImage = ref<TKTaskAttachemntsType | null>(null)
 const { goInOrNew } = useGoInOrNew();
@@ -265,7 +273,11 @@ watch(
     },
     { immediate: true, deep: true }
 )
-
+const closeViewer = () => {
+  dialogViewer.value = false
+  selectedDocument.value = null
+  urlSelected.value = null
+}
 const resetForm = () => {
   form.file = null
   form.nombre = null
@@ -333,24 +345,14 @@ const getFileIcon = (doc: TKTaskAttachemntsType) => {
 }
 
 const handleOpenDocument = async (doc: TKTaskAttachemntsType) => {
-  if (isImage(doc)) {
-    urlSelected.value = await leerDocumentoS3(doc.ruta)
-    selectedImage.value = doc
-    dialogImage.value = true
+  if (!doc.ruta) {
+    console.warn("El documento no tiene ruta")
+    return
   }
 
-  if (isPdf(doc)) {
-    urlSelected.value = await leerDocumentoS3(doc.ruta)
-
-    goInOrNew(null,{
-      appKey: 'tilk',
-      path: '/apps/pdf/'+props.task.uuid,
-      title: `Documento de la Tarea ${props.task.titulo} #${props.task.uuid}`,
-      icon: 'mdi-file-pdf-box',
-      forceNew: true,
-      params: {fileId: urlSelected}
-    })
-  }
+  urlSelected.value = await leerDocumentoS3(doc.ruta)
+  selectedDocument.value = doc
+  dialogViewer.value = true
 }
 
 const downloadFile = (doc: TKTaskAttachemntsType) => {
@@ -379,5 +381,21 @@ const formatBytes = (bytes?: number | null) => {
 <style scoped>
 .border-b {
   border-bottom: 1px solid rgba(120, 120, 120, 0.12);
+}
+
+.viewer-body {
+  height: calc(100vh - 112px);
+  background: #f8fafc;
+}
+
+.viewer-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.border-t {
+  border-top: 1px solid rgba(120, 120, 120, 0.16);
 }
 </style>

@@ -286,6 +286,28 @@ export function usePerfil() {
         }
     }
 
+    const savePrecalificacion = async (payload: any)=>{
+        useUi.loadGlobal(true);
+        loadPost.value = true;
+        try {
+            // @ts-ignore
+            await $api.post(VentasRoutes.precalificacion, payload)
+
+            useUi.notify('Precalificacion enviada exitosamente', 'success')
+            // await tilk.fetchData(tabId, "perfiles_id", { id: cliente_id }, { force: true });
+            return true
+        } catch (error: any) {
+            useUi.notify(
+                error?.response?.data?.mensaje || 'Error al registrar la precalificacion',
+                'error'
+            )
+
+            return false
+        } finally {
+            loadPost.value = false
+        }
+    }
+
     return{
         saveMigrateInfoCliente,
         formatFormEditPerfil,
@@ -302,6 +324,7 @@ export function usePerfil() {
         onSubmitNewFile,
         onSubmitNewRegistro,
         onCreateTelefono,
+        savePrecalificacion,
         formEditPerfil,
         formEditDir,
         loadPost,

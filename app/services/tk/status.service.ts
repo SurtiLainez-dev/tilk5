@@ -105,10 +105,27 @@ export const TKStatusService = () => {
         }
     }
 
+    const revisarCierreAuditor = async (
+        task_id: number,
+        tarea_cerrada: boolean | null,
+        comentario: string | null
+    ) => {
+        const url = TKRoutes.task_revisar_cierre_auditor
+
+        const { data } = await $api.post(url, {
+            task_id,
+            tarea_cerrada,
+            comentario,
+        })
+
+        return data
+    }
+
     return {
         getStatusTK,
         saveStatusTK,
         updateOrderStatusTK,
-        updateStatusOnTask
+        updateStatusOnTask,
+        revisarCierreAuditor
     }
 }

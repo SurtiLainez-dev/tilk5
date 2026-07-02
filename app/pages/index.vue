@@ -81,6 +81,12 @@ const tkStore = useTKStore()
 const loading = ref(false)
 const errorMessage = ref("")
 
+onMounted(()=>{
+  localStorage.removeItem('idUser')
+  localStorage.removeItem('usuario')
+  localStorage.removeItem('admin')
+})
+
 const onLogin = async () => {
   errorMessage.value = ""
 

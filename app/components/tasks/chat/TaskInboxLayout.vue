@@ -5,6 +5,7 @@
           v-show="!isMobileContentOpen"
           :active-id="activeConversationId"
           @select="selectConversation"
+          @go-index="openIndex"
       />
 
       <div
@@ -23,9 +24,13 @@
 
         <div v-if="vista === 'index'">
           <div v-if="vistaInbox === VistaTaskInboxEnum.index">
-            <IndexTask/>
+            <IndexTask
+                :is-mobile="isMobile"
+                @open-sidebar="openSidebar"
+            />
           </div>
           <div v-if="vistaInbox === VistaTaskInboxEnum.project && Project && !loading">
+<!--            projects-->
             <TaskInboxHeader />
             <TaskInboxMessages />
           </div>
@@ -128,6 +133,23 @@ const isMobileContentOpen = ref(false)
 
 const checkMobile = () => {
   isMobile.value = window.innerWidth <= 960
+}
+
+
+const openIndex = () => {
+  setVistaInbox(VistaTaskInboxEnum.index)
+
+  if (isMobile.value) {
+    isMobileContentOpen.value = true
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+}
+
+const openSidebar = () => {
+  if (isMobile.value) {
+    isMobileContentOpen.value = false
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 }
 
 onMounted(async () => {
