@@ -93,7 +93,7 @@
               :key="tab.value"
               :color="activeTab === tab.value ? tab.color : undefined"
               :variant="activeTab === tab.value ? 'flat' : 'tonal'"
-              class="chip-tab"
+              :class="['chip-tab', { 'chip-shake': tab.shake && tab.count > 0 }]"
               @click="setActiveTab(tab.value)"
           >
             <v-icon start size="18">{{ tab.icon }}</v-icon>
@@ -135,10 +135,7 @@
                     :origen-nombre="getTaskOrigin(task).nombre"
                 />
 
-                <div class="work-origin">
-                  <v-icon size="15">mdi-pin-outline</v-icon>
-                  Agregar al nav
-                </div>
+
               </div>
             </button>
 
@@ -195,13 +192,6 @@
                     <span class="table-pill priority">
                       {{ task.prioridad || 'Sin prioridad' }}
                     </span>
-                </td>
-
-                <td>
-                  {{ getTaskOrigin(task).tipo && getTaskOrigin(task).nombre
-                    ? `${getTaskOrigin(task).tipo}: ${getTaskOrigin(task).nombre}`
-                    : 'Tarea suelta'
-                  }}
                 </td>
 
                 <td>
@@ -424,12 +414,14 @@ const admin = process.client ? Number(localStorage.getItem('admin')) : 0
 
 type ActiveTabType =
     | 'index'
-    | 'not_opened'
+    | 'pending'
     | 'auditor'
+    | 'ready_to_audit'
     | 'projects'
     | 'groups'
     | 'tasks'
-    | 'closed'
+    | 'closed_by_me'
+    | 'completed'
 
 const search = ref('')
 const activeTab = ref<ActiveTabType>('index')
@@ -448,32 +440,94 @@ const nombreUsuario = computed(() => {
   return `${usuario.nombres || ''} ${usuario.apellidos || ''}`.trim() || 'Usuario'
 })
 
-const getStatusName = (task: any) => {
-  return task.status?.nombre || task.estado || 'SIN ESTADO'
+const userId = computed(() => {
+  return Number(
+      usuarioStore.Usuario?.id ||
+      usuarioStore.Usuario?.user_id ||
+      (process.client ? localStorage.getItem('idUser') : 0) ||
+      0
+  )
+})
+
+const getStatus = (task: any) => {
+  return task.status || task.t_k_task_status || {}
 }
 
-const getStatusColor = (task: any) => {
-  return task.status?.color || task.estado_color || '#0ea5e9'
+const getStatusId = (task: any) => {
+  return Number(
+      getStatus(task)?.id ??
+      task.t_k_task_status_id ??
+      task.status_id ??
+      task.estado_id ??
+      0
+  )
+}
+
+const getStatusName = (task: any) => {
+  return getStatus(task)?.nombre || task.estado || 'SIN ESTADO'
 }
 
 const getStatusCod = (task: any) => {
-  return task.status?.cod || task.estado_cod || null
+  return String(
+      getStatus(task)?.cod ||
+      task.estado_cod ||
+      ''
+  ).toUpperCase()
+}
+
+const getStatusColor = (task: any) => {
+  return getStatus(task)?.color || task.estado_color || '#0ea5e9'
 }
 
 const getEsFinal = (task: any) => {
-  return Number(task.status?.es_final ?? task.es_final ?? 0)
+  return Number(getStatus(task)?.es_final ?? task.es_final ?? 0)
 }
 
 const getOrden = (task: any) => {
-  return Number(task.status?.orden ?? task.orden ?? 0)
+  return Number(getStatus(task)?.orden ?? task.orden ?? 0)
+}
+
+const isStatus = (task: any, cod: string, id?: number) => {
+  const statusCod = getStatusCod(task)
+  const statusId = getStatusId(task)
+
+  if (statusCod === cod.toUpperCase()) return true
+  if (id && statusId === id) return true
+
+  return false
+}
+
+const isPendingStatus = (task: any) => {
+  return isStatus(task, 'PENDIENTE', 7)
+}
+
+const isClosedByUserStatus = (task: any) => {
+  return isStatus(task, 'CERRADA_POR_EL_USUARIO', 4)
+}
+
+const isCompletedStatus = (task: any) => {
+  return isStatus(task, 'COMPLETADA', 5) || getEsFinal(task) === 1
+}
+
+const isAssignedToMe = (task: any) => {
+  return Number(
+      task.assigned_to_user_id ??
+      task.assigned_to ??
+      task.assignedTo ??
+      0
+  ) === Number(userId.value)
+}
+
+const isAuditorMe = (task: any) => {
+  return Number(task.auditor_id ?? 0) === Number(userId.value)
 }
 
 const isClosed = (task: any) => {
-  return getEsFinal(task) === 1 || String(task.estado_general || '').toUpperCase() === 'CERRADA'
+  return isCompletedStatus(task)
 }
 
 const isNotOpened = (task: any) => {
-  return getOrden(task) === 1 || Number(task.no_abierta || 0) === 1
+  return isPendingStatus(task) || getOrden(task) === 1 || Number(task.no_abierta || 0) === 1
 }
 
 const allTasks = computed(() => {
@@ -541,7 +595,8 @@ const indexTasks = computed(() => {
     const id = Number(task.id)
 
     return (
-        !isClosed(task) &&
+        !isClosedByUserStatus(task) &&
+        !isCompletedStatus(task) &&
         !projectTaskIds.value.has(id) &&
         !groupTaskIds.value.has(id) &&
         !task.project_id &&
@@ -550,18 +605,30 @@ const indexTasks = computed(() => {
   })
 })
 
-const closedTasks = computed(() => {
-  return allTasks.value.filter((task: any) => isClosed(task))
-})
-
-const notOpenedTasks = computed(() => {
-  return allTasks.value.filter((task: any) => isNotOpened(task) && !isClosed(task))
+const pendingTasks = computed(() => {
+  return allTasks.value.filter((task: any) => isPendingStatus(task))
 })
 
 const auditorTasks = computed(() => {
   return allTasks.value.filter((task: any) => {
-    return Number(task.soy_auditor || 0) === 1 && !isClosed(task)
+    return isAuditorMe(task)
   })
+})
+
+const closedByMeTasks = computed(() => {
+  return allTasks.value.filter((task: any) => {
+    return isClosedByUserStatus(task) && isAssignedToMe(task)
+  })
+})
+
+const readyToAuditTasks = computed(() => {
+  return allTasks.value.filter((task: any) => {
+    return isClosedByUserStatus(task) && isAuditorMe(task)
+  })
+})
+
+const completedTasks = computed(() => {
+  return allTasks.value.filter((task: any) => isCompletedStatus(task))
 })
 
 const tabsVisibles = computed(() => [
@@ -574,9 +641,9 @@ const tabsVisibles = computed(() => [
   },
   {
     label: 'Pendientes',
-    value: 'not_opened',
+    value: 'pending',
     icon: 'mdi-clock-alert-outline',
-    count: notOpenedTasks.value.length,
+    count: pendingTasks.value.length,
     color: 'orange',
   },
   {
@@ -585,6 +652,14 @@ const tabsVisibles = computed(() => [
     icon: 'mdi-account-check-outline',
     count: auditorTasks.value.length,
     color: 'purple',
+  },
+  {
+    label: 'Listas para auditar',
+    value: 'ready_to_audit',
+    icon: 'mdi-bell-alert-outline',
+    count: readyToAuditTasks.value.length,
+    color: 'red',
+    shake: true,
   },
   {
     label: 'Proyectos',
@@ -608,16 +683,31 @@ const tabsVisibles = computed(() => [
     color: 'primary',
   },
   {
-    label: 'Cerradas',
-    value: 'closed',
+    label: 'Cerradas por mí',
+    value: 'closed_by_me',
+    icon: 'mdi-account-check',
+    count: closedByMeTasks.value.length,
+    color: 'green',
+  },
+  {
+    label: 'Completadas',
+    value: 'completed',
     icon: 'mdi-check-circle-outline',
-    count: closedTasks.value.length,
+    count: completedTasks.value.length,
     color: 'red',
   },
 ])
 
 const showTaskList = computed(() => {
-  return ['index', 'not_opened', 'auditor', 'tasks', 'closed'].includes(activeTab.value)
+  return [
+    'index',
+    'pending',
+    'auditor',
+    'ready_to_audit',
+    'tasks',
+    'closed_by_me',
+    'completed',
+  ].includes(activeTab.value)
 })
 
 const setActiveTab = (tab: ActiveTabType | string) => {
@@ -626,7 +716,7 @@ const setActiveTab = (tab: ActiveTabType | string) => {
 
 const makeStatusObject = (task: any) => {
   return {
-    id: task.status?.id || task.estado_id || null,
+    id: getStatusId(task),
     nombre: getStatusName(task),
     cod: getStatusCod(task),
     color: getStatusColor(task),
@@ -674,17 +764,21 @@ const getTaskOrigin = (task: any) => {
 }
 
 const normalizeForSearch = (task: any) => {
+  const origin = getTaskOrigin(task)
+
   return [
     task.titulo,
     task.nombre,
     task.cod,
     task.uuid,
+    getStatusName(task),
+    getStatusCod(task),
     task.estado,
     task.estado_general,
     task.rol,
     task.prioridad,
-    getTaskOrigin(task).tipo,
-    getTaskOrigin(task).nombre,
+    origin.tipo,
+    origin.nombre,
   ]
       .filter(Boolean)
       .join(' ')
@@ -693,7 +787,6 @@ const normalizeForSearch = (task: any) => {
 
 const applySearch = (items: any[]) => {
   const q = search.value.trim().toLowerCase()
-
   let data = [...items]
 
   if (q) {
@@ -704,21 +797,12 @@ const applySearch = (items: any[]) => {
 }
 
 const currentTasks = computed(() => {
-  if (activeTab.value === 'index') {
-    return applySearch(indexTasks.value)
-  }
-
-  if (activeTab.value === 'not_opened') {
-    return applySearch(notOpenedTasks.value)
-  }
-
-  if (activeTab.value === 'auditor') {
-    return applySearch(auditorTasks.value)
-  }
-
-  if (activeTab.value === 'closed') {
-    return applySearch(closedTasks.value)
-  }
+  if (activeTab.value === 'index') return applySearch(indexTasks.value)
+  if (activeTab.value === 'pending') return applySearch(pendingTasks.value)
+  if (activeTab.value === 'auditor') return applySearch(auditorTasks.value)
+  if (activeTab.value === 'ready_to_audit') return applySearch(readyToAuditTasks.value)
+  if (activeTab.value === 'closed_by_me') return applySearch(closedByMeTasks.value)
+  if (activeTab.value === 'completed') return applySearch(completedTasks.value)
 
   return applySearch(allTasks.value)
 })
@@ -867,12 +951,13 @@ const agregarTareaAlNav = (
     estado_cod: task.estado_cod || status.cod,
     es_final: getEsFinal(task),
     orden: getOrden(task),
-    estado_general: isClosed(task) ? 'CERRADA' : 'ABIERTA',
+    estado_general: isCompletedStatus(task) ? 'CERRADA' : 'ABIERTA',
     no_abierta: isNotOpened(task) ? 1 : 0,
 
-    soy_auditor: task.soy_auditor || 0,
+    soy_auditor: isAuditorMe(task) ? 1 : Number(task.soy_auditor || 0),
     auditor_id: task.auditor_id || null,
 
+    assigned_to_user_id: task.assigned_to_user_id || null,
     rol: task.rol || null,
     es_responsable: task.es_responsable ?? null,
 
@@ -922,10 +1007,10 @@ const TaskChips = defineComponent({
           getStatusName(chipProps.task),
         ]),
 
-        isClosed(chipProps.task)
+        isCompletedStatus(chipProps.task) || isClosedByUserStatus(chipProps.task)
             ? h('span', { class: 'tk-chip chip-closed' }, [
               h('i', { class: 'chip-dot chip-dot-closed' }),
-              'Cerrada',
+              isClosedByUserStatus(chipProps.task) ? 'Cerrada por usuario' : 'Completada',
             ])
             : h('span', { class: 'tk-chip chip-open' }, [
               h('i', { class: 'chip-dot chip-dot-open' }),
@@ -940,10 +1025,10 @@ const TaskChips = defineComponent({
       return h('div', { class: 'task-chips' }, [
         ...chips,
 
-        isNotOpened(chipProps.task)
+        isPendingStatus(chipProps.task)
             ? h('span', { class: 'tk-chip chip-pending' }, [
               h('i', { class: 'chip-dot chip-dot-pending' }),
-              'Pendiente de abrir',
+              'Pendiente',
             ])
             : null,
 
@@ -954,7 +1039,7 @@ const TaskChips = defineComponent({
             ])
             : null,
 
-        Number(chipProps.task.soy_auditor || 0) === 1
+        isAuditorMe(chipProps.task)
             ? h('span', { class: 'tk-chip chip-auditor' }, [
               h('i', { class: 'chip-dot chip-dot-auditor' }),
               'Auditor',
@@ -987,6 +1072,7 @@ const TaskChips = defineComponent({
 .tk-index {
   background: #f4efe8;
   min-height: 100vh;
+  overflow-x: hidden;
 }
 
 .hero-card {
@@ -1033,6 +1119,7 @@ const TaskChips = defineComponent({
 
 .main-card {
   border: 1px solid rgba(15, 23, 42, .06);
+  overflow: hidden;
 }
 
 .top-line {
@@ -1083,10 +1170,7 @@ const TaskChips = defineComponent({
 .chip-tab {
   font-weight: 900;
   border-radius: 999px !important;
-}
-
-.active_filter {
-  border: 1px solid currentColor;
+  flex: 0 0 auto;
 }
 
 .chip-count {
@@ -1097,8 +1181,15 @@ const TaskChips = defineComponent({
 
 .items-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(320px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  width: 100%;
+}
+
+.work-card,
+.group-card {
+  min-width: 0;
+  overflow: hidden;
 }
 
 .work-card {
@@ -1114,7 +1205,8 @@ const TaskChips = defineComponent({
   transition: .18s ease;
 }
 
-.work-card:hover {
+.work-card:hover,
+.group-card:hover {
   transform: translateY(-2px);
   border-color: rgba(2, 132, 199, .22);
   box-shadow: 0 16px 34px rgba(15, 23, 42, .09);
@@ -1130,6 +1222,7 @@ const TaskChips = defineComponent({
   justify-content: center;
   font-weight: 950;
   font-size: 13px;
+  flex: 0 0 auto;
   box-shadow: 0 10px 22px rgba(15, 23, 42, .12);
 }
 
@@ -1145,7 +1238,9 @@ const TaskChips = defineComponent({
   background: linear-gradient(135deg, #14b8a6, #0f766e);
 }
 
-.work-info {
+.work-info,
+.group-title-box,
+.mini-main {
   min-width: 0;
 }
 
@@ -1154,6 +1249,7 @@ const TaskChips = defineComponent({
   font-weight: 950;
   color: #172033;
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .work-date,
@@ -1184,10 +1280,11 @@ const TaskChips = defineComponent({
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
+  min-width: 0;
 }
 
 :deep(.tk-chip) {
-  max-width: 220px;
+  max-width: 100%;
   height: 27px;
   padding: 0 10px;
   border-radius: 999px;
@@ -1314,11 +1411,6 @@ const TaskChips = defineComponent({
   transition: .18s ease;
 }
 
-.group-card:hover {
-  border-color: rgba(2, 132, 199, .20);
-  box-shadow: 0 16px 34px rgba(15, 23, 42, .08);
-}
-
 .group-head {
   display: flex;
   gap: 12px;
@@ -1334,7 +1426,6 @@ const TaskChips = defineComponent({
   display: flex;
   gap: 12px;
   align-items: center;
-  min-width: 0;
 }
 
 .group-search :deep(.v-field) {
@@ -1361,17 +1452,17 @@ const TaskChips = defineComponent({
   font-size: 13px;
   text-align: left;
   transition: .16s ease;
+  min-width: 0;
+}
+
+.mini-task strong {
+  overflow-wrap: anywhere;
 }
 
 .mini-task:hover {
   background: #eef6ff;
   border-color: #bfdbfe;
   color: #0284c7;
-}
-
-.mini-main {
-  min-width: 0;
-  width: 100%;
 }
 
 .empty {
@@ -1473,7 +1564,7 @@ const TaskChips = defineComponent({
 
 @media (max-width: 1200px) {
   .items-grid {
-    grid-template-columns: repeat(2, minmax(320px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .hero-layout {
@@ -1485,12 +1576,27 @@ const TaskChips = defineComponent({
     justify-content: flex-start;
   }
 
+  .top-line {
+    flex-direction: column;
+  }
+
   .top-actions {
     max-width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 900px) {
+  .items-grid {
+    grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 760px) {
+  .tk-index {
+    padding: 12px !important;
+  }
+
   .top-line {
     flex-direction: column;
   }
@@ -1563,5 +1669,16 @@ const TaskChips = defineComponent({
     height: 26px;
     font-size: 10px;
   }
+}
+.chip-shake {
+  animation: tkShake 1.2s infinite;
+}
+
+@keyframes tkShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-2px); }
+  40% { transform: translateX(2px); }
+  60% { transform: translateX(-2px); }
+  80% { transform: translateX(2px); }
 }
 </style>
