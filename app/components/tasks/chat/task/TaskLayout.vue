@@ -112,10 +112,19 @@ const saveProjectComment = async (payload: {
 }
 
 const mostrarResolucion = computed(() => {
-  return (
-      TaskAssined.value == userId &&
-      Number(Task.value?.status?.es_final ?? 0) !== 1
-  )
+  const task: any = Task.value || {}
+  console.log("userId"+userId)
+  console.log("tak_auditor:"+task.auditor_id)
+  const esResponsable =
+      Number(TaskAssined.value) === Number(userId)
+
+  const esAuditor =
+      Number(task.auditor_id || 0) === Number(userId)
+
+  const estaFinalizada =
+      Number(task.status?.es_final ?? 0) === 1
+
+  return (esResponsable && !estaFinalizada) || esAuditor
 })
 </script>
 
