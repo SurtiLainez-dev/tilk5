@@ -1179,6 +1179,18 @@ const TaskChips = defineComponent({
   opacity: .75;
 }
 
+.chip-shake {
+  animation: tkShake 1.2s infinite;
+}
+
+@keyframes tkShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-2px); }
+  40% { transform: translateX(2px); }
+  60% { transform: translateX(-2px); }
+  80% { transform: translateX(2px); }
+}
+
 .items-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1357,6 +1369,16 @@ const TaskChips = defineComponent({
 
 :deep(.chip-dot-role) {
   background: #8b5cf6;
+}
+
+:deep(.chip-auditor) {
+  color: #7e22ce;
+  background: linear-gradient(180deg, #faf5ff, #f3e8ff);
+  border-color: #e9d5ff;
+}
+
+:deep(.chip-dot-auditor) {
+  background: #a855f7;
 }
 
 :deep(.chip-priority) {
@@ -1562,6 +1584,252 @@ const TaskChips = defineComponent({
   width: 100%;
 }
 
+/* Laptop normal / pantallas medianas */
+@media (max-width: 1600px) {
+  .hero-card :deep(.v-card-text) {
+    padding: 24px !important;
+  }
+
+  .hero-title {
+    font-size: 2rem;
+  }
+
+  .hero-subtitle {
+    font-size: 14px;
+    margin-top: 8px;
+  }
+
+  .hero-actions {
+    gap: 8px;
+  }
+
+  .hero-actions :deep(.v-btn) {
+    height: 38px !important;
+    font-size: 12px !important;
+    padding: 0 14px !important;
+  }
+
+  .work-card {
+    padding: 14px;
+  }
+
+  .group-card {
+    padding: 14px;
+  }
+
+  .work-title {
+    font-size: 13.5px;
+  }
+
+  .items-grid {
+    gap: 14px;
+  }
+}
+
+/* Laptop pequeña 1366x768 */
+@media (max-width: 1400px) {
+  .tk-index {
+    padding: 12px !important;
+  }
+
+  .hero-card {
+    border-radius: 22px !important;
+  }
+
+  .hero-card :deep(.v-card-text) {
+    padding: 18px !important;
+  }
+
+  .hero-layout {
+    gap: 14px;
+    align-items: flex-start;
+  }
+
+  .hero-title {
+    font-size: 1.65rem;
+    line-height: 1.05;
+  }
+
+  .hero-subtitle {
+    font-size: 12.5px;
+    margin-top: 7px;
+    max-width: 520px;
+  }
+
+  .hero-kicker {
+    font-size: 10px;
+  }
+
+  .hero-actions {
+    gap: 7px;
+    max-width: 360px;
+  }
+
+  .hero-actions :deep(.v-btn) {
+    height: 32px !important;
+    min-height: 32px !important;
+    font-size: 10.5px !important;
+    padding: 0 10px !important;
+    border-radius: 10px !important;
+  }
+
+  .hero-actions :deep(.v-btn--icon) {
+    width: 32px !important;
+    height: 32px !important;
+    padding: 0 !important;
+  }
+
+  .main-card {
+    margin-top: 12px !important;
+  }
+
+  .main-card :deep(.v-card-text) {
+    padding: 14px !important;
+  }
+
+  .top-line {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .top-line h2 {
+    font-size: 1.05rem;
+  }
+
+  .top-line p {
+    font-size: 12px;
+  }
+
+  .top-actions {
+    width: 100%;
+    max-width: none;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .view-toggle :deep(.v-btn) {
+    height: 32px !important;
+    font-size: 10px !important;
+  }
+
+  .search {
+    max-width: 430px;
+  }
+
+  .search :deep(.v-field) {
+    min-height: 36px !important;
+    height: 36px !important;
+  }
+
+  .search :deep(input) {
+    font-size: 12px !important;
+  }
+
+  .chips-row {
+    gap: 7px;
+    margin-top: 12px !important;
+  }
+
+  .chip-tab {
+    font-size: 11px !important;
+    height: 30px !important;
+    padding: 0 10px !important;
+  }
+
+  .chip-count {
+    font-size: 10px;
+    margin-left: 5px;
+  }
+
+  .items-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .work-card {
+    padding: 12px;
+    border-radius: 18px;
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .group-card {
+    padding: 12px;
+    border-radius: 18px !important;
+  }
+
+  .work-avatar {
+    width: 36px;
+    height: 36px;
+    font-size: 11px;
+  }
+
+  .work-title {
+    font-size: 12px;
+    line-height: 1.2;
+  }
+
+  .work-date,
+  .mini-date {
+    font-size: 9.5px;
+    margin-top: 5px;
+  }
+
+  :deep(.task-chips) {
+    margin-top: 8px;
+    gap: 5px;
+  }
+
+  :deep(.tk-chip) {
+    height: 22px;
+    font-size: 8.8px;
+    padding: 0 7px;
+    gap: 4px;
+  }
+
+  :deep(.chip-dot) {
+    width: 6px;
+    height: 6px;
+    min-width: 6px;
+  }
+
+  .group-head {
+    margin-bottom: 10px;
+  }
+
+  .group-search {
+    margin-bottom: 10px !important;
+  }
+
+  .group-search :deep(.v-field) {
+    min-height: 34px !important;
+    height: 34px !important;
+  }
+
+  .mini-task {
+    padding: 9px 10px;
+    border-radius: 13px;
+    font-size: 11.5px;
+  }
+
+  .mini-task-list {
+    gap: 7px;
+  }
+
+  .table-wrap {
+    border-radius: 14px;
+  }
+
+  .task-table {
+    min-width: 940px;
+  }
+
+  .task-table :deep(td) {
+    padding: 10px 12px !important;
+  }
+}
+
+/* Tablet / laptop muy angosta */
 @media (max-width: 1200px) {
   .items-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1574,6 +1842,7 @@ const TaskChips = defineComponent({
 
   .hero-actions {
     justify-content: flex-start;
+    max-width: 100%;
   }
 
   .top-line {
@@ -1669,16 +1938,5 @@ const TaskChips = defineComponent({
     height: 26px;
     font-size: 10px;
   }
-}
-.chip-shake {
-  animation: tkShake 1.2s infinite;
-}
-
-@keyframes tkShake {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-2px); }
-  40% { transform: translateX(2px); }
-  60% { transform: translateX(-2px); }
-  80% { transform: translateX(2px); }
 }
 </style>

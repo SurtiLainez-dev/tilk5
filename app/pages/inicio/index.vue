@@ -66,155 +66,27 @@
 
 <script setup lang="ts">
 import { onMounted } from "vue"
-import { useTabsStore } from "@/store/tabs.store"
-import { useTKStore } from "@/store/tk/tk.store"
-import {useUiStore} from "~/store/ui";
-
-type LauncherApp = {
-  key: string
-  title: string
-  icon: string
-  description: string
-  color: "cyan" | "amber" | "green" | "violet" | "rose" | "red" | "slate"
-  reuse?: boolean
-  params?: Record<string, any>
-  disable: boolean
-  external_window?: boolean
-}
+import { storeToRefs } from "pinia"
+import { useTabsStore } from "~/store/tabs.store"
+import { useTKStore } from "~/store/tk/tk.store"
+import { useUiStore } from "~/store/ui"
+import { useModulosStore, type LauncherApp } from "~/store/modulos.store"
 
 const tabsStore = useTabsStore()
-const useUi = useUiStore();
+const useUi = useUiStore()
 const { initRealtime } = useTKStore()
 
-const apps: LauncherApp[] = [
-  // {
-  //   key: "notificaciones",
-  //   title: "Notificaciones",
-  //   icon: "mdi-bell",
-  //   description: `${2} pendientes de ${10}`,
-  //   color: "red",
-  //   params: { path: "/apps/notificaciones" },
-  //   disable: false,
-  //   external_window: false,
-  // },
-  {
-    key: "tilk",
-    title: "Tilk",
-    icon: "mdi-view-dashboard-outline",
-    description: "Panel principal del sistema",
-    color: "cyan",
-    params: { path: "/apps/tilk" },
-    disable: false,
-    external_window: false,
-  },
-  {
-    key: "reportes",
-    title: "Reportes",
-    icon: "mdi-chart-box-outline",
-    description: "Análisis y reportes generales",
-    color: "amber",
-    params: { path: "/apps/reportes" },
-    disable: false,
-    external_window: false,
-  },
-  {
-    key: "sac",
-    title: "SAC",
-    icon: "mdi-email-outline",
-    description: "Panel de SAC",
-    color: "slate",
-    disable: false,
-    external_window: false,
-  },
-  {
-    key: "chat",
-    title: "Chat",
-    icon: "mdi-chat-processing-outline",
-    description: "Comunicación en tiempo real",
-    color: "green",
-    disable: false,
-    external_window: true,
-    params: { path: "https://chat.tilk.cloud" },
-  },
-  {
-    key: "cash",
-    title: "Caja",
-    icon: "mdi-cash-register",
-    description: "Movimientos y control de caja",
-    color: "slate",
-    disable: true,
-    external_window: false,
-  },
-  {
-    key: "tk",
-    title: "TK",
-    icon: "mdi-format-list-checks",
-    description: "Tareas, tickets y seguimiento",
-    color: "violet",
-    disable: false,
-    external_window: true,
-    params: { path: "/apps/tk" },
-  },
-  {
-    key: "direcciones",
-    title: "Tilk-Direcciones",
-    icon: "mdi-map-marker-path",
-    description: "Gestión geográfica y ubicaciones",
-    color: "rose",
-    reuse: true,
-    disable: false,
-    external_window: false,
-    params: { path: "/apps/direcciones" },
-  },
-  {
-    key: "contabilidad",
-    title: "Contabilidad",
-    icon: "mdi-calculator-variant-outline",
-    description: "Módulo contable del sistema",
-    color: "red",
-    disable: false,
-    external_window: false,
-    params: { path: "/apps/contabilidad" },
-  },
-  {
-    key: "drive",
-    title: "Mis Archivos",
-    icon: "mdi-cloud-outline",
-    description: "Documentos y almacenamiento",
-    color: "slate",
-    disable: true,
-    external_window: false,
-  },
-  {
-    key: "support",
-    title: "Soporte",
-    icon: "mdi-lifebuoy",
-    description: "Asistencia y ayuda técnica",
-    color: "slate",
-    disable: true,
-    external_window: false,
-  },
-  {
-    key: "home",
-    title: "Resumen",
-    icon: "mdi-view-grid-outline",
-    description: "Vista consolidada del negocio",
-    color: "slate",
-    disable: true,
-    external_window: false,
-  },
-  {
-    key: "sales",
-    title: "Ventas",
-    icon: "mdi-point-of-sale",
-    description: "Operaciones comerciales",
-    color: "slate",
-    disable: true,
-    external_window: false,
-  },
-]
+const modulosStore = useModulosStore()
+const { activos: apps } = storeToRefs(modulosStore)
+
+onMounted(() => {
+  modulosStore.cargarDesdeLocalStorage()
+})
+
 const open = async (app: LauncherApp) => {
   if (app.disable) return
+
+  const path = app.params?.path || ""
 
   if (!app.external_window) {
     const id = tabsStore.openTab({
@@ -225,7 +97,7 @@ const open = async (app: LauncherApp) => {
       closable: true,
       params: {
         ...(app.params ?? {}),
-        path: app.params?.path,
+        path,
       },
     })
 
@@ -236,13 +108,13 @@ const open = async (app: LauncherApp) => {
     return
   }
 
-  if (process.client && app.params?.path) {
-    window.open(app.params.path, "_blank", "noopener,noreferrer")
+  if (process.client && path) {
+    window.open(path, "_blank", "noopener,noreferrer")
   }
 }
 
-const toggleLeftDrawer = () =>{
-  useUi.setSide();
+const toggleLeftDrawer = () => {
+  useUi.setSide()
 }
 </script>
 
