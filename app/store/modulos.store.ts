@@ -60,8 +60,8 @@ export const useModulosStore = defineStore('modulos', {
     },
 
     actions: {
-        setModulos(data: ModuloFromApi[]) {
-            this.modulos = data || []
+        setModulos(modulos: ModuloFromApi[]) {
+            this.modulos = [...(modulos || [])]
 
             if (process.client) {
                 localStorage.setItem('modulos', JSON.stringify(this.modulos))
