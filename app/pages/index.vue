@@ -43,7 +43,6 @@
             class="mb-4"
             :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
             @click:append-inner="showPassword = !showPassword"
-            @keyup.enter="onLogin"
         />
 
         <v-btn
@@ -88,6 +87,9 @@ onMounted(()=>{
 })
 
 const onLogin = async () => {
+
+  if (loading.value) return
+
   errorMessage.value = ""
 
   if (!email.value.trim()) {
