@@ -455,8 +455,8 @@ const toggleLeftDrawer = () => {
   }
 
   .welcome-shell {
-    padding: 14px;
-    gap: 14px;
+    padding: 0px;
+    gap: 10px;
   }
 
   .hero-panel {
@@ -530,6 +530,21 @@ const toggleLeftDrawer = () => {
     padding-top: 0;
     align-self: center;
     justify-self: end;
+  }
+
+  .apps-section {
+    padding: 0;
+    margin: 0;
+  }
+
+  .apps-grid {
+    padding: 0;
+    margin: 0;
+  }
+
+  .app-tile {
+    border-left: 0;
+    border-right: 0;
   }
 }
 

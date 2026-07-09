@@ -59,6 +59,64 @@ export const useVentasStore = defineStore("ventas", {
       }
     },
 
+    async fetchVentasMora(tabId: string, opts?: { force?: boolean; ttlMs?: number }) {
+      // aca seran ventas en mora
+      const st1 = this.ensure(tabId);
+
+      const force = opts?.force ?? false;
+      const ttlMs = opts?.ttlMs ?? 30_000; // cache 30s (ajusta)
+      const now = Date.now();
+
+      // evita llamadas repetidas
+      if (!force) {
+        if (st1.loading) return;
+        if (st1.loaded && st1.lastFetchAt && now - st1.lastFetchAt < ttlMs) return;
+      }
+
+      st1.loading = true;
+      st1.error = null;
+
+      try {
+        // 👇 aquí pega a tu API
+        st1.data = await VentasService().getVentasMora();
+        st1.loaded = true;
+        st1.lastFetchAt = now;
+      } catch (e: any) {
+        st1.error = e?.message ?? "Error al cargar ventas";
+      } finally {
+        st1.loading = false;
+      }
+    },
+
+    async fetchVentasSearch(tabId: string, search:string, opts?: { force?: boolean; ttlMs?: number }) {
+      // aca seran ventas en mora
+      const st2 = this.ensure(tabId);
+
+      const force = opts?.force ?? false;
+      const ttlMs = opts?.ttlMs ?? 30_000; // cache 30s (ajusta)
+      const now = Date.now();
+
+      // evita llamadas repetidas
+      if (!force) {
+        if (st2.loading) return;
+        if (st2.loaded && st2.lastFetchAt && now - st2.lastFetchAt < ttlMs) return;
+      }
+
+      st2.loading = true;
+      st2.error = null;
+
+      try {
+        // 👇 aquí pega a tu API
+        st2.data = await VentasService().getVentasSearch(search);
+        st2.loaded = true;
+        st2.lastFetchAt = now;
+      } catch (e: any) {
+        st2.error = e?.message ?? "Error al cargar ventas";
+      } finally {
+        st2.loading = false;
+      }
+    },
+
     clear(tabId: string) {
       delete this.byTab[tabId];
     },

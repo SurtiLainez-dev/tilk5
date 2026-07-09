@@ -1,7 +1,9 @@
 <template>
-  <TilkShell :tab-id="tabId">
-    <NuxtPage />
-  </TilkShell>
+  <div >
+    <TilkShell :tab-id="tabId">
+      <NuxtPage />
+    </TilkShell>
+  </div>
 </template>
 
 <script setup lang="ts">

@@ -1,7 +1,7 @@
 <template>
   <div class="tilk-shell">
     <div class="tilk-body">
-      <div class="tilk-container tilk-content">
+      <div  class="tilk-container tilk-content">
         <slot />
       </div>
     </div>
@@ -68,6 +68,12 @@
 }
 
 .tilk-content {
-  padding-top: 18px;
+  padding-top: 10px;
+}
+@media (max-width: 960px) {
+  .tilk-container {
+    width: 100%;
+    margin: 0;
+  }
 }
 </style>

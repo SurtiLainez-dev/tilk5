@@ -12,7 +12,7 @@ export const VentasRoutes = {
         const s = encodeURIComponent(params.search);
         return `ventas/search?search=${s}`;
     },
-    venta_id: (id: string)=>{return `venta/${id}`},
+    venta_id: (id: string)=>{return `cuentas/ventas/${id}`},
     clientes: "clientes",
     perfil_nuevo:"perfil_cliente/2.0",
     clientes_id:(id: number)=>{

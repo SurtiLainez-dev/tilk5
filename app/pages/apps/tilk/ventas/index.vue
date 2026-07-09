@@ -328,6 +328,7 @@ watch(tabId, (n, o) => {
   min-width: 0;
   padding: clamp(10px, 2vw, 18px);
   overflow-x: hidden;
+  box-sizing: border-box;
 }
 
 /* TOPBAR */
@@ -612,7 +613,17 @@ watch(tabId, (n, o) => {
 /* MOBILE */
 @media (max-width: 700px) {
   .ventas-wrap {
+    padding: 0;
+  }
+
+  .topbar {
     padding: 10px;
+    margin-bottom: 10px;
+  }
+
+  .stats {
+    padding: 0 10px;
+    margin-bottom: 10px;
   }
 
   .top-right {

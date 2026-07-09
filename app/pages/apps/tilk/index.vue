@@ -1,5 +1,5 @@
 <template>
-  <section class="tilk-home">
+  <section class="tilk-home" >
     <div class="home-header">
       <div>
         <p class="home-kicker">Tilk Workspace</p>
@@ -71,7 +71,12 @@
             <div v-if="openMenu === 'ventas'" class="submenu-list">
               <button @click="goTo('/apps/tilk/ventas')">
                 <v-icon>mdi-calendar</v-icon>
-                <span>Ventas</span>
+                <span>Ventas 6 meses</span>
+              </button>
+
+              <button @click="goTo('/apps/tilk/ventas/mora')">
+                <v-icon>mdi-alert</v-icon>
+                <span>Ventas en mora</span>
               </button>
 
               <button @click="goTo('/apps/tilk/ventas/canceladas')">
@@ -79,7 +84,7 @@
                 <span>Ventas canceladas</span>
               </button>
 
-              <button @click="goTo('/apps/tilk/ventas/buscar')">
+              <button @click="goTo('/apps/tilk/ventas/search')">
                 <v-icon>mdi-magnify</v-icon>
                 <span>Búsqueda de venta</span>
               </button>
@@ -157,6 +162,7 @@ function goTo(path: string) {
 <style scoped>
 .tilk-home {
   width: 100%;
+  box-sizing: border-box;
   padding: 24px;
 }
 
@@ -292,7 +298,24 @@ function goTo(path: string) {
 
 @media (max-width: 600px) {
   .tilk-home {
+    padding: 0;
+  }
+
+  .home-header {
     padding: 14px;
+    margin-bottom: 14px;
+  }
+
+  .v-row {
+    margin: 0 !important;
+  }
+
+  .v-col {
+    padding: 0 !important;
+  }
+
+  .module-card {
+    width: 100%;
   }
 
   .home-title {
