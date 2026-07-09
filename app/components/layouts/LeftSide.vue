@@ -63,7 +63,7 @@
             </template>
             <span>Configuración</span>
           </v-tooltip>
-          <v-icon v-else>mdi-cog</v-icon>
+          <v-icon v-else>mdi-dock-left</v-icon>
         </template>
         <v-list-item-title>Esconder Menu</v-list-item-title>
       </v-list-item>
@@ -124,7 +124,7 @@ function openSettings() {
         {
           appKey: "settings",
           title: "Configuración",
-          icon: "mdi-cog",
+          icon: "mdi-dock-left",
           closable: true,
           keepAlive: true,
         },
