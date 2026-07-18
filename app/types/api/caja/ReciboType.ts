@@ -44,3 +44,13 @@ enum TipoPagoType {
     CAPITAL = 1,
     MORA = 2
 }
+export type PagosExtraVentaType = {
+    id?: number,
+    venta_id: number,
+    total: number,
+    descripcion: string,
+    observacion: string,
+    estado: number,
+    fecha_pago: string,
+    venta: VentaType
+}

@@ -1,5 +1,6 @@
 export type ClienteType = {
     id: number,
+    slug: string
     nombres: string,
     apellidos: string,
     identidad: string,

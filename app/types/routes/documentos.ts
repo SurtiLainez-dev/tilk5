@@ -10,5 +10,8 @@ export const DocumentosRoutes = {
     },
     pdf_ajuste_veta:(parms:documentosReqType, cod:string)=>{
         return `${doc}/print_ajuste_cuenta/usuario=${parms.usuario}/ajuste=${cod}/${parms.token}`
+    },
+    pdf_cajas_recibo_anticipo:(params:documentosReqType, cod:string)=>{
+        return `/${doc}/cajas/recibo_anticipo/usuario=${params.usuario}/recibo=${cod}/${params.token}`
     }
 }
