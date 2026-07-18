@@ -57,10 +57,6 @@ const toggleLeftDrawer = () =>{
 </script>
 
 <style scoped>
-.tilk-shell {
-  width: 100%;
-  min-height: 100%;
-}
 .tilk-topbar {
   position: sticky;
   top: calc(var(--tabs-height) + var(--top-header-height));

@@ -30,4 +30,10 @@
 .tilk-content {
   padding-top: 18px;
 }
+@media (max-width: 960px) {
+  .tilk-container {
+    width: 100%;
+    margin: 0;
+  }
+}
 </style>
