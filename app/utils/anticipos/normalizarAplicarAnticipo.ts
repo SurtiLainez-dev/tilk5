@@ -298,23 +298,6 @@ export const normalizarPagoContrato = (
             pago.total_abonado
         )
 
-    /*
-     * saldo_actual es el saldo pendiente
-     * principal del pago.
-     *
-     * Si no viene, se calcula:
-     * total_pago - total_abonado.
-     */
-    const saldoNormalPendiente =
-        redondearDinero(
-            pago.saldo_actual ??
-            Math.max(
-                0,
-                totalPago -
-                totalAbonado
-            )
-        )
-
     const moraPendiente =
         redondearDinero(
             pago.mora
@@ -327,11 +310,40 @@ export const normalizarPagoContrato = (
             0
         )
 
+    /*
+     * saldo_cap representa únicamente
+     * el capital pendiente.
+     *
+     * saldo_actual ya incluye:
+     * capital + mora.
+     */
+    const saldoNormalPendiente =
+        redondearDinero(
+            pago.saldo_cap ??
+            Math.max(
+                0,
+                convertirNumero(
+                    pago.saldo_actual
+                ) -
+                moraPendiente -
+                interesPendiente
+            )
+        )
+
+    /*
+     * saldo_actual ya representa el total
+     * pendiente del pago.
+     *
+     * No se debe volver a sumar la mora.
+     */
     const totalPendiente =
         redondearDinero(
-            saldoNormalPendiente +
-            moraPendiente +
-            interesPendiente
+            pago.saldo_actual ??
+            (
+                saldoNormalPendiente +
+                moraPendiente +
+                interesPendiente
+            )
         )
 
     return {

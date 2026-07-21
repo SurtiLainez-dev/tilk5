@@ -11,48 +11,47 @@
     </div>
 
     <v-row dense>
-<!--      &lt;!&ndash; PERFILES &ndash;&gt;-->
-<!--      <v-col cols="12" sm="6" md="4" lg="3">-->
-<!--        <v-card-->
-<!--            class="module-card"-->
-<!--            elevation="0"-->
-<!--            @click="goTo('/apps/tilk/ventas/perfiles/nuevo')"-->
-<!--        >-->
-<!--          <div class="module-content">-->
-<!--            <div class="module-icon">-->
-<!--              <v-icon size="32">mdi-account-plus</v-icon>-->
-<!--            </div>-->
-
-<!--            <div>-->
-<!--              <h3>Nuevo Perfil</h3>-->
-<!--              <p>Cliente Nuevo</p>-->
-<!--            </div>-->
-<!--          </div>-->
-<!--        </v-card>-->
-<!--      </v-col>-->
-<!--      <v-col cols="12" sm="6" md="4" lg="3">-->
-<!--        <v-card-->
-<!--            class="module-card"-->
-<!--            elevation="0"-->
-<!--            @click="goTo('/apps/tilk/ventas/perfiles')"-->
-<!--        >-->
-<!--          <div class="module-content">-->
-<!--            <div class="module-icon">-->
-<!--              <v-icon size="32">mdi-account-group</v-icon>-->
-<!--            </div>-->
-
-<!--            <div>-->
-<!--              <h3>Perfiles</h3>-->
-<!--              <p>Gestión de perfiles de clientes.</p>-->
-<!--            </div>-->
-<!--          </div>-->
-<!--        </v-card>-->
-<!--      </v-col>-->
-
-      <!-- VENTAS -->
       <v-col cols="12" sm="6" md="4" lg="3">
         <v-card class="module-card" elevation="0">
-          <div class="module-content" @click="toggleMenu('ventas')">
+          <div class="module-content" @click="toggleMenu('ajustes')">
+            <div class="module-icon">
+              <v-icon size="32">mdi-tune-variant</v-icon>
+            </div>
+
+            <div class="module-text">
+              <h3>Ajuste de Cuentas</h3>
+              <p>Gestiones con ajustes de cuentas</p>
+            </div>
+
+            <v-icon class="arrow-icon">
+              {{ openMenu === 'sjustes' ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
+            </v-icon>
+          </div>
+
+          <v-expand-transition>
+            <div v-if="openMenu === 'ajustes'" class="submenu-list">
+              <button @click="goTo('/apps/contabilidad/cuentas/nuevo_ajuste')">
+                <v-icon>mdi-file-plus-outline</v-icon>
+                <span>Crear Nuevo Ajuste</span>
+              </button>
+
+              <button @click="goTo('/apps/contabilidad/cuentas/ajustes')">
+                <v-icon>mdi-timer-sand</v-icon>
+                <span>mdi-file-document-multiple-outline</span>
+              </button>
+
+              <button >
+                <v-icon>mdi-file-search-outline</v-icon>
+                <span>Busqueda Profunda</span>
+              </button>
+            </div>
+          </v-expand-transition>
+        </v-card>
+      </v-col>
+
+      <v-col cols="12" sm="6" md="4" lg="3">
+        <v-card class="module-card" elevation="0">
+          <div class="module-content" @click="toggleMenu('anticipos')">
             <div class="module-icon">
               <v-icon size="32">mdi-cash-check</v-icon>
             </div>
@@ -63,12 +62,12 @@
             </div>
 
             <v-icon class="arrow-icon">
-              {{ openMenu === 'ventas' ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
+              {{ openMenu === 'anticipos' ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
             </v-icon>
           </div>
 
           <v-expand-transition>
-            <div v-if="openMenu === 'ventas'" class="submenu-list">
+            <div v-if="openMenu === 'anticipos'" class="submenu-list">
               <button @click="goTo('/apps/contabilidad/anticipos/aplicar')">
                 <v-icon>mdi-cash-check</v-icon>
                 <span>Aplicar Anticipo</span>
@@ -90,6 +89,21 @@
               </button>
             </div>
           </v-expand-transition>
+        </v-card>
+      </v-col>
+
+      <v-col cols="12" sm="6" md="4" lg="3">
+        <v-card class="module-card" elevation="0">
+          <div class="module-content" @click="goTo('/apps/contabilidad/articulos/gestiones')">
+            <div class="module-icon">
+              <v-icon size="32">mdi-cash-check</v-icon>
+            </div>
+
+            <div class="module-text">
+              <h3>Inventario</h3>
+              <p>Gestiones con el Inventario</p>
+            </div>
+          </div>
         </v-card>
       </v-col>
 

@@ -15,7 +15,7 @@
           <span class="brand-title">Contabilidad</span>
         </div>
         <div class="menus">
-          <MenuContabilidad/>
+<!--          -->
         </div>
 
         <div class="actions">

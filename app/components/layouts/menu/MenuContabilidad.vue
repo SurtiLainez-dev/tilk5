@@ -18,37 +18,6 @@
 
 
   </v-menu>
-
-  <v-menu open-on-hover :close-on-content-click="false" offset="10">
-    <template #activator="{ props }">
-      <v-btn v-bind="props" variant="text" class="menu-btn" density="comfortable">
-        Ventas
-        <v-icon size="16" class="ml-1">mdi-chevron-down</v-icon>
-      </v-btn>
-    </template>
-
-    <v-card class="menu-card" elevation="12">
-      <v-list density="compact">
-
-        <v-menu open-on-hover location="end" offset="10">
-          <template #activator="{ props }">
-            <v-list-item v-bind="props" title="Ajuste de Cuentas" prepend-icon="mdi-cart" append-icon="mdi-chevron-right" />
-          </template>
-
-          <v-card class="menu-card" elevation="12">
-            <v-list density="compact">
-              <v-list-item title="Ajustes Creados" @click="open('contabilidad:ventas:ajustes')" />
-              <v-list-item title="Nuevo Ajuste" @click="open('contabilidad:ventas:nuevo_ajuste')" />
-              <v-list-item title="Busqueda Profunda" @click="open('contabilidad:ventas:nuevo_ajuste')" />
-<!--              <v-divider class="my-1" />-->
-<!--              <v-list-item title="Búsqueda de venta" prepend-icon="mdi-magnify" @click="open('ventas:buscar')" />-->
-<!--              <v-list-item title="Búsqueda por serie" prepend-icon="mdi-barcode-scan" @click="open('ventas:serie')" />-->
-            </v-list>
-          </v-card>
-        </v-menu>
-      </v-list>
-    </v-card>
-  </v-menu>
 </template>
 
 <script lang="ts" setup>
