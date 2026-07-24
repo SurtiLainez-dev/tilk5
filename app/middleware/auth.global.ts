@@ -1,6 +1,13 @@
 import {useAuthStore} from "@/store/auth.store";
-export default defineNuxtRouteMiddleware(() => {
+export default defineNuxtRouteMiddleware((to) => {
     if (process.server) return
+
+    if (
+        to.path === '/surtilainez' ||
+        to.path.startsWith('/surtilainez/')
+    ) {
+        return
+    }
 
     const auth = useAuthStore()
 
