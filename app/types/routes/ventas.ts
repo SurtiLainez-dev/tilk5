@@ -31,5 +31,6 @@ export const VentasRoutes = {
         return `cliente/${id}/registros`
     },
     carrtito_compra: "carrito_compra",
-    precalificacion: "precalificacion2"
+    precalificacion: "precalificacion2",
+    sdc: "solicitud_credito/2.0"
 } as const
