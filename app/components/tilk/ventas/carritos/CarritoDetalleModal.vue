@@ -345,20 +345,78 @@
       v-model="dialogFirma"
       :perfil="perfil"
       :payload="payloadFirma"
-      @guardado="sdcGuardada"
+      @guardado="enviarSolicitudCredito"
   />
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import CarritoPlanesArticulo from '~/components/tilk/ventas/carritos/CarritoPlanesArticulo.vue'
-import CarritoResumenPlanesSeleccionados from '~/components/tilk/ventas/carritos/CarritoResumenPlanesSeleccionados.vue'
-import { CarritoCompraService } from '~/services/ventas/carritocompra.service'
+import {
+  computed,
+  ref,
+  watch,
+} from 'vue'
+
+import { useRouter } from 'vue-router'
+
+import type {
+  ClienteType,
+} from '@apptypes/api/cliente/ClienteType'
+
+import CarritoPlanesArticulo
+  from '~/components/tilk/ventas/carritos/CarritoPlanesArticulo.vue'
+
+import CarritoResumenPlanesSeleccionados
+  from '~/components/tilk/ventas/carritos/CarritoResumenPlanesSeleccionados.vue'
+
+import CarritoSeleccionReferencias
+  from '~/components/tilk/ventas/carritos/CarritoSeleccionReferencias.vue'
+
+import CarritoTerminosCondiciones
+  from '~/components/tilk/ventas/carritos/CarritoTerminosCondiciones.vue'
+
+import CarritoFirmaCliente
+  from '~/components/tilk/ventas/carritos/CarritoFirmaCliente.vue'
+
+import {
+  CarritoCompraService,
+} from '~/services/ventas/carritocompra.service'
+
+import {SdcV2Service} from "~/services/ventas/sdc.service";
+
 import { useUiStore } from '~/store/ui'
-import CarritoSeleccionReferencias from '~/components/tilk/ventas/carritos/CarritoSeleccionReferencias.vue'
-import { ClienteType } from '@apptypes/api/cliente/ClienteType'
-import CarritoTerminosCondiciones from '~/components/tilk/ventas/carritos/CarritoTerminosCondiciones.vue'
-import CarritoFirmaCliente from '~/components/tilk/ventas/carritos/CarritoFirmaCliente.vue'
+
+type VistaCarrito =
+    | 'articulos'
+    | 'planes'
+
+type FirmaResultado = {
+  firma_base64: string
+  firmado_en: string
+}
+
+type PagoCuota = {
+  key: string
+  fecha_original: string
+  fecha: string
+  articulo: string
+  concepto: string
+  detalle: string
+  numero_cuota: number
+  total_cuotas: number
+  monto: number
+  monto_prima: number
+  monto_cuota: number
+  tipo: 'PAGO_INICIAL' | 'CUOTA'
+  periodo: 'SEMANAL' | 'QUINCENAL' | 'MENSUAL'
+  cuerpo_carrito_compra_id: number
+  articulo_id: number
+}
+
+type GrupoCuotas = {
+  fecha: string
+  total: number
+  pagos: PagoCuota[]
+}
 
 const props = defineProps<{
   modelValue: boolean
@@ -369,12 +427,28 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: boolean): void
-  (e: 'guardar-info-carrito', data: any): void
-  (e: 'siguiente', data: any): void
-  (e: 'crear-precalificacion', data: any): void
+  (
+      e: 'update:modelValue',
+      value: boolean
+  ): void
+
+  (
+      e: 'guardar-info-carrito',
+      data: any
+  ): void
+
+  (
+      e: 'siguiente',
+      data: any
+  ): void
+
+  (
+      e: 'crear-precalificacion',
+      data: any
+  ): void
 }>()
 
+const router = useRouter()
 const useUi = useUiStore()
 
 const {
@@ -384,201 +458,421 @@ const {
   desactivarPlanLineaCarrito,
 } = CarritoCompraService()
 
+const {
+  crearSolicitudCredito,
+} = SdcV2Service()
+
 const detalleLocal = ref<any>(null)
-const vista = ref<'articulos' | 'planes'>('articulos')
+
+const vista = ref<VistaCarrito>(
+    'articulos'
+)
+
 const itemSeleccionado = ref<any>(null)
-const planesSeleccionados = ref<any[]>([])
+
+const planesSeleccionados = ref<any[]>(
+    []
+)
+
 const loadingInterno = ref(false)
 const guardandoPlanes = ref(false)
-const itemEliminandoId = ref<number | null>(null)
+const guardandoSdc = ref(false)
+
+const itemEliminandoId = ref<
+    number | null
+>(null)
+
 const infoGuardada = ref(false)
 
+const dialogCuotas = ref(false)
 const dialogReferencias = ref(false)
 const dialogTerminos = ref(false)
 const dialogFirma = ref(false)
-const referenciasSeleccionadas = ref<any[]>([])
-const terminosAceptados = ref<any>(null)
-const payloadFirma = ref<any>(null)
 
-const dialogCuotas = ref(false)
-const fechaPrimeraCuota = ref(new Date().toISOString().slice(0, 10))
+const referenciasSeleccionadas = ref<
+    any[]
+>([])
+
+const terminosAceptados = ref<any>(
+    null
+)
+
+const payloadFirma = ref<any>(
+    null
+)
+
+const fechaPrimeraCuota = ref(
+    new Date()
+        .toISOString()
+        .slice(0, 10)
+)
 
 const totalArticulos = computed(() => {
-  return detalleLocal.value?.items ? detalleLocal.value.items.length : 0
+  return Array.isArray(
+      detalleLocal.value?.items
+  )
+      ? detalleLocal.value.items.length
+      : 0
 })
 
-const planesConfigurados = computed(() => planesSeleccionados.value.length)
+const planesConfigurados = computed(
+    () => planesSeleccionados.value.length
+)
 
 const totalCredito = computed(() => {
-  return planesSeleccionados.value.reduce((total, item) => total + Number(item.total_credito || 0), 0)
-})
-
-const totalPrima = computed(() => {
-  return planesSeleccionados.value.reduce((total, item) => total + Number(item.prima_cliente || 0), 0)
-})
-
-const limiteCreditoActual = computed(() => {
-  return (
-      (props.perfil as any)?.limite_credito_actual ??
-      (props.perfil as any)?.limiteCreditoActual ??
-      (props.perfil as any)?.registro_limite_credito ??
-      null
+  return redondear(
+      planesSeleccionados.value.reduce(
+          (total, plan) => {
+            return total +
+                Number(
+                    plan.total_credito || 0
+                )
+          },
+          0
+      )
   )
 })
 
-const creditoDisponible = computed(() => {
-  return Number(limiteCreditoActual.value?.monto_disponible ?? 0)
+const totalPrima = computed(() => {
+  return redondear(
+      planesSeleccionados.value.reduce(
+          (total, plan) => {
+            return total +
+                Number(
+                    plan.prima_cliente || 0
+                )
+          },
+          0
+      )
+  )
 })
 
-const frecuenciaPagoAprobada = computed(() => {
-  return String(limiteCreditoActual.value?.forma_pago_aprobado ?? '')
-      .trim()
-      .toUpperCase()
-})
-
-const aplicaSinPrima = computed(() => {
-  return Number(limiteCreditoActual.value?.aplica_sin_prima ?? 0) === 1
-})
-
-const planesTodosContado = computed(() => {
-  return totalArticulos.value > 0 &&
-      planesConfigurados.value === totalArticulos.value &&
-      planesSeleccionados.value.every((plan) => !plan.id_plan)
-})
-
-const planesTodosConPlan = computed(() => {
-  return totalArticulos.value > 0 &&
-      planesConfigurados.value === totalArticulos.value &&
-      planesSeleccionados.value.every((plan) => !!plan.id_plan)
-})
-
-const carritoMixtoInvalido = computed(() => {
-  if (planesConfigurados.value === 0) return false
-
-  const tieneContado = planesSeleccionados.value.some((plan) => !plan.id_plan)
-  const tienePlan = planesSeleccionados.value.some((plan) => !!plan.id_plan)
-
-  return tieneContado && tienePlan
-})
-
-const hayFrecuenciaNoAprobada = computed(() => {
-  if (!frecuenciaPagoAprobada.value) return false
-
-  return planesSeleccionados.value
-      .filter((plan) => !!plan.id_plan)
-      .some((plan) => {
-        return String(plan.periodo_pago ?? '').trim().toUpperCase() !== frecuenciaPagoAprobada.value
-      })
-})
-
-const hayPrimaNoPermitida = computed(() => {
-  if (aplicaSinPrima.value) return false
-
-  return planesSeleccionados.value
-      .filter((plan) => !!plan.id_plan)
-      .some((plan) => Number(plan.prima_cliente ?? 0) <= 0)
-})
-
-const politicaCredito = computed(() => {
-  if (!planesTodosConPlan.value) return null
-
-  if (!limiteCreditoActual.value) {
-    return {
-      requierePrecalificacion: true,
-      color: 'warning',
-      icon: 'mdi-alert-circle-outline',
-      titulo: 'Precalificación requerida',
-      mensaje: 'Este cliente no tiene un límite de crédito asignado.',
+const limiteCreditoActual = computed(
+    () => {
+      return (
+          (props.perfil as any)
+              ?.limite_credito_actual
+          ?? (props.perfil as any)
+              ?.limiteCreditoActual
+          ?? (props.perfil as any)
+              ?.registro_limite_credito
+          ?? null
+      )
     }
+)
+
+const limiteCreditoId = computed<
+    number | null
+>(() => {
+  const id =
+      limiteCreditoActual.value?.id
+
+  if (!id) {
+    return null
   }
 
-  if (limiteCreditoActual.value.estado !== 'ACTIVO') {
-    return {
-      requierePrecalificacion: true,
-      color: 'warning',
-      icon: 'mdi-lock-alert-outline',
-      titulo: 'Límite no activo',
-      mensaje: `El límite de crédito está en estado ${limiteCreditoActual.value.estado}.`,
-    }
-  }
-
-  if (totalCredito.value > creditoDisponible.value) {
-    return {
-      requierePrecalificacion: true,
-      color: 'warning',
-      icon: 'mdi-credit-card-alert-outline',
-      titulo: 'Supera el crédito disponible',
-      mensaje: 'El gran total supera el crédito disponible del cliente.',
-    }
-  }
-
-  if (hayFrecuenciaNoAprobada.value) {
-    return {
-      requierePrecalificacion: true,
-      color: 'warning',
-      icon: 'mdi-calendar-alert-outline',
-      titulo: 'Frecuencia no aprobada',
-      mensaje: `Hay planes con frecuencia diferente a ${frecuenciaPagoAprobada.value}.`,
-    }
-  }
-
-  if (hayPrimaNoPermitida.value) {
-    return {
-      requierePrecalificacion: true,
-      color: 'warning',
-      icon: 'mdi-cash-alert',
-      titulo: 'Prima requerida',
-      mensaje: 'Este cliente no aplica sin prima y hay planes sin prima.',
-    }
-  }
-
-  return {
-    requierePrecalificacion: false,
-    color: 'success',
-    icon: 'mdi-check-circle-outline',
-    titulo: 'Compra dentro del límite',
-    mensaje: 'Este cliente puede continuar porque la compra cumple con su límite, frecuencia aprobada y política de prima.',
-  }
+  return Number(id)
 })
 
-const bloqueoPorPrecalificacion = computed(() => {
-  return planesTodosConPlan.value &&
-      !!politicaCredito.value &&
-      politicaCredito.value.requierePrecalificacion === true
-})
+const creditoDisponible = computed(
+    () => {
+      return Number(
+          limiteCreditoActual.value
+              ?.monto_disponible
+          ?? 0
+      )
+    }
+)
 
-const tipoAlertaCredito = computed(() => {
-  if (!politicaCredito.value) return 'info'
-  if (politicaCredito.value.color === 'success') return 'success'
-  if (politicaCredito.value.color === 'error') return 'error'
-  return 'warning'
-})
+const frecuenciaPagoAprobada =
+    computed(() => {
+      return String(
+          limiteCreditoActual.value
+              ?.forma_pago_aprobado
+          ?? ''
+      )
+          .trim()
+          .toUpperCase()
+    })
 
-const esTodoContado = computed(() => planesTodosContado.value)
+const aplicaSinPrima = computed(
+    () => {
+      return Number(
+          limiteCreditoActual.value
+              ?.aplica_sin_prima
+          ?? 0
+      ) === 1
+    }
+)
+
+const planesTodosContado = computed(
+    () => {
+      return (
+          totalArticulos.value > 0 &&
+          planesConfigurados.value ===
+          totalArticulos.value &&
+          planesSeleccionados.value.every(
+              (plan) => !plan.id_plan
+          )
+      )
+    }
+)
+
+const planesTodosConPlan = computed(
+    () => {
+      return (
+          totalArticulos.value > 0 &&
+          planesConfigurados.value ===
+          totalArticulos.value &&
+          planesSeleccionados.value.every(
+              (plan) => !!plan.id_plan
+          )
+      )
+    }
+)
+
+const carritoMixtoInvalido = computed(
+    () => {
+      if (
+          planesConfigurados.value === 0
+      ) {
+        return false
+      }
+
+      const tieneContado =
+          planesSeleccionados.value.some(
+              (plan) => !plan.id_plan
+          )
+
+      const tieneCredito =
+          planesSeleccionados.value.some(
+              (plan) => !!plan.id_plan
+          )
+
+      return tieneContado &&
+          tieneCredito
+    }
+)
+
+const hayFrecuenciaNoAprobada =
+    computed(() => {
+      if (
+          !frecuenciaPagoAprobada.value
+      ) {
+        return false
+      }
+
+      return planesSeleccionados.value
+          .filter(
+              (plan) => !!plan.id_plan
+          )
+          .some((plan) => {
+            return normalizarFrecuencia(
+                    plan.periodo_pago
+                ) !==
+                frecuenciaPagoAprobada.value
+          })
+    })
+
+const hayPrimaNoPermitida =
+    computed(() => {
+      if (aplicaSinPrima.value) {
+        return false
+      }
+
+      return planesSeleccionados.value
+          .filter(
+              (plan) => !!plan.id_plan
+          )
+          .some((plan) => {
+            return Number(
+                plan.prima_cliente || 0
+            ) <= 0
+          })
+    })
+
+const politicaCredito = computed(
+    () => {
+      if (
+          !planesTodosConPlan.value
+      ) {
+        return null
+      }
+
+      if (
+          !limiteCreditoActual.value
+      ) {
+        return {
+          requierePrecalificacion: true,
+          color: 'warning',
+          icon:
+              'mdi-alert-circle-outline',
+          titulo:
+              'Precalificación requerida',
+          mensaje:
+              'Este cliente no tiene un límite de crédito asignado.',
+        }
+      }
+
+      if (
+          limiteCreditoActual.value
+              .estado !== 'ACTIVO'
+      ) {
+        return {
+          requierePrecalificacion: true,
+          color: 'warning',
+          icon:
+              'mdi-lock-alert-outline',
+          titulo:
+              'Límite no activo',
+          mensaje:
+              `El límite de crédito está en estado ${limiteCreditoActual.value.estado}.`,
+        }
+      }
+
+      if (
+          totalCredito.value >
+          creditoDisponible.value
+      ) {
+        return {
+          requierePrecalificacion: true,
+          color: 'warning',
+          icon:
+              'mdi-credit-card-alert-outline',
+          titulo:
+              'Supera el crédito disponible',
+          mensaje:
+              'El gran total supera el crédito disponible del cliente.',
+        }
+      }
+
+      if (
+          hayFrecuenciaNoAprobada.value
+      ) {
+        return {
+          requierePrecalificacion: true,
+          color: 'warning',
+          icon:
+              'mdi-calendar-alert-outline',
+          titulo:
+              'Frecuencia no aprobada',
+          mensaje:
+              `Hay planes con frecuencia diferente a ${frecuenciaPagoAprobada.value}.`,
+        }
+      }
+
+      if (
+          hayPrimaNoPermitida.value
+      ) {
+        return {
+          requierePrecalificacion: true,
+          color: 'warning',
+          icon:
+              'mdi-cash-alert',
+          titulo:
+              'Prima requerida',
+          mensaje:
+              'Este cliente no aplica sin prima y hay planes sin prima.',
+        }
+      }
+
+      return {
+        requierePrecalificacion: false,
+        color: 'success',
+        icon:
+            'mdi-check-circle-outline',
+        titulo:
+            'Compra dentro del límite',
+        mensaje:
+            'La compra cumple con el límite, la frecuencia aprobada y la política de prima.',
+      }
+    }
+)
+
+const bloqueoPorPrecalificacion =
+    computed(() => {
+      return (
+          planesTodosConPlan.value &&
+          !!politicaCredito.value &&
+          politicaCredito.value
+              .requierePrecalificacion ===
+          true
+      )
+    })
+
+const tipoAlertaCredito = computed(
+    () => {
+      if (
+          !politicaCredito.value
+      ) {
+        return 'info'
+      }
+
+      if (
+          politicaCredito.value.color ===
+          'success'
+      ) {
+        return 'success'
+      }
+
+      if (
+          politicaCredito.value.color ===
+          'error'
+      ) {
+        return 'error'
+      }
+
+      return 'warning'
+    }
+)
+
+const esTodoContado = computed(
+    () => planesTodosContado.value
+)
 
 const puedeAvanzar = computed(() => {
-  return totalArticulos.value > 0 &&
-      planesConfigurados.value === totalArticulos.value &&
+  return (
+      totalArticulos.value > 0 &&
+      planesConfigurados.value ===
+      totalArticulos.value &&
       infoGuardada.value &&
       !carritoMixtoInvalido.value
+  )
 })
 
-const previewCuotas = computed(() => generarPreviewCuotas())
+const previewCuotas = computed<
+    GrupoCuotas[]
+>(() => {
+  return generarPreviewCuotas()
+})
 
 const tituloHeader = computed(() => {
-  if (vista.value === 'planes' && itemSeleccionado.value) return 'Plan de pago del artículo'
-  return detalleLocal.value?.carrito ? detalleLocal.value.carrito.nombre : 'Detalle del carrito'
-})
-
-const subtituloHeader = computed(() => {
-  if (vista.value === 'planes' && itemSeleccionado.value) {
-    return itemSeleccionado.value.articulo
-        ? itemSeleccionado.value.articulo.nombre_articulo
-        : 'Artículo seleccionado'
+  if (
+      vista.value === 'planes' &&
+      itemSeleccionado.value
+  ) {
+    return 'Plan de pago del artículo'
   }
 
-  return 'Selecciona un artículo para ver sus planes disponibles'
+  return detalleLocal.value?.carrito
+          ?.nombre
+      ?? 'Detalle del carrito'
 })
+
+const subtituloHeader = computed(
+    () => {
+      if (
+          vista.value === 'planes' &&
+          itemSeleccionado.value
+      ) {
+        return itemSeleccionado.value
+                ?.articulo?.nombre_articulo
+            ?? 'Artículo seleccionado'
+      }
+
+      return 'Selecciona un artículo para ver sus planes disponibles'
+    }
+)
 
 watch(
     () => props.detalle,
@@ -586,62 +880,164 @@ watch(
       detalleLocal.value = value
       vista.value = 'articulos'
       itemSeleccionado.value = null
+
       cargarPlanesGuardados(value)
-      infoGuardada.value = !!(value && value.planes_guardados_activos && value.planes_guardados_activos.length)
+
+      infoGuardada.value =
+          planesSeleccionados.value.length >
+          0 &&
+          planesSeleccionados.value.length ===
+          (
+              Array.isArray(value?.items)
+                  ? value.items.length
+                  : 0
+          )
     },
-    { immediate: true }
+    {
+      immediate: true,
+    }
+)
+
+watch(
+    () => props.modelValue,
+    (value) => {
+      if (!value) {
+        cerrarFlujoSecundario()
+      }
+    }
 )
 
 function crearPrecalificacion() {
-  emit('crear-precalificacion', {
-    origen: 'carrito',
-    cliente: props.perfil,
-    carrito_id: detalleLocal.value?.carrito?.id ?? null,
-    carrito_slug: detalleLocal.value?.carrito?.slug ?? null,
-    monto_credito: redondear(totalCredito.value),
-    prima: redondear(totalPrima.value),
-    modelo_articulo: planesSeleccionados.value?.[0]?.codigo_sistema ?? '',
-    nombre_articulo: planesSeleccionados.value?.[0]?.nombre_articulo ?? '',
-    frecuencia_solicitada: frecuenciaPagoMasUsada(),
-    planes: planesSeleccionados.value,
-  })
+  emit(
+      'crear-precalificacion',
+      {
+        origen: 'carrito',
+        cliente: props.perfil,
+
+        carrito_id:
+            detalleLocal.value?.carrito
+                ?.id
+            ?? null,
+
+        carrito_slug:
+            detalleLocal.value?.carrito
+                ?.slug
+            ?? null,
+
+        monto_credito:
+            redondear(
+                totalCredito.value
+            ),
+
+        prima:
+            redondear(
+                totalPrima.value
+            ),
+
+        modelo_articulo:
+            planesSeleccionados.value
+                ?.[0]?.codigo_sistema
+            ?? '',
+
+        nombre_articulo:
+            planesSeleccionados.value
+                ?.[0]?.nombre_articulo
+            ?? '',
+
+        frecuencia_solicitada:
+            frecuenciaPagoMasUsada(),
+
+        planes:
+        planesSeleccionados.value,
+      }
+  )
 }
 
 function frecuenciaPagoMasUsada() {
-  const frecuencias = planesSeleccionados.value
-      .filter((plan) => !!plan.id_plan)
-      .map((plan) => String(plan.periodo_pago ?? '').trim().toUpperCase())
-      .filter(Boolean)
+  const frecuencias =
+      planesSeleccionados.value
+          .filter(
+              (plan) => !!plan.id_plan
+          )
+          .map((plan) => {
+            return normalizarFrecuencia(
+                plan.periodo_pago
+            )
+          })
+          .filter(Boolean)
 
   return frecuencias[0] ?? ''
 }
 
-function cargarPlanesGuardados(detalle: any) {
+function cargarPlanesGuardados(
+    detalle: any
+) {
   if (!detalle) {
     planesSeleccionados.value = []
     return
   }
 
-  if (detalle.planes_guardados_activos && Array.isArray(detalle.planes_guardados_activos)) {
-    planesSeleccionados.value = detalle.planes_guardados_activos.map((plan: any) => normalizarPlanSeleccionado(plan))
+  if (
+      Array.isArray(
+          detalle.planes_guardados_activos
+      )
+  ) {
+    planesSeleccionados.value =
+        detalle
+            .planes_guardados_activos
+            .map((plan: any) => {
+              return normalizarPlanSeleccionado(
+                  plan
+              )
+            })
+
     return
   }
 
-  if (detalle.items && Array.isArray(detalle.items)) {
-    planesSeleccionados.value = detalle.items
-        .filter((item: any) => item.plan_guardado_activo)
-        .map((item: any) => {
-          const plan = item.plan_guardado_activo
+  if (
+      Array.isArray(detalle.items)
+  ) {
+    planesSeleccionados.value =
+        detalle.items
+            .filter((item: any) => {
+              return !!item
+                  .plan_guardado_activo
+            })
+            .map((item: any) => {
+              const plan =
+                  item.plan_guardado_activo
 
-          return normalizarPlanSeleccionado({
-            ...plan,
-            cuerpo_carrito_compra_id: item.id,
-            articulo_id: item.articulo_id,
-            nombre_articulo: item.articulo ? item.articulo.nombre_articulo : 'Artículo',
-            codigo_sistema: item.articulo ? item.articulo.codigo_sistema : null,
-            cantidad: item.cantidad,
-          })
-        })
+              return normalizarPlanSeleccionado(
+                  {
+                    ...plan,
+
+                    cuerpo_carrito_compra_id:
+                    item.id,
+
+                    articulo_id:
+                    item.articulo_id,
+
+                    nombre_articulo:
+                        item.articulo
+                            ?.nombre_articulo
+                        ?? 'Artículo',
+
+                    codigo_sistema:
+                        item.articulo
+                            ?.codigo_sistema
+                        ?? null,
+
+                    cantidad:
+                    item.cantidad,
+
+                    precio_contado:
+                        precioContadoItem(
+                            item
+                        ),
+                  }
+              )
+            })
+
     return
   }
 
@@ -658,26 +1054,75 @@ function volverArticulos() {
   itemSeleccionado.value = null
 }
 
-async function aplicarContadoTodos(value: boolean) {
-  if (!value) return
-  if (!detalleLocal.value || !detalleLocal.value.items) return
+async function aplicarContadoTodos(
+    value: boolean
+) {
+  if (!value) {
+    return
+  }
 
-  planesSeleccionados.value = detalleLocal.value.items.map((item: any) => crearPlanContadoItem(item))
+  if (
+      !Array.isArray(
+          detalleLocal.value?.items
+      )
+  ) {
+    return
+  }
+
+  planesSeleccionados.value =
+      detalleLocal.value.items.map(
+          (item: any) => {
+            return crearPlanContadoItem(
+                item
+            )
+          }
+      )
+
   await guardarPlanesAutomatico()
 }
 
-function crearPlanContadoItem(item: any) {
-  const precioContado = precioContadoItem(item)
-  const cantidad = Number(item.cantidad || 1)
+function crearPlanContadoItem(
+    item: any
+) {
+  const precioContado =
+      precioContadoItem(item)
+
+  const cantidad = Number(
+      item.cantidad || 1
+  )
 
   return {
-    cuerpo_carrito_compra_id: item.id,
-    articulo_id: item.articulo_id,
-    nombre_articulo: item.articulo ? item.articulo.nombre_articulo : 'Artículo',
-    codigo_sistema: item.articulo ? item.articulo.codigo_sistema : null,
+    cuerpo_carrito_compra_id:
+        Number(item.id),
+
+    articulo_id:
+        Number(item.articulo_id),
+
+    nombre_articulo:
+        item.articulo
+            ?.nombre_articulo
+        ?? 'Artículo',
+
+    codigo_sistema:
+        item.articulo
+            ?.codigo_sistema
+        ?? null,
+
     cantidad,
-    nombre_plan: 'Precio de contado',
+
+    nombre_plan:
+        'Precio de contado',
+
     id_plan: null,
+
+    precio_contado:
+        redondear(precioContado),
+
+    total_precio_contado:
+        redondear(
+            precioContado * cantidad
+        ),
+
     prima_sugerida: 0,
     prima_cliente: 0,
     saldo_financiar: 0,
@@ -685,8 +1130,15 @@ function crearPlanContadoItem(item: any) {
     cant_meses: 1,
     periodo_pago: 'CONTADO',
     cantidad_cuotas: 1,
-    cuota: precioContado,
-    total_credito: redondear(precioContado * cantidad),
+
+    cuota:
+        redondear(precioContado),
+
+    total_credito:
+        redondear(
+            precioContado * cantidad
+        ),
+
     interes_total: 0,
     tasa_interes_anual: 0,
     tipo_venta: 'CONTADO',
@@ -694,17 +1146,39 @@ function crearPlanContadoItem(item: any) {
   }
 }
 
-async function registrarPlanArticulo(data: any) {
-  if (!data) return
+async function registrarPlanArticulo(
+    data: any
+) {
+  if (!data) {
+    return
+  }
 
-  const nuevo = normalizarPlanSeleccionado(data)
+  const nuevo =
+      normalizarPlanSeleccionado(
+          data
+      )
 
-  const index = planesSeleccionados.value.findIndex((item) => {
-    return Number(item.cuerpo_carrito_compra_id) === Number(nuevo.cuerpo_carrito_compra_id)
-  })
+  const index =
+      planesSeleccionados.value
+          .findIndex((plan) => {
+            return Number(
+                plan
+                    .cuerpo_carrito_compra_id
+            ) === Number(
+                nuevo
+                    .cuerpo_carrito_compra_id
+            )
+          })
 
-  if (index >= 0) planesSeleccionados.value[index] = nuevo
-  else planesSeleccionados.value.push(nuevo)
+  if (index >= 0) {
+    planesSeleccionados.value[
+        index
+        ] = nuevo
+  } else {
+    planesSeleccionados.value.push(
+        nuevo
+    )
+  }
 
   vista.value = 'articulos'
   itemSeleccionado.value = null
@@ -712,149 +1186,406 @@ async function registrarPlanArticulo(data: any) {
   await guardarPlanesAutomatico()
 }
 
-function normalizarPlanSeleccionado(data: any) {
+function normalizarPlanSeleccionado(
+    data: any
+) {
+  const cantidad = Number(
+      data.cantidad || 1
+  )
+
+  const precioContado = Number(
+      data.precio_contado
+      ?? data.precio_actual
+          ?.precio_contado
+      ?? 0
+  )
+
   return {
-    cuerpo_carrito_compra_id: data.cuerpo_carrito_compra_id,
-    articulo_id: data.articulo_id,
-    nombre_articulo: data.nombre_articulo || 'Artículo',
-    codigo_sistema: data.codigo_sistema || null,
-    cantidad: Number(data.cantidad || 1),
-    nombre_plan: data.nombre_plan || 'Plan seleccionado',
-    id_plan: data.id_plan || data.tk2_precio_plan_id || null,
-    prima_sugerida: Number(data.prima_sugerida || 0),
-    prima_cliente: Number(data.prima_cliente || 0),
-    saldo_financiar: Number(data.saldo_financiar || 0),
-    plazo_meses: Number(data.plazo_meses || data.cant_meses || 1),
-    cant_meses: Number(data.cant_meses || data.plazo_meses || 1),
-    periodo_pago: data.periodo_pago || 'MENSUAL',
-    cantidad_cuotas: Number(data.cantidad_cuotas || 1),
-    cuota: Number(data.cuota || 0),
-    total_credito: Number(data.total_credito || 0),
-    interes_total: Number(data.interes_total || 0),
-    tasa_interes_anual: Number(data.tasa_interes_anual || 0),
-    tipo_venta: data.tipo_venta || null,
-    tipo_calculo: data.tipo_calculo || null,
+    cuerpo_carrito_compra_id:
+        Number(
+            data
+                .cuerpo_carrito_compra_id
+        ),
+
+    articulo_id:
+        Number(data.articulo_id),
+
+    nombre_articulo:
+        data.nombre_articulo
+        ?? 'Artículo',
+
+    codigo_sistema:
+        data.codigo_sistema
+        ?? null,
+
+    cantidad,
+
+    nombre_plan:
+        data.nombre_plan
+        ?? 'Plan seleccionado',
+
+    id_plan:
+        data.id_plan
+        ?? data.tk2_precio_plan_id
+        ?? null,
+
+    precio_contado:
+        redondear(precioContado),
+
+    total_precio_contado:
+        redondear(
+            data.total_precio_contado
+            ?? precioContado * cantidad
+        ),
+
+    prima_sugerida:
+        redondear(
+            data.prima_sugerida
+            ?? 0
+        ),
+
+    prima_cliente:
+        redondear(
+            data.prima_cliente
+            ?? 0
+        ),
+
+    saldo_financiar:
+        redondear(
+            data.saldo_financiar
+            ?? 0
+        ),
+
+    plazo_meses:
+        Number(
+            data.plazo_meses
+            ?? data.cant_meses
+            ?? 1
+        ),
+
+    cant_meses:
+        Number(
+            data.cant_meses
+            ?? data.plazo_meses
+            ?? 1
+        ),
+
+    periodo_pago:
+        normalizarFrecuencia(
+            data.periodo_pago
+            ?? 'MENSUAL'
+        ),
+
+    cantidad_cuotas:
+        Number(
+            data.cantidad_cuotas
+            ?? 1
+        ),
+
+    cuota:
+        redondear(
+            data.cuota
+            ?? 0
+        ),
+
+    total_credito:
+        redondear(
+            data.total_credito
+            ?? 0
+        ),
+
+    interes_total:
+        redondear(
+            data.interes_total
+            ?? 0
+        ),
+
+    tasa_interes_anual:
+        Number(
+            data.tasa_interes_anual
+            ?? 0
+        ),
+
+    tipo_venta:
+        data.tipo_venta
+        ?? null,
+
+    tipo_calculo:
+        data.tipo_calculo
+        ?? null,
   }
 }
 
 async function guardarPlanesAutomatico() {
-  if (!detalleLocal.value || !detalleLocal.value.carrito) return
-  if (!planesSeleccionados.value.length) return
+  const carrito =
+      detalleLocal.value?.carrito
 
-  if (carritoMixtoInvalido.value) {
-    infoGuardada.value = false
-    useUi.notify('Parámetros incorrectos: no puedes mezclar contado sin plan_id con planes de crédito.', 'warning')
+  if (!carrito) {
     return
   }
 
-  const slug = detalleLocal.value.carrito.slug
+  if (
+      planesSeleccionados.value
+          .length === 0
+  ) {
+    return
+  }
+
+  if (
+      carritoMixtoInvalido.value
+  ) {
+    infoGuardada.value = false
+
+    useUi.notify(
+        'No puedes mezclar artículos de contado con planes de crédito.',
+        'warning'
+    )
+
+    return
+  }
+
+  const slug = carrito.slug
 
   const payload = {
-    carrito_id: detalleLocal.value.carrito.id,
+    carrito_id: carrito.id,
     carrito_slug: slug,
-    total_articulos: totalArticulos.value,
-    planes_configurados: planesConfigurados.value,
-    total_prima: redondear(totalPrima.value),
-    total_credito: redondear(totalCredito.value),
-    planes: planesSeleccionados.value,
+
+    total_articulos:
+    totalArticulos.value,
+
+    planes_configurados:
+    planesConfigurados.value,
+
+    total_prima:
+        redondear(
+            totalPrima.value
+        ),
+
+    total_credito:
+        redondear(
+            totalCredito.value
+        ),
+
+    planes:
+    planesSeleccionados.value,
   }
 
   try {
     guardandoPlanes.value = true
 
-    await guardarPlanesCarrito(slug, payload)
+    await guardarPlanesCarrito(
+        slug,
+        payload
+    )
 
-    const nuevoDetalle = await getDetallesCarrito(slug)
+    const nuevoDetalle =
+        await getDetallesCarrito(
+            slug
+        )
 
-    detalleLocal.value = nuevoDetalle
-    cargarPlanesGuardados(nuevoDetalle)
+    detalleLocal.value =
+        nuevoDetalle
 
-    infoGuardada.value = true
-    emit('guardar-info-carrito', payload)
-  } catch (error) {
+    cargarPlanesGuardados(
+        nuevoDetalle
+    )
+
+    infoGuardada.value =
+        planesSeleccionados.value
+            .length ===
+        totalArticulos.value
+
+    emit(
+        'guardar-info-carrito',
+        payload
+    )
+  } catch (error: any) {
     infoGuardada.value = false
-    console.error(error)
+
+    console.error(
+        'Error al guardar planes:',
+        error
+    )
+
+    useUi.notify(
+        obtenerMensajeError(
+            error,
+            'No se pudieron guardar los planes del carrito.'
+        ),
+        'error'
+    )
   } finally {
     guardandoPlanes.value = false
   }
 }
 
-async function eliminarArticulo(item: any) {
-  if (!detalleLocal.value || !detalleLocal.value.carrito) return
+async function eliminarArticulo(
+    item: any
+) {
+  const carrito =
+      detalleLocal.value?.carrito
 
-  const slug = detalleLocal.value.carrito.slug
+  if (!carrito) {
+    return
+  }
 
   try {
-    itemEliminandoId.value = item.id
+    itemEliminandoId.value =
+        Number(item.id)
+
     loadingInterno.value = true
 
-    await eliminarArticuloCarrito(slug, item.id, props.slugCliente)
+    await eliminarArticuloCarrito(
+        carrito.slug,
+        item.id,
+        props.slugCliente
+    )
 
-    const nuevoDetalle = await getDetallesCarrito(slug)
+    const nuevoDetalle =
+        await getDetallesCarrito(
+            carrito.slug
+        )
 
-    detalleLocal.value = nuevoDetalle
-    cargarPlanesGuardados(nuevoDetalle)
+    detalleLocal.value =
+        nuevoDetalle
+
+    cargarPlanesGuardados(
+        nuevoDetalle
+    )
 
     itemSeleccionado.value = null
     vista.value = 'articulos'
-    infoGuardada.value = planesSeleccionados.value.length === totalArticulos.value
-  } catch (error) {
-    console.error(error)
+
+    infoGuardada.value =
+        totalArticulos.value > 0 &&
+        planesSeleccionados.value
+            .length ===
+        totalArticulos.value
+  } catch (error: any) {
+    console.error(
+        'Error al eliminar artículo:',
+        error
+    )
+
+    useUi.notify(
+        obtenerMensajeError(
+            error,
+            'No se pudo eliminar el artículo.'
+        ),
+        'error'
+    )
   } finally {
     itemEliminandoId.value = null
     loadingInterno.value = false
   }
 }
 
-async function quitarPlanSeleccionadoPorLinea(lineaId: number) {
-  if (!detalleLocal.value || !detalleLocal.value.carrito) return
+async function quitarPlanSeleccionadoPorLinea(
+    lineaId: number
+) {
+  const carrito =
+      detalleLocal.value?.carrito
 
-  const slug = detalleLocal.value.carrito.slug
+  if (!carrito) {
+    return
+  }
 
   try {
     loadingInterno.value = true
 
-    await desactivarPlanLineaCarrito(slug, lineaId)
+    await desactivarPlanLineaCarrito(
+        carrito.slug,
+        lineaId
+    )
 
-    const nuevoDetalle = await getDetallesCarrito(slug)
+    const nuevoDetalle =
+        await getDetallesCarrito(
+            carrito.slug
+        )
 
-    detalleLocal.value = nuevoDetalle
-    cargarPlanesGuardados(nuevoDetalle)
+    detalleLocal.value =
+        nuevoDetalle
+
+    cargarPlanesGuardados(
+        nuevoDetalle
+    )
 
     infoGuardada.value = false
     vista.value = 'articulos'
     itemSeleccionado.value = null
-  } catch (error) {
-    console.error(error)
+  } catch (error: any) {
+    console.error(
+        'Error al quitar plan:',
+        error
+    )
+
+    useUi.notify(
+        obtenerMensajeError(
+            error,
+            'No se pudo quitar el plan seleccionado.'
+        ),
+        'error'
+    )
   } finally {
     loadingInterno.value = false
   }
 }
 
 function siguientePaso() {
-  if (carritoMixtoInvalido.value) {
-    useUi.notify('Parámetros incorrectos: el carrito debe ser completamente contado o completamente con planes.', 'warning')
+  if (
+      carritoMixtoInvalido.value
+  ) {
+    useUi.notify(
+        'El carrito debe ser completamente de contado o completamente de crédito.',
+        'warning'
+    )
+
     return
   }
 
   if (!puedeAvanzar.value) {
-    useUi.notify('Primero selecciona y guarda un plan para cada artículo.', 'warning')
+    useUi.notify(
+        'Primero selecciona y guarda un plan para cada artículo.',
+        'warning'
+    )
+
     return
   }
 
-  if (planesTodosContado.value) {
-    emit('siguiente', {
-      carrito: detalleLocal.value.carrito,
-      planes: planesSeleccionados.value,
-      aplica_sdc: false,
-      preview_cuotas: [],
-    })
+  if (
+      planesTodosContado.value
+  ) {
+    emit(
+        'siguiente',
+        {
+          carrito:
+          detalleLocal.value
+              .carrito,
+
+          planes:
+          planesSeleccionados.value,
+
+          aplica_sdc: false,
+          preview_cuotas: [],
+        }
+    )
+
     return
   }
 
-  if (planesTodosConPlan.value) {
-    if (politicaCredito.value?.requierePrecalificacion) {
-      useUi.notify(politicaCredito.value.mensaje, 'warning')
+  if (
+      planesTodosConPlan.value
+  ) {
+    if (
+        politicaCredito.value
+            ?.requierePrecalificacion
+    ) {
+      useUi.notify(
+          politicaCredito.value
+              .mensaje,
+          'warning'
+      )
+
       return
     }
 
@@ -862,160 +1593,776 @@ function siguientePaso() {
     return
   }
 
-  useUi.notify('Parámetros incorrectos para avanzar.', 'warning')
+  useUi.notify(
+      'Los planes seleccionados no son válidos.',
+      'warning'
+  )
 }
 
 function confirmarSiguiente() {
+  if (
+      !fechaPrimeraCuota.value
+  ) {
+    useUi.notify(
+        'Selecciona la fecha de la primera cuota.',
+        'warning'
+    )
+
+    return
+  }
+
+  if (
+      previewCuotas.value.length === 0
+  ) {
+    useUi.notify(
+        'No se pudieron generar las cuotas.',
+        'warning'
+    )
+
+    return
+  }
+
   dialogCuotas.value = false
   dialogReferencias.value = true
 }
 
-function continuarReferencias(referencias: any[]) {
-  referenciasSeleccionadas.value = referencias
+function continuarReferencias(
+    referencias: any[]
+) {
+  if (
+      !Array.isArray(referencias) ||
+      referencias.length === 0
+  ) {
+    useUi.notify(
+        'Selecciona al menos una referencia.',
+        'warning'
+    )
+
+    return
+  }
+
+  referenciasSeleccionadas.value =
+      referencias
+
   dialogReferencias.value = false
   dialogTerminos.value = true
 }
 
-function continuarTerminos(data: any) {
+function continuarTerminos(
+    data: any
+) {
+  if (!data) {
+    useUi.notify(
+        'El cliente debe aceptar los términos y condiciones.',
+        'warning'
+    )
+
+    return
+  }
+
   terminosAceptados.value = data
 
   payloadFirma.value = {
-    carrito: detalleLocal.value.carrito,
-    planes: planesSeleccionados.value,
+    carrito:
+    detalleLocal.value?.carrito,
+
+    planes:
+        construirPlanesSnapshot(),
+
     aplica_sdc: true,
-    fecha_primera_cuota: fechaPrimeraCuota.value,
-    preview_cuotas: previewCuotas.value,
-    referencias: referenciasSeleccionadas.value,
-    terminos: terminosAceptados.value,
+
+    fecha_primera_cuota:
+    fechaPrimeraCuota.value,
+
+    preview_cuotas:
+    previewCuotas.value,
+
+    referencias:
+    referenciasSeleccionadas.value,
+
+    terminos:
+    terminosAceptados.value,
   }
 
   dialogTerminos.value = false
   dialogFirma.value = true
 }
 
-function sdcGuardada(data: any) {
-  emit('siguiente', {
-    ...payloadFirma.value,
-    sdc: data,
-  })
+async function enviarSolicitudCredito(
+    firma: FirmaResultado
+) {
+  if (guardandoSdc.value) {
+    return
+  }
 
-  dialogFirma.value = false
+  const carrito =
+      detalleLocal.value?.carrito
+
+  const clienteId = Number(
+      (props.perfil as any)?.id
+      ?? 0
+  )
+
+  if (!carrito?.id) {
+    useUi.notify(
+        'No se encontró el carrito de la solicitud.',
+        'error'
+    )
+
+    return
+  }
+
+  if (!clienteId) {
+    useUi.notify(
+        'No se encontró el cliente de la solicitud.',
+        'error'
+    )
+
+    return
+  }
+
+  if (
+      !firma?.firma_base64
+  ) {
+    useUi.notify(
+        'No se recibió la firma del cliente.',
+        'error'
+    )
+
+    return
+  }
+
+  const planes =
+      construirPlanesSnapshot()
+
+  const cuotas =
+      obtenerCuotasPlanas()
+
+  if (planes.length === 0) {
+    useUi.notify(
+        'No se encontraron planes para guardar.',
+        'warning'
+    )
+
+    return
+  }
+
+  if (cuotas.length === 0) {
+    useUi.notify(
+        'No se encontraron cuotas para guardar.',
+        'warning'
+    )
+
+    return
+  }
+
+  const payload = {
+    cliente_id: clienteId,
+
+    carrito_compra_id:
+        Number(carrito.id),
+
+    carrito_slug:
+        carrito.slug
+        ?? null,
+
+    limite_credito_id:
+    limiteCreditoId.value,
+
+    limite_credito_snapshot:
+        limiteCreditoActual.value
+            ? {
+              ...limiteCreditoActual.value,
+            }
+            : null,
+
+    fecha_primera_cuota:
+    fechaPrimeraCuota.value,
+
+    frecuencia_pago:
+        obtenerFrecuenciaSolicitud(),
+
+    planes,
+
+    cuotas,
+
+    referencias:
+    referenciasSeleccionadas.value,
+
+    terminos:
+    terminosAceptados.value,
+
+    firma_base64:
+    firma.firma_base64,
+
+    firmado_en:
+    firma.firmado_en,
+  }
+
+  try {
+    guardandoSdc.value = true
+
+    const respuesta =
+        await crearSolicitudCredito(
+            payload
+        )
+
+    const solicitud =
+        respuesta?.data
+        ?? respuesta
+
+    cerrarFlujoSecundario()
+
+    emit(
+        'update:modelValue',
+        false
+    )
+
+    emit(
+        'siguiente',
+        {
+          ...payloadFirma.value,
+          sdc: solicitud,
+        }
+    )
+
+    useUi.notify(
+        respuesta?.message
+        ?? 'La solicitud de crédito fue enviada correctamente.',
+        'success'
+    )
+
+    await router.push(
+        '/apps/tilk/ventas/perfiles/'
+    )
+  } catch (error: any) {
+    console.error(
+        'Error al crear la SDC:',
+        error
+    )
+
+    useUi.notify(
+        obtenerMensajeError(
+            error,
+            'No se pudo crear la solicitud de crédito.'
+        ),
+        'error'
+    )
+  } finally {
+    guardandoSdc.value = false
+  }
 }
 
-function generarPreviewCuotas() {
-  const pagos: any[] = []
+function construirPlanesSnapshot() {
+  return planesSeleccionados.value
+      .filter(
+          (plan) => !!plan.id_plan
+      )
+      .map((plan) => {
+        const cantidad = Number(
+            plan.cantidad || 1
+        )
+
+        const precioContado =
+            redondear(
+                plan.precio_contado
+                ?? 0
+            )
+
+        return {
+          cuerpo_carrito_compra_id:
+              Number(
+                  plan
+                      .cuerpo_carrito_compra_id
+              ),
+
+          articulo_id:
+              Number(plan.articulo_id),
+
+          id_plan:
+              Number(plan.id_plan),
+
+          nombre_articulo:
+              plan.nombre_articulo
+              ?? 'Artículo',
+
+          codigo_sistema:
+              plan.codigo_sistema
+              ?? null,
+
+          nombre_plan:
+              plan.nombre_plan
+              ?? 'Plan seleccionado',
+
+          cantidad,
+
+          precio_contado:
+          precioContado,
+
+          total_precio_contado:
+              redondear(
+                  plan.total_precio_contado
+                  ?? precioContado * cantidad
+              ),
+
+          prima_sugerida:
+              redondear(
+                  plan.prima_sugerida
+                  ?? 0
+              ),
+
+          prima_cliente:
+              redondear(
+                  plan.prima_cliente
+                  ?? 0
+              ),
+
+          saldo_financiar:
+              redondear(
+                  plan.saldo_financiar
+                  ?? 0
+              ),
+
+          plazo_meses:
+              Number(
+                  plan.plazo_meses
+                  ?? plan.cant_meses
+                  ?? 1
+              ),
+
+          cant_meses:
+              Number(
+                  plan.cant_meses
+                  ?? plan.plazo_meses
+                  ?? 1
+              ),
+
+          periodo_pago:
+              normalizarFrecuencia(
+                  plan.periodo_pago
+              ),
+
+          cantidad_cuotas:
+              Number(
+                  plan.cantidad_cuotas
+                  ?? 1
+              ),
+
+          cuota:
+              redondear(
+                  plan.cuota
+                  ?? 0
+              ),
+
+          total_credito:
+              redondear(
+                  plan.total_credito
+                  ?? 0
+              ),
+
+          interes_total:
+              redondear(
+                  plan.interes_total
+                  ?? 0
+              ),
+
+          tasa_interes_anual:
+              Number(
+                  plan.tasa_interes_anual
+                  ?? 0
+              ),
+
+          tipo_venta:
+              plan.tipo_venta
+              ?? null,
+
+          tipo_calculo:
+              plan.tipo_calculo
+              ?? null,
+        }
+      })
+}
+
+function generarPreviewCuotas():
+    GrupoCuotas[] {
+  const pagos: PagoCuota[] = []
 
   planesSeleccionados.value
-      .filter((plan) => !!plan.id_plan)
+      .filter(
+          (plan) => !!plan.id_plan
+      )
       .forEach((plan) => {
-        const totalCuotas = Number(plan.cantidad_cuotas || 0)
-        const cuota = Number(plan.cuota || 0)
-        const prima = Number(plan.prima_cliente || 0)
-        const periodo = String(plan.periodo_pago || 'MENSUAL').toUpperCase()
+        const totalCuotas = Number(
+            plan.cantidad_cuotas
+            ?? 0
+        )
 
-        const montoInicial = redondear(prima + cuota)
+        if (totalCuotas <= 0) {
+          return
+        }
+
+        const cuota = redondear(
+            plan.cuota
+            ?? 0
+        )
+
+        const prima = redondear(
+            plan.prima_cliente
+            ?? 0
+        )
+
+        const periodo =
+            normalizarFrecuencia(
+                plan.periodo_pago
+            ) as
+                | 'SEMANAL'
+                | 'QUINCENAL'
+                | 'MENSUAL'
 
         pagos.push({
-          key: `${plan.cuerpo_carrito_compra_id}-inicial`,
-          fecha: fechaPrimeraCuota.value,
-          articulo: plan.nombre_articulo,
-          concepto: 'Pago inicial',
-          detalle: prima > 0
-              ? `Prima L ${money(prima)} + cuota 1 / ${totalCuotas}`
-              : `Cuota 1 / ${totalCuotas}`,
-          monto: montoInicial,
-          tipo: 'INICIAL',
+          key:
+              `${plan.cuerpo_carrito_compra_id}-1`,
+
+          fecha_original:
+          fechaPrimeraCuota.value,
+
+          fecha:
+          fechaPrimeraCuota.value,
+
+          articulo:
+              plan.nombre_articulo
+              ?? 'Artículo',
+
+          concepto:
+              'Pago inicial',
+
+          detalle:
+              prima > 0
+                  ? `Prima L ${money(prima)} + cuota 1 / ${totalCuotas}`
+                  : `Cuota 1 / ${totalCuotas}`,
+
+          numero_cuota: 1,
+          total_cuotas: totalCuotas,
+
+          monto:
+              redondear(
+                  prima + cuota
+              ),
+
+          monto_prima:
+          prima,
+
+          monto_cuota:
+          cuota,
+
+          tipo:
+              'PAGO_INICIAL',
+
           periodo,
-          cuerpo_carrito_compra_id: plan.cuerpo_carrito_compra_id,
-          articulo_id: plan.articulo_id,
+
+          cuerpo_carrito_compra_id:
+              Number(
+                  plan
+                      .cuerpo_carrito_compra_id
+              ),
+
+          articulo_id:
+              Number(plan.articulo_id),
         })
 
-        for (let i = 2; i <= totalCuotas; i++) {
+        for (
+            let numeroCuota = 2;
+            numeroCuota <=
+            totalCuotas;
+            numeroCuota++
+        ) {
+          const fechaCalculada =
+              calcularFechaCuota(
+                  fechaPrimeraCuota.value,
+                  numeroCuota - 1,
+                  periodo
+              )
+
           pagos.push({
-            key: `${plan.cuerpo_carrito_compra_id}-${i}`,
-            fecha: calcularFechaCuota(fechaPrimeraCuota.value, i - 1, periodo),
-            articulo: plan.nombre_articulo,
-            concepto: `Cuota ${i} / ${totalCuotas}`,
-            detalle: periodo,
-            monto: cuota,
-            tipo: 'CUOTA',
+            key:
+                `${plan.cuerpo_carrito_compra_id}-${numeroCuota}`,
+
+            fecha_original:
+            fechaCalculada,
+
+            fecha:
+            fechaCalculada,
+
+            articulo:
+                plan.nombre_articulo
+                ?? 'Artículo',
+
+            concepto:
+                `Cuota ${numeroCuota} / ${totalCuotas}`,
+
+            detalle:
             periodo,
-            cuerpo_carrito_compra_id: plan.cuerpo_carrito_compra_id,
-            articulo_id: plan.articulo_id,
+
+            numero_cuota:
+            numeroCuota,
+
+            total_cuotas:
+            totalCuotas,
+
+            monto:
+            cuota,
+
+            monto_prima:
+                0,
+
+            monto_cuota:
+            cuota,
+
+            tipo:
+                'CUOTA',
+
+            periodo,
+
+            cuerpo_carrito_compra_id:
+                Number(
+                    plan
+                        .cuerpo_carrito_compra_id
+                ),
+
+            articulo_id:
+                Number(
+                    plan.articulo_id
+                ),
           })
         }
       })
 
-  return agruparPagosPorFecha(unirFechasCercanas(pagos))
+  return agruparPagosPorFecha(
+      unirFechasCercanas(
+          pagos
+      )
+  )
 }
 
-function calcularFechaCuota(fechaInicio: string, numero: number, periodo: string) {
-  const fecha = new Date(`${fechaInicio}T00:00:00`)
-
-  if (periodo === 'SEMANAL') fecha.setDate(fecha.getDate() + numero * 7)
-  else if (periodo === 'QUINCENAL') fecha.setDate(fecha.getDate() + numero * 15)
-  else fecha.setMonth(fecha.getMonth() + numero)
-
-  return fecha.toISOString().slice(0, 10)
+function obtenerCuotasPlanas() {
+  return previewCuotas.value.flatMap(
+      (grupo) => {
+        return grupo.pagos.map(
+            (pago) => {
+              return {
+                ...pago,
+                fecha:
+                grupo.fecha,
+              }
+            }
+        )
+      }
+  )
 }
 
-function planSeleccionadoPorItem(itemId: number) {
-  return planesSeleccionados.value.some((plan) => {
-    return Number(plan.cuerpo_carrito_compra_id) === Number(itemId)
-  })
-}
+function calcularFechaCuota(
+    fechaInicio: string,
+    numero: number,
+    periodo: string
+) {
+  const fecha = new Date(
+      `${fechaInicio}T00:00:00`
+  )
 
-function precioContadoItem(item: any) {
-  if (item && item.precio_actual && item.precio_actual.precio_contado) {
-    return Number(item.precio_actual.precio_contado || 0)
+  if (periodo === 'SEMANAL') {
+    fecha.setDate(
+        fecha.getDate() +
+        numero * 7
+    )
+  } else if (
+      periodo === 'QUINCENAL'
+  ) {
+    fecha.setDate(
+        fecha.getDate() +
+        numero * 15
+    )
+  } else {
+    fecha.setMonth(
+        fecha.getMonth() +
+        numero
+    )
   }
 
-  if (item && item.precio_seleccionado && item.precio_seleccionado.precio_contado) {
-    return Number(item.precio_seleccionado.precio_contado || 0)
+  return fecha
+      .toISOString()
+      .slice(0, 10)
+}
+
+function obtenerFrecuenciaSolicitud() {
+  const frecuencias = Array.from(
+      new Set(
+          planesSeleccionados.value
+              .filter(
+                  (plan) => !!plan.id_plan
+              )
+              .map((plan) => {
+                return normalizarFrecuencia(
+                    plan.periodo_pago
+                )
+              })
+              .filter(Boolean)
+      )
+  )
+
+  if (
+      frecuencias.length === 1
+  ) {
+    return frecuencias[0]
+  }
+
+  return 'MIXTO'
+}
+
+function normalizarFrecuencia(
+    value: any
+) {
+  const frecuencia = String(
+      value ?? ''
+  )
+      .trim()
+      .toUpperCase()
+
+  if (
+      frecuencia === 'SEMANAL' ||
+      frecuencia === 'QUINCENAL' ||
+      frecuencia === 'MENSUAL'
+  ) {
+    return frecuencia
+  }
+
+  return 'MENSUAL'
+}
+
+function planSeleccionadoPorItem(
+    itemId: number
+) {
+  return planesSeleccionados.value
+      .some((plan) => {
+        return Number(
+            plan
+                .cuerpo_carrito_compra_id
+        ) === Number(itemId)
+      })
+}
+
+function precioContadoItem(
+    item: any
+) {
+  if (
+      item?.precio_actual
+          ?.precio_contado != null
+  ) {
+    return Number(
+        item.precio_actual
+            .precio_contado
+        ?? 0
+    )
+  }
+
+  if (
+      item?.precio_seleccionado
+          ?.precio_contado != null
+  ) {
+    return Number(
+        item.precio_seleccionado
+            .precio_contado
+        ?? 0
+    )
   }
 
   return 0
 }
 
 function money(value: any) {
-  return Number(value || 0).toLocaleString('es-HN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
+  return Number(
+      value || 0
+  ).toLocaleString(
+      'es-HN',
+      {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }
+  )
 }
 
 function redondear(value: any) {
-  return Math.round(Number(value || 0) * 100) / 100
+  return Math.round(
+      Number(value || 0) * 100
+  ) / 100
 }
 
-function unirFechasCercanas(pagos: any[]) {
-  const ordenados = [...pagos].sort((a, b) => {
-    return new Date(a.fecha).getTime() - new Date(b.fecha).getTime()
-  })
+function unirFechasCercanas(
+    pagos: PagoCuota[]
+) {
+  const ordenados = [...pagos]
+      .sort((a, b) => {
+        return (
+            new Date(a.fecha)
+                .getTime() -
+            new Date(b.fecha)
+                .getTime()
+        )
+      })
 
   const fechasBase: string[] = []
 
   ordenados.forEach((pago) => {
-    const fechaPago = new Date(`${pago.fecha}T00:00:00`)
+    const fechaPago = new Date(
+        `${pago.fecha}T00:00:00`
+    )
 
-    const fechaCercana = fechasBase.find((fecha) => {
-      const fechaBase = new Date(`${fecha}T00:00:00`)
-      const diffDias = Math.abs(
-          (fechaPago.getTime() - fechaBase.getTime()) / (1000 * 60 * 60 * 24)
+    const fechaCercana =
+        fechasBase.find(
+            (fecha) => {
+              const fechaBase =
+                  new Date(
+                      `${fecha}T00:00:00`
+                  )
+
+              const diferencia =
+                  Math.abs(
+                      fechaPago.getTime() -
+                      fechaBase.getTime()
+                  )
+
+              const dias =
+                  diferencia /
+                  (
+                      1000 *
+                      60 *
+                      60 *
+                      24
+                  )
+
+              return dias <= 2
+            }
+        )
+
+    if (fechaCercana) {
+      pago.fecha =
+          fechaCercana
+    } else {
+      fechasBase.push(
+          pago.fecha
       )
-
-      return diffDias <= 2
-    })
-
-    if (fechaCercana) pago.fecha = fechaCercana
-    else fechasBase.push(pago.fecha)
+    }
   })
 
   return ordenados
 }
 
-function agruparPagosPorFecha(pagos: any[]) {
-  const grupos: any = {}
+function agruparPagosPorFecha(
+    pagos: PagoCuota[]
+): GrupoCuotas[] {
+  const grupos: Record<
+      string,
+      GrupoCuotas
+  > = {}
 
   pagos.forEach((pago) => {
     if (!grupos[pago.fecha]) {
@@ -1026,13 +2373,75 @@ function agruparPagosPorFecha(pagos: any[]) {
       }
     }
 
-    grupos[pago.fecha].pagos.push(pago)
-    grupos[pago.fecha].total += Number(pago.monto || 0)
+    grupos[pago.fecha]
+        .pagos
+        .push(pago)
+
+    grupos[pago.fecha].total =
+        redondear(
+            grupos[pago.fecha]
+                .total +
+            Number(pago.monto || 0)
+        )
   })
 
-  return Object.values(grupos).sort((a: any, b: any) => {
-    return new Date(a.fecha).getTime() - new Date(b.fecha).getTime()
-  })
+  return Object
+      .values(grupos)
+      .sort((a, b) => {
+        return (
+            new Date(a.fecha)
+                .getTime() -
+            new Date(b.fecha)
+                .getTime()
+        )
+      })
+}
+
+function cerrarFlujoSecundario() {
+  dialogFirma.value = false
+  dialogTerminos.value = false
+  dialogReferencias.value = false
+  dialogCuotas.value = false
+
+  referenciasSeleccionadas.value = []
+  terminosAceptados.value = null
+  payloadFirma.value = null
+}
+
+function obtenerMensajeError(
+    error: any,
+    fallback: string
+) {
+  const erroresValidacion =
+      error?.response?.data
+          ?.errors
+
+  if (
+      erroresValidacion &&
+      typeof erroresValidacion ===
+      'object'
+  ) {
+    const primerError =
+        Object.values(
+            erroresValidacion
+        )
+            .flat()
+            .find(Boolean)
+
+    if (primerError) {
+      return String(
+          primerError
+      )
+    }
+  }
+
+  return (
+      error?.response?.data
+          ?.message
+      ?? error?.data?.message
+      ?? error?.message
+      ?? fallback
+  )
 }
 </script>
 

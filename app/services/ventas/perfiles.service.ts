@@ -15,6 +15,8 @@ export const PerfilesService = () =>{
 
     const getPerfil = async (id: number): Promise<ClienteType> =>{
         const url = VentasRoutes.clientes_id;
+        console.log("Cargando perfil:", id)
+        console.trace("Origen de getPerfil")
         // @ts-ignore
         const {data} = await $api.get<DataClienteById>(url(id))
         return  data.cliente

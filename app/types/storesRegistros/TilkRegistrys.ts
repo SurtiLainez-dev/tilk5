@@ -11,6 +11,7 @@ import {MotocicletaResponse} from "@apptypes/response/inventario/MotocicletaResp
 import {VentaResponse} from "@apptypes/response/ventas/VentasReponse";
 import {InventarioResponse} from "@app/services/ventas/inventario.service";
 import {Tk2PrecioArticuloResponse} from "@apptypes/api/inventario/ArticuloType";
+import {SdcResponse} from "@apptypes/response/ventas/SdcResponse";
 export type TilkRegistrys = {
     perfiles:{
         payload: null,
@@ -52,10 +53,15 @@ export type TilkRegistrys = {
         payload:{id:string},
         response: VentaResponse
     },
+    venta_nueva_from_sdc_and_perfil:{
+        payload:{id_cliente:string, id_sdc:string, token: string},
+        response: SdcResponse
+    }
     inventario_precio_articulo:{
         payload:{id: string},
         response: Tk2PrecioArticuloResponse
-    }
+    },
+
 }
 
 export type TilkPestanaStoreKey = keyof TilkRegistrys

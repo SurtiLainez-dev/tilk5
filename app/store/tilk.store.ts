@@ -9,6 +9,7 @@ import {MotocicletaService} from "~/services/ventas/motocicleta.service";
 import {VentasService} from "~/services/ventas/ventas.service";
 import {InventarioResponse} from "~/services/ventas/inventario.service";
 import {useInventarioStore} from "~/store/inventario.store";
+import {SdcV2Service} from "~/services/ventas/sdc.service";
 
 type TilkTabState<T> = {
     data: T | null;
@@ -99,7 +100,8 @@ export const useTilkPestanasStore = defineStore("tilk_p_s", {
                     inventario_moto: (p) => MotocicletaService().getDataMotocicleta(p.id),
                     inventario: () => useInventarioStore().getInventario(),
                     inventario_precio_articulo: (p) => useInventarioStore().getPrecioArticulo(p.id),
-                    venta_id: (p) => VentasService().getVenta(p.id)
+                    venta_id: (p) => VentasService().getVenta(p.id),
+                    venta_nueva_from_sdc_and_perfil: (p:{id_cliente:string, id_sdc:string, token:string}) => SdcV2Service().cargarSdcToVenta(p.id_cliente, p.id_sdc, p.token)
                 };
                 st.data = await handlers[key](payload as any);
                 st.loaded = true;

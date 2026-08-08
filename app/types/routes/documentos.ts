@@ -12,6 +12,9 @@ export const DocumentosRoutes = {
         return `${doc}/print_ajuste_cuenta/usuario=${parms.usuario}/ajuste=${cod}/${parms.token}`
     },
     pdf_cajas_recibo_anticipo:(params:documentosReqType, cod:string)=>{
-        return `/${doc}/cajas/recibo_anticipo/usuario=${params.usuario}/recibo=${cod}/${params.token}`
+        return `${doc}/cajas/recibo_anticipo/usuario=${params.usuario}/recibo=${cod}/${params.token}`
+    },
+    pdf_sdc:(params:documentosReqType, cod:string)=>{
+        return `/${doc}/ventas/solicitud_credito/2.0/usuario=${params.usuario}/solicitud=${cod}/${params.token}`
     }
 }

@@ -210,6 +210,8 @@ const openCliente = (item: any) => {
     title: `${item.nombres} ${item.apellidos}`,
     icon: "mdi-account",
     params: { clienteId: item.slug },
+    forceNew: true,
+    focus: true,
   });
 };
 </script>

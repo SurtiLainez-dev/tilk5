@@ -748,7 +748,7 @@ const newTabMoto = () => {
    PDF-LIB
 ============================ */
 
-const PDF_TEMPLATE = "/pdfs/TRASPASO.pdf"
+const PDF_TEMPLATE = "/pdfs/TRASPASOV2.pdf"
 
 function safe(value: any): string {
   if (value === null || value === undefined) return ""
@@ -781,7 +781,7 @@ function formatPdfDate(value?: string | null) {
 
 async function generarPDFConDatos(traspaso: any) {
   const existingPdfBytes = await fetch(PDF_TEMPLATE).then(res => {
-    if (!res.ok) throw new Error("No se encontró el PDF base en /public/pdfs/TRASPASO.pdf")
+    if (!res.ok) throw new Error("No se encontró el PDF base en /public/pdfs/TRASPASOV2.pdf")
     return res.arrayBuffer()
   })
 
@@ -815,15 +815,6 @@ async function generarPDFConDatos(traspaso: any) {
     })
   }
 
-  const check = (page: any, x: number, y: number) => {
-    page.drawText("X", {
-      x,
-      y,
-      size: 10,
-      font: fontBold,
-      color: black
-    })
-  }
 
   const cliente = traspaso?.venta?.cliente || {}
   const moto = traspaso?.motocicleta || {}
@@ -854,31 +845,36 @@ async function generarPDFConDatos(traspaso: any) {
   const departamento = safe(coloniaObj?.ciudade?.municipio?.departamento?.nombre)
 
   /* Página 1 - IP-800 / Datos persona natural */
-  check(page1, 39, 510) // Registro
 
-  draw(page1, nombre.primerNombre +' '+ nombre.segundoNombre +' ' + nombre.primerApellido+ ' ' + nombre.segundoApellido, 635, 1890, 40)
-  draw(page1, cliente.identidad, 1000, 1800, 40)
-  draw(page1, departamento, 950, 1747, 40)
-  draw(page1, municipio, 1770, 1747, 40)
-  draw(page1, ciudad+' - '+colonia, 925, 1700, 28)
-  draw(page1, ciudad+' - '+colonia, 925, 1700, 28)
-  draw(page1, ' + '+telefono, 770, 1600, 40)
-  draw(page1, email, 680, 1557, 40)
+  draw(page1, 'JOSEFINA LAINEZ SANDOVAL', 233, 672, 9)
+  draw(page1, '0607 1965 00422', 233, 658, 9)
+  draw(page1, 'COLON', 292, 636, 7)
+  draw(page1, 'TRUJILLO', 434, 636, 7)
+  draw(page1, 'TRUJILLO - LOS ARCOS', 295, 624, 7)
+  draw(page1, ' +504 97943330 ', 260, 600, 7)
+  draw(page1, 'jose_lainez@grupolainez.com', 230, 588, 7)
 
   //motoccieltas
-  console.log("moto")
-  console.log(moto)
-  draw(page1, moto.placa, 650, 2244, 40)
-  draw(page1, moto.remision_articulo.articulo.modelo, 650, 2194, 25)
-  draw(page1, moto.remision_articulo.articulo.marca.nombre, 650, 2150, 25)
-  draw(page1, moto.remision_articulo.articulo.sub_familia_articulo.nombre, 650, 2100, 25)
-  draw(page1, moto.anio, 1200, 2244, 40)
-  draw(page1, moto.color, 1200, 2194, 30)
-  draw(page1, moto.cilindraje, 1200, 2150, 40)
-  draw(page1, moto.chasis, 1955, 2244, 30)
-  draw(page1, moto.motor, 1955, 2194, 30)
-  draw(page1, moto.chasis, 1955, 2150, 30)
-  draw(page1, 'L. '+venta.factura_ventas[0].total, 1955, 2100, 30)
+  draw(page1, moto.placa, 135, 555, 9)
+  draw(page1, moto.remision_articulo.articulo.modelo, 135, 543, 8)
+  draw(page1, moto.remision_articulo.articulo.marca.nombre, 135, 531, 8)
+  draw(page1, moto.remision_articulo.articulo.sub_familia_articulo.nombre, 135, 515, 8)
+  draw(page1, moto.anio, 290, 555, 9)
+  draw(page1, moto.color, 290, 543, 9)
+  draw(page1, moto.cilindraje, 290, 531, 9)
+  draw(page1, 'Gasolina', 290, 515, 9)
+  draw(page1, moto.chasis, 482, 557, 7)
+  draw(page1, moto.motor, 482, 545, 7)
+  draw(page1, moto.chasis, 482, 533, 7)
+  draw(page1, 'L. '+venta.factura_ventas[0].total, 482, 515, 8)
+
+  draw(page1, nombre.primerNombre +' '+ nombre.segundoNombre +' ' + nombre.primerApellido+ ' ' + nombre.segundoApellido, 233, 476, 9)
+  draw(page1, cliente.identidad, 233, 462, 9)
+  draw(page1, departamento, 292, 442, 7)
+  draw(page1, municipio, 453, 442, 7)
+  draw(page1, ciudad+' - '+colonia, 300, 430, 7)
+  draw(page1, ' + '+telefono, 260, 406, 7)
+  draw(page1, email, 230, 394, 7)
 
   // draw(page1, nombre.primerApellido, 150, 442, 8)
   // draw(page1, nombre.segundoApellido, 415, 442, 8)
@@ -900,7 +896,7 @@ async function generarPDFConDatos(traspaso: any) {
   // draw(page1, email, 150, 351, 8)
 
   /* Extra pequeño en margen del formulario */
-  // draw(page1, `Venta: ${safe(venta.cod)}`, 455, 95, 7)
+  // draw(page1, `Venta: ${safe(venta.sdc)}`, 455, 95, 7)
   // draw(page1, `Moto: ${safe(moto.placa)} / ${safe(moto.chasis)}`, 455, 83, 7)
   //
   // /* Página 2 - autorización */

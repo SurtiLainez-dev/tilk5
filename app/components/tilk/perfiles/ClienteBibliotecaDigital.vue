@@ -581,7 +581,7 @@ import { computed, ref } from 'vue'
 import { useDisplay } from 'vuetify'
 
 import { useTabsStore } from '@/store/tabs.store'
-import { useUiStore } from '@/store/ui'
+import { useUiStore } from '~/store/ui'
 import { usePerfil } from '@/composables/ventas/perfiles/usePerfil'
 
 import type {
@@ -845,9 +845,7 @@ const abrirDocumento = async (
 /**
  * Solicita la URL firmada del documento.
  */
-const cargarUrlFirmada = async (
-    doc: PerfilDocumentoType
-): Promise<void> => {
+const cargarUrlFirmada = async (doc: PerfilDocumentoType): Promise<void> => {
   if (!doc.url) {
     errorDocumento.value =
         'El documento no contiene una ruta válida.'

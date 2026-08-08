@@ -16,11 +16,11 @@ export function useGoInOrNew() {
     const router = useRouter();
     const tabs = useTabsStore();
 
-    function goInOrNew(event: MouseEvent | null | undefined, opts: GoInOrNewOptions) {
-        const focus = opts?.focus ?? true;
+    async function goInOrNew(event: MouseEvent | null | undefined, opts: GoInOrNewOptions) {
+        const focus = opts.focus ?? true;
 
         const isNew =
-            !!opts?.forceNew ||
+            !!opts.forceNew ||
             !!event?.ctrlKey ||
             !!event?.metaKey ||
             event?.button === 1;
@@ -33,21 +33,33 @@ export function useGoInOrNew() {
                     icon: opts.icon,
                     keepAlive: true,
                     closable: true,
-                    params: { ...(opts.params ?? {}), path: opts.path },
+                    params: {
+                        ...(opts.params ?? {}),
+                        path: opts.path
+                    }
                 },
-                { focus }
+                { focus: false }
             );
 
-            router.push({ path: opts.path });
+            if (focus) tabs.setActive(newTabId);
+
+            await router.push({ path: opts.path });
+
             return newTabId;
         }
 
         const currentTabId = tabs.activeId;
-        if (currentTabId) tabs.setTabPath(currentTabId, opts.path);
 
-        router.push({ path: opts.path });
+        if (currentTabId) {
+            tabs.setTabPath(currentTabId, opts.path);
+        }
+
+        await router.push({ path: opts.path });
+
         return currentTabId;
     }
 
-    return { goInOrNew };
+    return {
+        goInOrNew
+    };
 }

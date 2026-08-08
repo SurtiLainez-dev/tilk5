@@ -505,7 +505,7 @@ watchEffect(() => {
 const headers = [
   { title: "Pago/Tipo", key: "tipo_pago", width: 120 },
   { title: "Naturaleza", key: "naturaleza", width: 130 },
-  { title: "Vinculado la Cuenta", key: "pago_contrato.venta.cod", width: 140 },
+  { title: "Vinculado la Cuenta", key: "pago_contrato.venta.sdc", width: 140 },
   { title: "Total", key: "total", align: "end", width: 140 },
 ];
 const headersCuerpo = [

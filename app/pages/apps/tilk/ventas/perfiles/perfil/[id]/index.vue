@@ -95,8 +95,8 @@
             @agregar-carrito-existente="agregarArticuloCarritoExistente"
         />
 
-        <v-card v-if="active === 'sdc'" class="pa-4 rounded-xl">
-          SDC del cliente
+        <v-card v-if="active === 'sdc'" variant="flat" class="pa-4 pa-md-6">
+          <ClienteSdc :cliente-id="perfil.slug" :solicitudes="perfil?.solicitudes_credito || []"/>
         </v-card>
 
         <v-card v-if="active === 'ventas'" class="pa-4 rounded-xl">
@@ -165,9 +165,10 @@ import ClienteInventario from "~/components/tilk/perfiles/ClienteInventario.vue"
 import ClienteCarritosCompra from "~/components/tilk/perfiles/ClienteCarritosCompra.vue";
 import ClientePrecalificaciones from "~/components/tilk/perfiles/ClientePrecalificaciones.vue";
 
-import { useTabsStore } from "@/store/tabs.store";
-import { useTilkPestanasStore } from "@/store/tilk.store";
+import { useTabsStore } from "~/store/tabs.store";
+import { useTilkPestanasStore } from "~/store/tilk.store";
 import { useUiStore } from "~/store/ui";
+import ClienteSdc from "~/components/tilk/perfiles/ClienteSdc.vue";
 
 type ActiveTab =
     | "info"
@@ -226,13 +227,13 @@ const extraNavItems = computed(() => {
   return navItems.value.slice(maxVisibleItems.value);
 });
 
-const tabId = computed(() => tabs.activeId);
-const id = computed(() => String(route.params.id || ""));
+const tabId = ref(String(tabs.activeId || ""))
+const id = ref(String(route.params.id || ""))
 
 const payload = computed(() => ({
   id: id.value,
-  reload: reloadPerfilKey.value,
-}));
+  reload: reloadPerfilKey.value
+}))
 
 const st = computed(() => {
   return tilk.getState(tabId.value, "perfiles_id", payload.value);
@@ -258,17 +259,28 @@ const recargarPerfil = async () => {
   agendaKey.value++;
 };
 
-watchEffect(() => {
-  if (!tabId.value) return;
-  if (!id.value) return;
+const esTabActivo = computed(() => tabs.activeId === tabId.value)
 
-  tilk.fetchData(tabId.value, "perfiles_id", payload.value);
+const cargarPerfil = async (force = false) => {
+  if (!tabId.value || !id.value) return;
+  await tilk.fetchData(tabId.value, "perfiles_id", payload.value, { force });
+};
+
+onMounted(async () => {
+  await cargarPerfil();
 });
+
+// onActivated(async () => {
+//   if (tabs.activeId !== tabId.value) return;
+//   await cargarPerfil();
+// });
 
 watch(
     () => perfil.value?.slug,
     async (slug) => {
       if (!slug) return;
+
+      // await cargarPerfil();
       await getCarrtioCompra();
     },
     { immediate: true }
@@ -284,10 +296,6 @@ watchEffect(() => {
     tabs.updateTitle(tabId.value, title);
   }
 });
-
-function regresarPerfiles() {
-  router.push("/apps/tilk/ventas/perfiles");
-}
 
 async function crearCarritoNuevoConArticulo(payload: any) {
   try {

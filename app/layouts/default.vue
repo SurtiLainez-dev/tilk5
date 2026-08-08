@@ -7,6 +7,7 @@
     <ContabilidadSide :tab-id="activeTab.id" v-if="activeTab?.appKey === 'contabilidad'" />
     <DireccionesSide :tab-id="activeTab.id" v-if="activeTab?.appKey === 'direcciones'" />
     <SacSide :tab-id="activeTab.id" v-if="activeTab?.appKey === 'sac'"/>
+    <SideGenerico :tab-id="activeTab.id" v-if="activeTab?.appKey === 'facturacion'"/>
     <!--    <TKApp :tab-id="activeTab.id" v-if="activeTab?.appKey === 'tk'"/>-->
 
     <v-main class="main-layout">
@@ -81,6 +82,8 @@ import DireccionesSide from "@/components/layouts/Sides/DireccionesSide.vue";
 import TKApp from "~/pages/apps/tk";
 import TKSides from "~/components/layouts/Sides/TKSides.vue";
 import SacSide from "~/components/layouts/Sides/SacSide.vue";
+import FacturacionApp from "~/pages/apps/facturacion.vue"
+import SideGenerico from "@app/components/layouts/Sides/SideGenerico.vue";
 
 
 const ventasStore = useVentasStore();
@@ -109,6 +112,7 @@ const resolverComponent = (appKey: string) => {
     case "contabilidad": return ContabilidadApp;
     case "direcciones": return DireccionesApp;
     case "tk": return TKApp;
+    case "facturacion": return FacturacionApp
     default: return WelcomeApp;
   }
 };
@@ -167,6 +171,7 @@ watch(
                                 t.appKey === "welcome" ? "/inicio" :
                                     t.appKey === "sac" ? "/apps/sac" :
                                         t.appKey === "notificaciones" ? "/apps/notificaciones":
+                                            t.appKey === "facturacion" ? "/apps/facturacion":
                                     "/inicio";
 
         tabsStore.setTabPath(t.id, init);
