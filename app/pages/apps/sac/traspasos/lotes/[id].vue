@@ -346,7 +346,7 @@ async function generarTradicionDominio(traspaso: any) {
 
 async function generarPDFConDatos(traspaso: any) {
   const existingPdfBytes = await fetch(PDF_TEMPLATE).then(res => {
-    if (!res.ok) throw new Error("No se encontró el PDF base en /public/pdfs/TRASPASOV2.pdf")
+    if (!res.ok) throw new Error('No se encontró el PDF base en /public/pdfs/TRASPASOV2.pdf')
     return res.arrayBuffer()
   })
 
@@ -354,10 +354,7 @@ async function generarPDFConDatos(traspaso: any) {
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
 
-  const pages = pdfDoc.getPages()
-  const page1 = pages[0]
-  const page2 = pages[1] || pages[0]
-
+  const page1 = pdfDoc.getPages()[0]
   const black = rgb(0, 0, 0)
 
   const draw = (
@@ -368,7 +365,7 @@ async function generarPDFConDatos(traspaso: any) {
       size = 8,
       bold = false
   ) => {
-    const value = safe(text)
+    const value = cleanPdfText(text)
     if (!value) return
 
     page.drawText(value, {
@@ -383,33 +380,14 @@ async function generarPDFConDatos(traspaso: any) {
 
   const cliente = traspaso?.venta?.cliente || {}
   const moto = traspaso?.motocicleta || {}
-  const venta = traspaso?.venta || {}
 
   const nombreCliente = `${safe(cliente.nombres)} ${safe(cliente.apellidos)}`.trim()
   const nombreSolicitante = safe(traspaso?.nombre_solicitante) || nombreCliente
   const nombre = splitNombreCompleto(nombreSolicitante)
 
-  const identidad =
-      safe(cliente.identidad) ||
-      safe(traspaso?.identidad) ||
-      safe(venta?.cliente?.identidad)
-
-  const fechaNac = formatPdfDate(cliente.fecha_nacimiento)
-
   const telefono = `${safe(traspaso?.area_telefonica)} ${safe(traspaso?.num_telefono)}`.trim()
   const email = safe(traspaso?.email) || safe(cliente.email)
-
-  const coloniaObj = traspaso?.colonia || null
-
-  const colonia = safe(coloniaObj?.nombre)
-
-  const ciudad = safe(coloniaObj?.ciudade?.nombres)
-
-  const municipio = safe(coloniaObj?.ciudade?.municipio?.nombre)
-
-  const departamento = safe(coloniaObj?.ciudade?.municipio?.departamento?.nombre)
-
-  /* Página 1 - IP-800 / Datos persona natural */
+  const dir = getDireccionParts(traspaso)
 
   draw(page1, 'JOSEFINA LAINEZ SANDOVAL', 233, 672, 9)
   draw(page1, '0607 1965 00422', 233, 658, 9)
@@ -419,66 +397,27 @@ async function generarPDFConDatos(traspaso: any) {
   draw(page1, ' +504 97943330 ', 260, 600, 7)
   draw(page1, 'jose_lainez@grupolainez.com', 230, 588, 7)
 
-  //motoccieltas
   draw(page1, moto.placa, 135, 555, 9)
-  draw(page1, moto.remision_articulo.articulo.modelo, 135, 543, 8)
-  draw(page1, moto.remision_articulo.articulo.marca.nombre, 135, 531, 8)
-  draw(page1, moto.remision_articulo.articulo.sub_familia_articulo.nombre, 135, 515, 8)
+  draw(page1, getMotoModelo(traspaso), 135, 543, 8)
+  draw(page1, getMotoMarca(traspaso), 135, 531, 8)
+  draw(page1, getMotoTipo(traspaso), 135, 515, 8)
   draw(page1, moto.anio, 290, 555, 9)
   draw(page1, moto.color, 290, 543, 9)
   draw(page1, moto.cilindraje, 290, 531, 9)
-  draw(page1, 'Gasolina', 290, 515, 9)
   draw(page1, moto.chasis, 482, 557, 7)
   draw(page1, moto.motor, 482, 545, 7)
   draw(page1, moto.chasis, 482, 533, 7)
-  draw(page1, 'L. '+venta.factura_ventas[0].total, 482, 515, 8)
+  draw(page1, `L. ${safe(getFacturaTotal(traspaso))}`, 482, 515, 8)
 
-  draw(page1, nombre.primerNombre +' '+ nombre.segundoNombre +' ' + nombre.primerApellido+ ' ' + nombre.segundoApellido, 233, 476, 9)
+  draw(page1, `${nombre.primerNombre} ${nombre.segundoNombre} ${nombre.primerApellido} ${nombre.segundoApellido}`, 233, 476, 9)
   draw(page1, cliente.identidad, 233, 462, 9)
-  draw(page1, departamento, 292, 442, 7)
-  draw(page1, municipio, 453, 442, 7)
-  draw(page1, ciudad+' - '+colonia, 300, 430, 7)
-  draw(page1, ' + '+telefono, 260, 406, 7)
+  draw(page1, dir.departamento, 292, 442, 7)
+  draw(page1, dir.municipio, 453, 442, 7)
+  draw(page1, `${dir.ciudad} - ${dir.colonia}`, 300, 430, 7)
+  draw(page1, `+${telefono}`, 260, 406, 7)
   draw(page1, email, 230, 394, 7)
 
-  // draw(page1, nombre.primerApellido, 150, 442, 8)
-  // draw(page1, nombre.segundoApellido, 415, 442, 8)
-  //
-  // draw(page1, identidad, 150, 429, 8)
-  //
-  // draw(page1, fechaNac.dia, 150, 416, 8)
-  // draw(page1, fechaNac.mes, 220, 416, 8)
-  // draw(page1, fechaNac.anio, 330, 416, 8)
-  //
-  // draw(page1, departamento, 150, 403, 8)
-  // draw(page1, municipio, 415, 403, 8)
-  //
-  // draw(page1, barrio, 150, 390, 8)
-  // draw(page1, casa, 150, 377, 8)
-  // draw(page1, calle, 415, 377, 8)
-  //
-  // draw(page1, telefono, 150, 364, 8)
-  // draw(page1, email, 150, 351, 8)
-
-  /* Extra pequeño en margen del formulario */
-  // draw(page1, `Venta: ${safe(venta.sdc)}`, 455, 95, 7)
-  // draw(page1, `Moto: ${safe(moto.placa)} / ${safe(moto.chasis)}`, 455, 83, 7)
-  //
-  // /* Página 2 - autorización */
-  // draw(page2, "SURTIDORA LAINEZ", 175, 560, 9, true)
-  // draw(page2, nombreSolicitante, 95, 430, 8)
-  // draw(page2, identidad, 95, 410, 8)
-  // draw(page2, departamento, 265, 385, 8)
-  // draw(page2, municipio, 425, 385, 8)
-  // draw(page2, barrio, 265, 372, 8)
-  // draw(page2, casa, 265, 359, 8)
-  // draw(page2, calle, 425, 359, 8)
-  // draw(page2, telefono, 95, 346, 8)
-  // draw(page2, email, 95, 333, 8)
-
-  const pdfBytes = await pdfDoc.save()
-
-  return pdfBytes
+  return await pdfDoc.save()
 }
 
 /* ============================
