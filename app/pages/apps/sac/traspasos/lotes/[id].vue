@@ -240,7 +240,7 @@ const pdfLoadingId = ref<number | null>(null)
 const wordLoadingId = ref<number | null>(null)
 const generandoLote = ref(false)
 
-const PDF_TEMPLATE = '/pdfs/TRASPASO.pdf'
+const PDF_TEMPLATE = '/pdfs/TRASPASOV2.pdf'
 const WORD_AUTENTICA_TEMPLATE = '/docs/FORMATO_DE_AUTENTICAS_2025.docx'
 
 onMounted(async () => {
