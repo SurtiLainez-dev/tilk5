@@ -110,12 +110,15 @@
 
         <v-col cols="12" md="4">
           <v-text-field
-              :model-value="money(cuotaCalculada)"
+              v-model.number="form.cuota"
               label="Valor de cada cuota"
+              type="number"
+              min="0"
+              step="0.01"
               prefix="L"
               variant="outlined"
               density="comfortable"
-              readonly
+              :error-messages="errors.cuota"
           />
         </v-col>
 
@@ -251,6 +254,7 @@ const form = reactive({
   nombre: 'Cuotas niveladas',
   precio_final: 0,
   prima: 0,
+  cuota: 0,
   plazo_meses: 2,
   frecuencia: 'MENSUAL' as FrecuenciaPago,
   fecha_fin: null as string | null,
@@ -264,6 +268,7 @@ const errors = reactive({
   precio_final: '',
   prima: '',
   plazo_meses: '',
+  cuota: '',
 })
 
 const precioContadoBase = computed(() => Number(props.precio?.precio_contado || 0))
@@ -279,21 +284,16 @@ const frecuenciaLabel = computed(() => {
 })
 
 const cantidadCuotasCalculada = computed(() => {
-  const meses = Number(form.plazo_meses || 0)
+  const monto = Number(montoAFinanciar.value || 0)
+  const cuota = Number(form.cuota || 0)
 
-  if (meses <= 0) return 0
-  if (form.frecuencia === 'SEMANAL') return meses * 4
-  if (form.frecuencia === 'QUINCENAL') return meses * 2
+  if (monto <= 0 || cuota <= 0) return 0
 
-  return meses
+  return Math.ceil(monto / cuota)
 })
 
 const cuotaCalculada = computed(() => {
-  const cuotas = Number(cantidadCuotasCalculada.value || 0)
-
-  if (cuotas <= 0) return 0
-
-  return redondear(montoAFinanciar.value / cuotas)
+  return redondear(Number(form.cuota || 0))
 })
 
 const simulacionPagos = computed(() => {
@@ -333,17 +333,21 @@ const simulacionPagos = computed(() => {
   for (let i = 1; i <= totalPagos; i++) {
     const fecha = sumarFecha(inicio, i, form.frecuencia)
 
-    saldo = redondear(saldo - cuota)
+    const pago = redondear(
+        Math.min(cuota, saldo)
+    )
 
-    if (i === totalPagos) saldo = 0
+    saldo = redondear(
+        Math.max(saldo - pago, 0)
+    )
 
     rows.push({
       key: `cuota-${i}`,
       numero: i,
       fecha: formatDateDisplay(fecha),
       concepto: 'Cuota',
-      pago: cuota,
-      saldo: Math.max(saldo, 0),
+      pago,
+      saldo,
     })
   }
 
@@ -362,6 +366,7 @@ function resetForm() {
   form.nombre = 'Cuotas niveladas'
   form.precio_final = precioContadoBase.value
   form.prima = 0
+  form.cuota = 0
   form.plazo_meses = 2
   form.frecuencia = 'MENSUAL'
   form.fecha_fin = null
@@ -454,6 +459,19 @@ function validar() {
 
   if (cantidadCuotasCalculada.value <= 1) {
     errors.plazo_meses = 'Debe generar al menos 2 cuotas.'
+    ok = false
+  }
+
+  if (Number(form.cuota || 0) <= 0) {
+    errors.cuota = 'El valor de la cuota debe ser mayor a 0.'
+    ok = false
+  }
+
+  if (
+      Number(form.cuota || 0) >
+      Number(montoAFinanciar.value || 0)
+  ) {
+    errors.cuota = 'La cuota no puede ser mayor al monto a financiar.'
     ok = false
   }
 
