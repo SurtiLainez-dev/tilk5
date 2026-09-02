@@ -71,14 +71,12 @@ export const SdcV2Service = () => {
             throw error
         }
     }
-
     const crearSolicitudCredito = async (payload: CrearSolicitudCreditoPayload) => {
         // @ts-ignore
         const response = await $api.post(VentasRoutes.sdc, payload)
 
         return response.data
     }
-
     const obtenerSdcPorCodigo = async (codigo: string): Promise<SdcDetalleResponse> => {
         try {
             // @ts-ignore
@@ -93,7 +91,6 @@ export const SdcV2Service = () => {
             throw error
         }
     }
-
     const guardarDecisionSdc = async (codigo: string, payload: any) => {
         try {
             // @ts-ignore
@@ -145,7 +142,6 @@ export const SdcV2Service = () => {
 
         return response.data
     }
-
     const cargarSdcToVenta = async (id_cliente: string, id_sdc: string, token:string):Promise<SdcResponse> =>{
         // @ts-ignore
         const {data} = await $api.get(`${VentasRoutes.sdc}/${encodeURIComponent(id_sdc)}/cliente/${id_cliente}`,{
@@ -157,7 +153,15 @@ export const SdcV2Service = () => {
         console.log(data.data)
         return data.data;
     }
+    const generarVentaSdc = async (codigo: string, cliente: string, formData: FormData): Promise<any> => {
+        // @ts-ignore
+        const { data } = await $api.post(
+            `${VentasRoutes.sdc}/venta/${encodeURIComponent(codigo)}/cliente/${encodeURIComponent(cliente)}`,
+            formData
+        )
 
+        return data
+    }
     return {
         crearSolicitudCredito,
         obtenerSdcPendientes,
@@ -166,7 +170,8 @@ export const SdcV2Service = () => {
         agregarComentarioSdc,
         reenviarRevision,
         cargarSdcToVenta,
-        printSdc
+        printSdc,
+        generarVentaSdc
     }
 }
 

@@ -13,6 +13,7 @@ export const VentasRoutes = {
         return `ventas/search?search=${s}`;
     },
     venta_id: (id: string)=>{return `cuentas/ventas/${id}`},
+    venta_papeleo: "venta/cerrar-papeleo",
     clientes: "clientes",
     perfil_nuevo:"perfil_cliente/2.0",
     clientes_id:(id: number | string)=>{

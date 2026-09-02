@@ -16,5 +16,6 @@ export const DocumentosRoutes = {
     },
     pdf_sdc:(params:documentosReqType, cod:string)=>{
         return `/${doc}/ventas/solicitud_credito/2.0/usuario=${params.usuario}/solicitud=${cod}/${params.token}`
-    }
+    },
+    pdf_ventas: 'documentos/v2/url/'
 }

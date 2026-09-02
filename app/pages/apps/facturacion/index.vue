@@ -20,7 +20,6 @@
 
             <div class="module-text">
               <h3>SDC</h3>
-              <p>Solicitudes de crédito</p>
             </div>
 
             <v-icon class="arrow-icon">
@@ -31,8 +30,44 @@
           <v-expand-transition>
             <div v-if="openMenu === 'sdc'" class="submenu-list">
               <button @click="goTo('/apps/facturacion/sdc/pendientes')">
-                <v-icon>mdi-file-clock-outline</v-icon>
+                <v-icon>mdi-point-of-sale</v-icon>
                 <span>SDC Pendientes</span>
+              </button>
+
+<!--              <button @click="goTo('/apps/contabilidad/cuentas/ajustes')">-->
+<!--                <v-icon>mdi-timer-sand</v-icon>-->
+<!--                <span>mdi-file-document-multiple-outline</span>-->
+<!--              </button>-->
+
+<!--              <button >-->
+<!--                <v-icon>mdi-file-search-outline</v-icon>-->
+<!--                <span>Busqueda Profunda</span>-->
+<!--              </button>-->
+            </div>
+          </v-expand-transition>
+        </v-card>
+      </v-col>
+      <v-col cols="12" sm="6" md="4" lg="3">
+        <v-card class="module-card" elevation="0">
+          <div class="module-content" @click="toggleMenu('ventas')">
+            <div class="module-icon">
+              <v-icon size="32">mdi-tune-variant</v-icon>
+            </div>
+
+            <div class="module-text">
+              <h3>Ventas</h3>
+            </div>
+
+            <v-icon class="arrow-icon">
+              {{ openMenu === 'ventas' ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
+            </v-icon>
+          </div>
+
+          <v-expand-transition>
+            <div v-if="openMenu === 'ventas'" class="submenu-list">
+              <button @click="goTo('/apps/facturacion/ventas/cola')">
+                <v-icon>mdi-receipt-text-clock-outline</v-icon>
+                <span>Ventas en cola</span>
               </button>
 
 <!--              <button @click="goTo('/apps/contabilidad/cuentas/ajustes')">-->

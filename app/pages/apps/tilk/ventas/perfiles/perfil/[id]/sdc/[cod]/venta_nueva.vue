@@ -629,10 +629,7 @@
               <div class="resumen-item">
                 <span>Frecuencia de pago</span>
                 <strong>
-                  {{
-                    datos.solicitud.frecuencia_pago ||
-                    "No definida"
-                  }}
+                  <pre>{{datos.solicitud.frecuencia_pago}}</pre>
                 </strong>
               </div>
 
@@ -888,6 +885,8 @@ import { useRoute } from "vue-router"
 import { useTabsStore } from "~/store/tabs.store"
 import { useTilkPestanasStore } from "~/store/tilk.store"
 import { useUiStore } from "~/store/ui"
+import {SdcV2Service} from "~/services/ventas/sdc.service";
+
 
 type FotoSerieSeleccionada = {
   archivo: File
@@ -901,6 +900,7 @@ const route = useRoute()
 const tabs = useTabsStore()
 const tilk = useTilkPestanasStore()
 const ui = useUiStore()
+const { generarVentaSdc } = SdcV2Service()
 
 const tabId = String(tabs.activeId || "")
 const sdcCod = String(route.params.cod || "")
@@ -1031,10 +1031,8 @@ const articulosValidos = computed(() => {
             articulo.captura?.color || ""
         ).trim()
 
-        const tieneFoto =
-            !!articulo.foto_serie?.archivo
 
-        if (!serie || !color || !tieneFoto) {
+        if (!serie || !color) {
           return false
         }
 
@@ -1114,10 +1112,8 @@ function articuloCompleto(articulo: any) {
       articulo.captura?.color || ""
   ).trim()
 
-  const tieneFoto =
-      !!articulo.foto_serie?.archivo
 
-  if (!serie || !color || !tieneFoto) {
+  if (!serie || !color) {
     return false
   }
 
@@ -1227,10 +1223,7 @@ function completarCuotas() {
   panelActivo.value = "resumen"
 }
 
-function buscarMotocicleta(
-    articulo: any,
-    index: number
-) {
+function buscarMotocicleta(articulo: any, index: number) {
   console.log(
       "Buscar motocicleta",
       articulo,
@@ -1238,10 +1231,7 @@ function buscarMotocicleta(
   )
 }
 
-function buscarArticuloConSerie(
-    articulo: any,
-    index: number
-) {
+function buscarArticuloConSerie(articulo: any, index: number) {
   console.log(
       "Buscar artículo con serie",
       articulo,
@@ -1249,9 +1239,7 @@ function buscarArticuloConSerie(
   )
 }
 
-function quitarArticuloSeleccionado(
-    articulo: any
-) {
+function quitarArticuloSeleccionado(articulo: any) {
   articulo.inventario_seleccionado = null
   articulo.captura.serie_fabricante = ""
   articulo.captura.color = ""
@@ -1259,10 +1247,7 @@ function quitarArticuloSeleccionado(
   articulo.captura.motor = ""
 }
 
-function abrirFotoSerie(
-    articulo: any,
-    index: number
-) {
+function abrirFotoSerie(articulo: any, index: number) {
   articuloFotoSeleccionado.value =
       articulo
 
@@ -1283,9 +1268,7 @@ function cerrarFotoSerie() {
   previewFotoSerie.value = ""
 }
 
-function obtenerArchivoFoto(
-    value: File | File[] | null
-): File | null {
+function obtenerArchivoFoto(value: File | File[] | null): File | null {
   if (!value) return null
 
   if (Array.isArray(value)) {
@@ -1295,9 +1278,7 @@ function obtenerArchivoFoto(
   return value
 }
 
-function validarFotoSerie(
-    value: File | File[] | null
-) {
+function validarFotoSerie(value: File | File[] | null) {
   const archivo =
       obtenerArchivoFoto(value)
 
@@ -1330,9 +1311,7 @@ function validarFotoSerie(
   return true
 }
 
-function procesarFotoSerie(
-    value: File | File[] | null
-) {
+function procesarFotoSerie(value: File | File[] | null) {
   const archivo =
       obtenerArchivoFoto(value)
 
@@ -1418,9 +1397,7 @@ function moneda(valor: any) {
   ).format(Number(valor || 0))
 }
 
-function fechaBonita(
-    fecha: string | null
-) {
+function fechaBonita(fecha: string | null) {
   if (!fecha) return "Pendiente"
 
   return new Intl.DateTimeFormat(
@@ -1437,10 +1414,7 @@ function fechaBonita(
   )
 }
 
-function pagoKey(
-    pago: any,
-    index: number
-) {
+function pagoKey(pago: any, index: number) {
   return (
       pago.numero_pago ||
       pago.id ||
@@ -1448,10 +1422,7 @@ function pagoKey(
   )
 }
 
-function nombrePago(
-    pago: any,
-    index: number
-) {
+function nombrePago(pago: any, index: number) {
   if (esPagoPrima(pago)) {
     return "Pago inicial"
   }
@@ -1475,9 +1446,7 @@ function esPagoPrima(pago: any) {
   )
 }
 
-function esDetallePrima(
-    detalle: any
-) {
+function esDetallePrima(detalle: any) {
   const tipo = String(
       detalle.tipo ||
       detalle.tipo_pago ||
@@ -1490,10 +1459,7 @@ function esDetallePrima(
   )
 }
 
-function nombreDetallePago(
-    detalle: any,
-    index: number
-) {
+function nombreDetallePago(detalle: any, index: number) {
   return (
       detalle.nombre ||
       detalle.nombre_articulo ||
@@ -1502,9 +1468,7 @@ function nombreDetallePago(
   )
 }
 
-function metaArticulo(
-    detalle: any
-) {
+function metaArticulo(detalle: any) {
   const datosArticulo = [
     detalle.marca,
     detalle.modelo
@@ -1515,11 +1479,7 @@ function metaArticulo(
       : "Sin marca o modelo registrado"
 }
 
-function descripcionCuota(
-    detalle: any,
-    pago: any,
-    index: number
-) {
+function descripcionCuota(detalle: any, pago: any, index: number) {
   if (esDetallePrima(detalle)) {
     const numero =
         detalle.numero_cuota ||
@@ -1541,9 +1501,7 @@ function descripcionCuota(
       : `Cuota ${numero}`
 }
 
-function montoDetalle(
-    detalle: any
-) {
+function montoDetalle(detalle: any) {
   return Number(
       detalle.monto ??
       detalle.monto_cuota ??
@@ -1600,9 +1558,7 @@ function validarFechas() {
   erroresFechas.value = errores
 }
 
-function crearFechaPago(
-    fecha: string | null | undefined
-) {
+function crearFechaPago(fecha: string | null | undefined) {
   if (!fecha) return null
 
   const resultado = new Date(
@@ -1616,7 +1572,7 @@ function crearFechaPago(
       : resultado
 }
 
-async function generarVenta() {
+const generarVenta = async () => {
   validarFechas()
 
   if (!puedeGenerar.value) {
@@ -1627,116 +1583,130 @@ async function generarVenta() {
     return
   }
 
-  const formData = new FormData()
+  try {
+    ui.setLoadGlobal(true)
 
-  formData.append(
-      "token",
-      token
-  )
+    const formData = new FormData()
 
-  articulos.value.forEach(
-      (articulo, index) => {
-        formData.append(
-            `articulos[${index}][detalle_id]`,
-            String(
-                articulo.detalle_id
-            )
-        )
+    formData.append("token", token)
+    formData.append("tipo_venta", "2")
+    formData.append("sucursal_id", String(datos.value.solicitud.sucursal_id))
+    formData.append("cliente_id",  String(datos.value.cliente.id))
 
-        formData.append(
-            `articulos[${index}][articulo_id]`,
-            String(
-                articulo.articulo_id
-            )
-        )
+    articulos.value.forEach((articulo, index) => {
+      formData.append(
+          `articulos[${index}][detalle_id]`,
+          String(articulo.detalle_id)
+      )
 
-        formData.append(
-            `articulos[${index}][serie_fabricante]`,
-            String(
-                articulo.captura
-                    .serie_fabricante || ""
-            )
-        )
+      formData.append(
+          `articulos[${index}][articulo_id]`,
+          String(articulo.articulo_id)
+      )
 
-        formData.append(
-            `articulos[${index}][color]`,
-            String(
-                articulo.captura
-                    .color || ""
-            )
-        )
+      formData.append(
+          `articulos[${index}][cantidad]`,
+          "1"
+      )
 
+      formData.append(
+          `articulos[${index}][serie_fabricante]`,
+          String(articulo.captura?.serie_fabricante || "")
+      )
+
+      formData.append(
+          `articulos[${index}][color]`,
+          String(articulo.captura?.color || "")
+      )
+
+      if (Number(articulo.is_motocicleta) === 1) {
         formData.append(
             `articulos[${index}][chasis]`,
-            String(
-                articulo.captura
-                    .chasis || ""
-            )
+            String(articulo.captura?.chasis || "")
         )
 
         formData.append(
             `articulos[${index}][motor]`,
-            String(
-                articulo.captura
-                    .motor || ""
-            )
-        )
-
-        if (
-            articulo.inventario_seleccionado
-                ?.id
-        ) {
-          formData.append(
-              `articulos[${index}][inventario_id]`,
-              String(
-                  articulo
-                      .inventario_seleccionado
-                      .id
-              )
-          )
-        }
-
-        if (
-            articulo.foto_serie?.archivo
-        ) {
-          formData.append(
-              `articulos[${index}][foto_serie]`,
-              articulo.foto_serie.archivo
-          )
-        }
-      }
-  )
-
-  cuotas.value.forEach(
-      (pago, index) => {
-        formData.append(
-            `pagos[${index}][numero_pago]`,
-            String(
-                pago.numero_pago ||
-                index + 1
-            )
-        )
-
-        formData.append(
-            `pagos[${index}][fecha_pago]`,
-            String(
-                pago.fecha_pago || ""
-            )
-        )
-
-        formData.append(
-            `pagos[${index}][total]`,
-            String(
-                pago.total || 0
-            )
+            String(articulo.captura?.motor || "")
         )
       }
-  )
 
-  console.log(
-      "FormData listo para generar venta",
-      formData
-  )
+      if (articulo.inventario_seleccionado?.id) {
+        formData.append(
+            `articulos[${index}][inventario_id]`,
+            String(articulo.inventario_seleccionado.id)
+        )
+      }
+
+      if (articulo.foto_serie?.archivo instanceof File) {
+        formData.append(
+            `articulos[${index}][foto_serie]`,
+            articulo.foto_serie.archivo
+        )
+      }
+    })
+
+    cuotas.value.forEach((pago, index) => {
+      formData.append(
+          `pagos[${index}][numero_pago]`,
+          String(pago.numero_pago || index + 1)
+      )
+
+      formData.append(
+          `pagos[${index}][fecha_pago]`,
+          String(pago.fecha_pago || "")
+      )
+    })
+
+    const response = await generarVentaSdc(
+        sdcCod,
+        clienteSlug,
+        formData
+    )
+
+    if (!response?.estado) {
+      ui.notify(
+          response?.mensaje || "No fue posible generar la venta.",
+          "error"
+      )
+      return
+    }
+
+    ui.notify(
+        response?.mensaje || "La venta fue generada correctamente.",
+        "success"
+    )
+
+    const tabIdActual = tabs.activeId
+
+    if (tabIdActual) {
+      tabs.closeTab(tabIdActual)
+    }else{
+      await navigateTo("/apps/tilk/ventas/perfiles")
+    }
+  } catch (error: any) {
+    const response = error?.response?.data
+
+    let mensaje =
+        response?.mensaje ||
+        response?.message ||
+        "Ocurrió un error al generar la venta."
+
+    if (response?.errors) {
+      const primerError = Object.values(response.errors)?.[0]
+
+      if (Array.isArray(primerError) && primerError.length) {
+        mensaje = String(primerError[0])
+      }
+    }
+
+    ui.notify(
+        mensaje,
+        "error"
+    )
+  } finally {
+    ui.setLoadGlobal(false)
+  }
 }
 </script>
 

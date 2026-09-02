@@ -31,17 +31,43 @@ export const VentasService = ()=>{
         return data;
     }
 
-    const getVenta = async (id:string):Promise<VentaResponse>=>{
+    const getVenta = async (id:string, token:string):Promise<VentaResponse>=>{
         // @ts-ignore
-        const {data} = await $api.get<VentaResponse>(VentasRoutes.venta_id(id))
+        const {data} = await $api.get<VentaResponse>(VentasRoutes.venta_id(id),{
+            params:{
+                token
+            }
+        })
 
         return data;
+    }
+
+    const cerrarPapeleoVenta = async (
+        venta: string,
+        formData: FormData
+    ) => {
+        try {
+            const { data } = await $api.post(
+                VentasRoutes.venta_papeleo,
+                formData,
+                {
+                    headers: {
+                        "Content-Type": "multipart/form-data"
+                    }
+                }
+            )
+
+            return data
+        } catch (error: any) {
+            throw error
+        }
     }
 
     return{
         getVentas,
         getVentasMora,
         getVentasSearch,
+        cerrarPapeleoVenta,
         getVenta
     }
 }

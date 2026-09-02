@@ -234,10 +234,12 @@ async function goToTraspaso(item: any) {
   const id = item?.uuid || item?.id
   if (!id) return
 
-  if (item.estado === 'NO PROCEDE - FALTA DOCUMENTACION')
-    await navigateTo(`/surtilainez/microservicios/traspasos/traspaso/${id}`);
-  else
-    useUi.notify('Este caso no procede','warning');
+  await navigateTo(`/surtilainez/microservicios/traspasos/traspaso/${id}`);
+  //
+  // if (item.estado === 'NO PROCEDE - FALTA DOCUMENTACION')
+  //   await navigateTo(`/surtilainez/microservicios/traspasos/traspaso/${id}`);
+  // else
+  //   useUi.notify('Este caso no procede','warning');
 }
 </script>
 

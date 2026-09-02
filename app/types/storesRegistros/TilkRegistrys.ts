@@ -50,7 +50,7 @@ export type TilkRegistrys = {
         response: MotocicletaResponse
     },
     venta_id:{
-        payload:{id:string},
+        payload:{id:string, token:string},
         response: VentaResponse
     },
     venta_nueva_from_sdc_and_perfil:{

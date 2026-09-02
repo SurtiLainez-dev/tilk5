@@ -100,7 +100,7 @@
         </v-card>
 
         <v-card v-if="active === 'ventas'" class="pa-4 rounded-xl">
-          Ventas del cliente
+          <ClienteVentas :ventas="perfil.ventas"/>
         </v-card>
 
         <ClientePrecalificaciones
@@ -164,7 +164,10 @@ import ClienteRegistroActualizaciones from "~/components/tilk/perfiles/ClienteRe
 import ClienteInventario from "~/components/tilk/perfiles/ClienteInventario.vue";
 import ClienteCarritosCompra from "~/components/tilk/perfiles/ClienteCarritosCompra.vue";
 import ClientePrecalificaciones from "~/components/tilk/perfiles/ClientePrecalificaciones.vue";
+import ClienteVentas from "~/components/tilk/perfiles/ClienteVentas.vue";
+import { useGoInOrNew } from "~/composables/useGoInOrNew"
 
+const { goInOrNew } = useGoInOrNew()
 import { useTabsStore } from "~/store/tabs.store";
 import { useTilkPestanasStore } from "~/store/tilk.store";
 import { useUiStore } from "~/store/ui";
