@@ -44,13 +44,12 @@
 
         <v-col cols="12" md="4">
           <v-text-field
-              v-model.number="form.precio_final"
+              :model-value="money(precioFinalCalculado)"
               label="Precio final del plan"
-              type="number"
               prefix="L"
               variant="outlined"
               density="comfortable"
-              :error-messages="errors.precio_final"
+              readonly
           />
         </v-col>
 
@@ -168,7 +167,7 @@
               </div>
 
               <v-chip color="primary" variant="tonal">
-                Total: L {{ money(form.precio_final) }}
+                Total: L {{ money(precioFinalCalculado) }}
               </v-chip>
             </div>
 
@@ -274,7 +273,11 @@ const errors = reactive({
 const precioContadoBase = computed(() => Number(props.precio?.precio_contado || 0))
 
 const montoAFinanciar = computed(() => {
-  return Math.max(Number(form.precio_final || 0) - Number(form.prima || 0), 0)
+  return Math.max(
+      Number(precioContadoBase.value || 0) -
+      Number(form.prima || 0),
+      0
+  )
 })
 
 const frecuenciaLabel = computed(() => {
@@ -284,16 +287,32 @@ const frecuenciaLabel = computed(() => {
 })
 
 const cantidadCuotasCalculada = computed(() => {
-  const monto = Number(montoAFinanciar.value || 0)
-  const cuota = Number(form.cuota || 0)
+  const meses = Number(form.plazo_meses || 0)
 
-  if (monto <= 0 || cuota <= 0) return 0
+  if (meses <= 0) return 0
 
-  return Math.ceil(monto / cuota)
+  if (form.frecuencia === 'SEMANAL') {
+    return meses * 4
+  }
+
+  if (form.frecuencia === 'QUINCENAL') {
+    return meses * 2
+  }
+
+  return meses
 })
-
 const cuotaCalculada = computed(() => {
   return redondear(Number(form.cuota || 0))
+})
+
+const precioFinalCalculado = computed(() => {
+  const prima = Number(form.prima || 0)
+  const cantidadCuotas = Number(cantidadCuotasCalculada.value || 0)
+  const cuota = Number(form.cuota || 0)
+
+  return redondear(
+      prima + (cantidadCuotas * cuota)
+  )
 })
 
 const simulacionPagos = computed(() => {
@@ -308,11 +327,16 @@ const simulacionPagos = computed(() => {
 
   const totalPagos = cantidadCuotasCalculada.value
   const prima = Number(form.prima || 0)
-  const precioFinal = Number(form.precio_final || 0)
+  const cuota = cuotaCalculada.value
+  const precioFinal = precioFinalCalculado.value
 
   if (precioFinal <= 0) return rows
 
   const inicio = limpiarFecha(new Date())
+
+  const totalCredito = redondear(
+      totalPagos * cuota
+  )
 
   if (prima > 0) {
     rows.push({
@@ -321,24 +345,31 @@ const simulacionPagos = computed(() => {
       fecha: formatDateDisplay(inicio),
       concepto: 'Prima',
       pago: redondear(prima),
-      saldo: redondear(montoAFinanciar.value),
+      saldo: totalCredito,
     })
   }
 
-  if (totalPagos <= 0 || montoAFinanciar.value <= 0) return rows
+  if (
+      totalPagos <= 0 ||
+      cuota <= 0
+  ) {
+    return rows
+  }
 
-  const cuota = cuotaCalculada.value
-  let saldo = montoAFinanciar.value
+  let saldo = totalCredito
 
   for (let i = 1; i <= totalPagos; i++) {
-    const fecha = sumarFecha(inicio, i, form.frecuencia)
-
-    const pago = redondear(
-        Math.min(cuota, saldo)
+    const fecha = sumarFecha(
+        inicio,
+        i,
+        form.frecuencia
     )
 
     saldo = redondear(
-        Math.max(saldo - pago, 0)
+        Math.max(
+            saldo - cuota,
+            0
+        )
     )
 
     rows.push({
@@ -346,7 +377,7 @@ const simulacionPagos = computed(() => {
       numero: i,
       fecha: formatDateDisplay(fecha),
       concepto: 'Cuota',
-      pago,
+      pago: cuota,
       saldo,
     })
   }
@@ -498,20 +529,24 @@ function parseSucursales() {
 
 function calcularPorcentajeSobreContado() {
   const base = precioContadoBase.value
-  const nuevo = Number(form.precio_final || 0)
+  const nuevo = precioFinalCalculado.value
 
   if (base <= 0) return 0
 
-  return redondear(((nuevo - base) / base) * 100)
+  return redondear(
+      ((nuevo - base) / base) * 100
+  )
 }
 
 function calcularPorcentajePrima() {
-  const precio = Number(form.precio_final || 0)
+  const precio = precioFinalCalculado.value
   const prima = Number(form.prima || 0)
 
   if (precio <= 0) return 0
 
-  return redondear((prima / precio) * 100)
+  return redondear(
+      (prima / precio) * 100
+  )
 }
 
 function sumarFecha(base: Date, index: number, frecuencia: FrecuenciaPago) {
