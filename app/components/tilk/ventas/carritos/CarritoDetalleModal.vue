@@ -551,7 +551,7 @@ const limiteCreditoActual = computed(
     () => {
       return (
           (props.perfil as any)
-              ?.limite_credito_actual
+              ?.precalificacions[0]
           ?? (props.perfil as any)
               ?.limiteCreditoActual
           ?? (props.perfil as any)
