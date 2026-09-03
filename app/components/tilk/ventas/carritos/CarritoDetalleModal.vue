@@ -239,7 +239,7 @@
           <v-col cols="12" md="6">
             <v-text-field
                 v-model="fechaPrimeraCuota"
-                label="Fecha de primera cuota"
+                label="Fecha del pago inicial"
                 type="date"
                 variant="outlined"
                 density="comfortable"
@@ -1982,7 +1982,6 @@ function construirPlanesSnapshot() {
         }
       })
 }
-
 function generarPreviewCuotas():
     GrupoCuotas[] {
   const pagos: PagoCuota[] = []
@@ -2019,73 +2018,112 @@ function generarPreviewCuotas():
                 | 'QUINCENAL'
                 | 'MENSUAL'
 
-        pagos.push({
-          key:
-              `${plan.cuerpo_carrito_compra_id}-1`,
+        /*
+         * ----------------------------------------------------------
+         * PAGO INICIAL = SOLO PRIMA
+         * ----------------------------------------------------------
+         *
+         * La prima NO cuenta como cuota.
+         *
+         * Ejemplo:
+         *
+         * Prima: L 1,600
+         * Cuotas: 11
+         *
+         * Pago inicial = L 1,600
+         *
+         * Después vienen:
+         * Cuota 1
+         * Cuota 2
+         * ...
+         * Cuota 11
+         */
 
-          fecha_original:
-          fechaPrimeraCuota.value,
+        if (prima > 0) {
+          pagos.push({
+            key:
+                `${plan.cuerpo_carrito_compra_id}-prima`,
 
-          fecha:
-          fechaPrimeraCuota.value,
+            fecha_original:
+            fechaPrimeraCuota.value,
 
-          articulo:
-              plan.nombre_articulo
-              ?? 'Artículo',
+            fecha:
+            fechaPrimeraCuota.value,
 
-          concepto:
-              'Pago inicial',
+            articulo:
+                plan.nombre_articulo
+                ?? 'Artículo',
 
-          detalle:
-              prima > 0
-                  ? `Prima L ${money(prima)} + cuota 1 / ${totalCuotas}`
-                  : `Cuota 1 / ${totalCuotas}`,
+            concepto:
+                'Prima',
 
-          numero_cuota: 1,
-          total_cuotas: totalCuotas,
+            detalle:
+                'Pago inicial',
 
-          monto:
-              redondear(
-                  prima + cuota
-              ),
+            numero_cuota:
+                0,
 
-          monto_prima:
-          prima,
+            total_cuotas:
+            totalCuotas,
 
-          monto_cuota:
-          cuota,
+            monto:
+            prima,
 
-          tipo:
-              'PAGO_INICIAL',
+            monto_prima:
+            prima,
 
-          periodo,
+            monto_cuota:
+                0,
 
-          cuerpo_carrito_compra_id:
-              Number(
-                  plan
-                      .cuerpo_carrito_compra_id
-              ),
+            tipo:
+                'PAGO_INICIAL',
 
-          articulo_id:
-              Number(plan.articulo_id),
-        })
+            periodo,
+
+            cuerpo_carrito_compra_id:
+                Number(
+                    plan
+                        .cuerpo_carrito_compra_id
+                ),
+
+            articulo_id:
+                Number(
+                    plan.articulo_id
+                ),
+          })
+        }
+
+        /*
+         * ----------------------------------------------------------
+         * CUOTAS
+         * ----------------------------------------------------------
+         *
+         * La cuota 1 comienza DESPUÉS de la prima.
+         *
+         * Si la primera fecha seleccionada es 2026-09-03
+         * y el período es mensual:
+         *
+         * Prima    -> 2026-09-03
+         * Cuota 1  -> 2026-10-03
+         * Cuota 2  -> 2026-11-03
+         * ...
+         */
 
         for (
-            let numeroCuota = 2;
-            numeroCuota <=
-            totalCuotas;
+            let numeroCuota = 1;
+            numeroCuota <= totalCuotas;
             numeroCuota++
         ) {
           const fechaCalculada =
               calcularFechaCuota(
                   fechaPrimeraCuota.value,
-                  numeroCuota - 1,
+                  numeroCuota,
                   periodo
               )
 
           pagos.push({
             key:
-                `${plan.cuerpo_carrito_compra_id}-${numeroCuota}`,
+                `${plan.cuerpo_carrito_compra_id}-cuota-${numeroCuota}`,
 
             fecha_original:
             fechaCalculada,
