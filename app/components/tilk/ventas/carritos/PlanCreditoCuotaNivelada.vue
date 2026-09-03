@@ -180,7 +180,13 @@ const cantidad = computed(() => {
 })
 
 const precioFinal = computed(() => {
-  return Number(props.plan && props.plan.precio_final ? props.plan.precio_final : 0)
+  const prima = Number(form.prima_cliente || 0)
+  const cuotas = Number(cantidadCuotas.value || 0)
+  const cuota = Number(props.plan?.cuota || 0)
+
+  return redondear(
+      prima + (cuotas * cuota)
+  )
 })
 
 const primaSugerida = computed(() => {
@@ -208,8 +214,9 @@ const cantidadCuotas = computed(() => {
 })
 
 const cuotaPeriodo = computed(() => {
-  if (cantidadCuotas.value <= 0) return 0
-  return redondear(saldoFinanciar.value / cantidadCuotas.value)
+  return redondear(
+      Number(props.plan?.cuota || 0)
+  )
 })
 
 const totalCredito = computed(() => {
