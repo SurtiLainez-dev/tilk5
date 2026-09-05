@@ -1,4 +1,7 @@
 <template>
+  <!-- ============================================================
+       MODAL PRINCIPAL DEL CARRITO
+  ============================================================ -->
   <v-dialog
       :model-value="modelValue"
       transition="dialog-bottom-transition"
@@ -7,191 +10,474 @@
       @update:model-value="$emit('update:modelValue', $event)"
   >
     <v-card class="cart-detail-card">
-      <div class="detail-header">
-        <div>
-          <div class="text-h6 font-weight-black">{{ tituloHeader }}</div>
-          <div class="text-caption text-medium-emphasis mt-1">{{ subtituloHeader }}</div>
+
+      <!-- ========================================================
+           HEADER
+      ========================================================= -->
+      <header class="detail-header">
+        <div class="detail-header-main">
+          <div class="detail-kicker">
+            Carrito de compra
+          </div>
+
+          <div class="detail-title">
+            {{ tituloHeader }}
+          </div>
+
+          <div class="detail-subtitle">
+            {{ subtituloHeader }}
+          </div>
         </div>
 
-        <v-btn icon="mdi-close" variant="text" @click="$emit('update:modelValue', false)" />
-      </div>
+        <v-btn
+            icon="mdi-close"
+            variant="text"
+            size="small"
+            class="close-btn"
+            @click="$emit('update:modelValue', false)"
+        />
+      </header>
 
       <v-divider />
 
+      <!-- ========================================================
+           CUERPO
+      ========================================================= -->
       <v-card-text class="detail-body">
-        <div v-if="loading || loadingInterno" class="loading-box">
-          <v-progress-circular indeterminate color="primary" size="44" />
-          <div class="mt-4 text-medium-emphasis">Cargando detalle del carrito...</div>
+
+        <!-- LOADING -->
+        <div
+            v-if="loading || loadingInterno"
+            class="loading-box"
+        >
+          <v-progress-circular
+              indeterminate
+              color="primary"
+              size="42"
+          />
+
+          <div class="loading-title">
+            Cargando carrito
+          </div>
+
+          <div class="loading-subtitle">
+            Estamos obteniendo la información más reciente.
+          </div>
         </div>
 
-        <div v-else-if="!detalleLocal" class="loading-box">
-          <v-icon icon="mdi-cart-off" size="44" />
-          <div class="mt-4 text-medium-emphasis">No se pudo cargar el carrito.</div>
+        <!-- ERROR -->
+        <div
+            v-else-if="!detalleLocal"
+            class="loading-box"
+        >
+          <div class="empty-icon">
+            <v-icon
+                icon="mdi-cart-off"
+                size="30"
+            />
+          </div>
+
+          <div class="loading-title">
+            No se pudo cargar el carrito
+          </div>
+
+          <div class="loading-subtitle">
+            Intenta volver a abrirlo.
+          </div>
         </div>
 
-        <div v-else class="view-wrap">
-          <div v-if="vista === 'articulos'" class="items-panel">
-            <div class="top-config">
-              <div>
-                <div class="panel-title">
-                  <v-icon icon="mdi-package-variant-closed" />
-                  Artículos del carrito
+        <!-- ======================================================
+             CONTENIDO
+        ======================================================= -->
+        <div
+            v-else
+            class="view-wrap"
+        >
+
+          <!-- ====================================================
+               VISTA DE ARTÍCULOS
+          ===================================================== -->
+          <div
+              v-if="vista === 'articulos'"
+              class="items-panel"
+          >
+
+            <!-- ================================================
+                 ENCABEZADO DE CONFIGURACIÓN
+            ================================================= -->
+            <section class="top-config">
+              <div class="top-config-main">
+                <div class="section-icon">
+                  <v-icon
+                      icon="mdi-package-variant-closed"
+                      size="21"
+                  />
                 </div>
-                <p>Selecciona un plan para cada artículo. Se guarda automáticamente.</p>
+
+                <div>
+                  <div class="panel-title">
+                    Artículos del carrito
+                  </div>
+
+                  <p>
+                    Selecciona un plan para cada artículo.
+                    Los cambios se guardan automáticamente.
+                  </p>
+                </div>
               </div>
 
-              <v-checkbox
-                  :model-value="esTodoContado"
-                  label="Seleccionar plan de contado para todos"
-                  color="primary"
-                  hide-details
-                  :disabled="guardandoPlanes"
-                  @update:model-value="aplicarContadoTodos"
-              />
-            </div>
+              <div class="cash-toggle">
+                <v-checkbox
+                    :model-value="esTodoContado"
+                    color="primary"
+                    hide-details
+                    :disabled="guardandoPlanes"
+                    @update:model-value="aplicarContadoTodos"
+                />
 
+                <div>
+                  <strong>
+                    Todo de contado
+                  </strong>
+
+                  <small>
+                    Aplicar precio de contado a todos los artículos.
+                  </small>
+                </div>
+              </div>
+            </section>
+
+            <!-- ================================================
+                 CARRITO MIXTO
+            ================================================= -->
             <v-alert
                 v-if="carritoMixtoInvalido"
                 type="warning"
                 variant="tonal"
-                class="mb-4"
+                density="comfortable"
+                rounded="lg"
+                class="status-alert"
             >
-              El carrito tiene mezcla incorrecta: si es contado, todos los planes deben ser contado sin plan_id. Si es crédito, todos los artículos deben tener plan de pago.
+              <strong>
+                Combinación de planes no permitida
+              </strong>
+
+              <div class="mt-1">
+                Si la venta es de contado, todos los artículos deben
+                quedar de contado. Si es a crédito, todos deben tener
+                un plan de pago.
+              </div>
             </v-alert>
 
-            <v-alert
+            <!-- ================================================
+                 POLÍTICA DE CRÉDITO
+            ================================================= -->
+            <section
                 v-if="politicaCredito && planesTodosConPlan"
-                :type="tipoAlertaCredito"
-                variant="tonal"
-                rounded="xl"
-                class="mb-4 credito-alert"
-                :icon="politicaCredito.icon"
+                class="credit-status"
+                :class="{
+                  success: politicaCredito.color === 'success',
+                  warning: politicaCredito.color === 'warning',
+                  error: politicaCredito.color === 'error'
+                }"
             >
-              <div>
-                <div class="font-weight-black">{{ politicaCredito.titulo }}</div>
-                <div class="text-body-2 mt-1">{{ politicaCredito.mensaje }}</div>
-
-                <div class="credito-resumen mt-3">
-                  <span>Disponible: <b>L {{ money(creditoDisponible) }}</b></span>
-                  <span>Gran total: <b>L {{ money(totalCredito) }}</b></span>
-                  <span>Frecuencia aprobada: <b>{{ frecuenciaPagoAprobada || '—' }}</b></span>
-                  <span>Sin prima: <b>{{ aplicaSinPrima ? 'Sí' : 'No' }}</b></span>
-                </div>
-              </div>
-            </v-alert>
-
-            <div
-                v-for="item in detalleLocal.items"
-                :key="item.id"
-                class="item-row"
-                :class="{ selected: planSeleccionadoPorItem(item.id) }"
-                @click="abrirPlanes(item)"
-            >
-              <div class="item-icon">
-                <v-icon icon="mdi-package-variant" />
-              </div>
-
-              <div class="item-info">
-                <div class="item-name">
-                  {{ item.articulo ? item.articulo.nombre_articulo : 'Artículo sin nombre' }}
-                </div>
-
-                <div class="item-code">
-                  Código: {{ item.articulo ? item.articulo.codigo_sistema : 'N/D' }}
-                </div>
-
-                <div class="item-meta">
-                  <v-chip size="x-small" variant="tonal">
-                    Cantidad: {{ item.cantidad }}
-                  </v-chip>
-
-                  <v-chip
-                      size="x-small"
-                      variant="tonal"
-                      :color="item.planes_activos && item.planes_activos.length ? 'success' : 'grey'"
-                  >
-                    {{ item.planes_activos ? item.planes_activos.length : 0 }} planes
-                  </v-chip>
-
-                  <v-chip
-                      v-if="planSeleccionadoPorItem(item.id)"
-                      size="x-small"
-                      color="success"
-                      variant="flat"
-                      prepend-icon="mdi-check"
-                  >
-                    Plan guardado
-                  </v-chip>
-
-                  <v-btn
-                      v-if="planSeleccionadoPorItem(item.id)"
-                      icon="mdi-close"
-                      size="x-small"
-                      color="warning"
-                      variant="tonal"
-                      @click.stop="quitarPlanSeleccionadoPorLinea(item.id)"
-                  />
-
-                  <v-btn
-                      icon="mdi-trash-can-outline"
-                      size="x-small"
-                      color="error"
-                      variant="tonal"
-                      :loading="itemEliminandoId === item.id"
-                      @click.stop="eliminarArticulo(item)"
+              <div class="credit-status-head">
+                <div class="credit-status-icon">
+                  <v-icon
+                      :icon="politicaCredito.icon"
+                      size="21"
                   />
                 </div>
+
+                <div>
+                  <strong>
+                    {{ politicaCredito.titulo }}
+                  </strong>
+
+                  <p>
+                    {{ politicaCredito.mensaje }}
+                  </p>
+                </div>
               </div>
 
-              <div class="item-price">
-                <div class="price-label">Contado</div>
-                <div class="price-value">L {{ money(precioContadoItem(item)) }}</div>
-              </div>
-            </div>
+              <div class="credit-meta">
+                <div>
+                  <span>
+                    Disponible
+                  </span>
 
+                  <strong>
+                    L {{ money(creditoDisponible) }}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>
+                    Gran total
+                  </span>
+
+                  <strong>
+                    L {{ money(totalCredito) }}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>
+                    Frecuencia aprobada
+                  </span>
+
+                  <strong>
+                    {{ frecuenciaPagoAprobada || '—' }}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>
+                    Sin prima
+                  </span>
+
+                  <strong>
+                    {{ aplicaSinPrima ? 'Sí' : 'No' }}
+                  </strong>
+                </div>
+              </div>
+            </section>
+
+            <!-- ================================================
+                 LISTADO DE ARTÍCULOS
+            ================================================= -->
+            <section class="articles-section">
+
+              <div class="articles-heading">
+                <div>
+                  <strong>
+                    Productos
+                  </strong>
+
+                  <span>
+                    {{ totalArticulos }}
+                    {{ totalArticulos === 1 ? 'artículo' : 'artículos' }}
+                  </span>
+                </div>
+
+                <div
+                    v-if="guardandoPlanes"
+                    class="saving-state"
+                >
+                  <v-progress-circular
+                      indeterminate
+                      size="15"
+                      width="2"
+                      color="primary"
+                  />
+
+                  Guardando...
+                </div>
+              </div>
+
+              <div class="articles-list">
+                <article
+                    v-for="item in detalleLocal.items"
+                    :key="item.id"
+                    class="item-row"
+                    :class="{
+                      selected: planSeleccionadoPorItem(item.id)
+                    }"
+                    @click="abrirPlanes(item)"
+                >
+                  <!-- ICONO -->
+                  <div class="item-icon">
+                    <v-icon
+                        icon="mdi-package-variant"
+                        size="22"
+                    />
+                  </div>
+
+                  <!-- INFORMACIÓN -->
+                  <div class="item-info">
+                    <div class="item-name">
+                      {{
+                        item.articulo
+                            ? item.articulo.nombre_articulo
+                            : 'Artículo sin nombre'
+                      }}
+                    </div>
+
+                    <div class="item-code">
+                      Código:
+                      {{
+                        item.articulo
+                            ? item.articulo.codigo_sistema
+                            : 'N/D'
+                      }}
+                    </div>
+
+                    <div class="item-meta">
+                      <span>
+                        {{ item.cantidad }}
+                        {{ Number(item.cantidad) === 1 ? 'unidad' : 'unidades' }}
+                      </span>
+
+                      <span class="meta-dot">
+                        ·
+                      </span>
+
+                      <span>
+                        {{
+                          item.planes_activos
+                              ? item.planes_activos.length
+                              : 0
+                        }}
+                        planes disponibles
+                      </span>
+                    </div>
+
+                    <div class="item-actions">
+                      <v-chip
+                          v-if="planSeleccionadoPorItem(item.id)"
+                          size="x-small"
+                          color="success"
+                          variant="tonal"
+                          prepend-icon="mdi-check-circle-outline"
+                      >
+                        Plan guardado
+                      </v-chip>
+
+                      <v-btn
+                          v-if="planSeleccionadoPorItem(item.id)"
+                          size="x-small"
+                          variant="text"
+                          color="warning"
+                          prepend-icon="mdi-close-circle-outline"
+                          @click.stop="quitarPlanSeleccionadoPorLinea(item.id)"
+                      >
+                        Quitar plan
+                      </v-btn>
+
+                      <v-btn
+                          size="x-small"
+                          variant="text"
+                          color="error"
+                          prepend-icon="mdi-trash-can-outline"
+                          :loading="itemEliminandoId === item.id"
+                          @click.stop="eliminarArticulo(item)"
+                      >
+                        Eliminar
+                      </v-btn>
+                    </div>
+                  </div>
+
+                  <!-- PRECIO -->
+                  <div class="item-price">
+                    <span>
+                      Contado
+                    </span>
+
+                    <strong>
+                      L {{ money(precioContadoItem(item)) }}
+                    </strong>
+                  </div>
+
+                  <!-- INDICADOR -->
+                  <div class="item-arrow">
+                    <v-icon
+                        icon="mdi-chevron-right"
+                        size="22"
+                    />
+                  </div>
+                </article>
+              </div>
+
+            </section>
+
+            <!-- ================================================
+                 RESUMEN
+            ================================================= -->
             <CarritoResumenPlanesSeleccionados
                 :planes="planesSeleccionados"
                 :perfil="perfil"
-                @quitar-plan="quitarPlanSeleccionadoPorLinea($event.cuerpo_carrito_compra_id)"
+                @quitar-plan="
+                  quitarPlanSeleccionadoPorLinea(
+                    $event.cuerpo_carrito_compra_id
+                  )
+                "
             />
+
           </div>
 
-          <div v-else class="plans-view">
+          <!-- ====================================================
+               VISTA DE PLAN
+          ===================================================== -->
+          <div
+              v-else
+              class="plans-view"
+          >
             <div class="plans-toolbar">
               <v-btn
                   variant="tonal"
                   color="primary"
                   prepend-icon="mdi-arrow-left"
                   rounded="lg"
+                  size="small"
                   @click="volverArticulos"
               >
                 Volver a artículos
               </v-btn>
             </div>
 
-            <CarritoPlanesArticulo
-                :item="itemSeleccionado"
-                @seleccionar-plan="registrarPlanArticulo"
-            />
+            <div class="plans-content">
+              <CarritoPlanesArticulo
+                  :item="itemSeleccionado"
+                  @seleccionar-plan="registrarPlanArticulo"
+              />
+            </div>
           </div>
+
         </div>
 
-        <div class="footer-carrito">
+        <!-- ======================================================
+             FOOTER FIJO DEL LAYOUT
+        ======================================================= -->
+        <footer
+            v-if="detalleLocal"
+            class="footer-carrito"
+        >
           <div class="footer-info">
-            <div>
-              Configurados:
-              <strong>{{ planesConfigurados }}/{{ totalArticulos }}</strong>
+
+            <div class="footer-stat">
+              <span>
+                Configurados
+              </span>
+
+              <strong>
+                {{ planesConfigurados }}/{{ totalArticulos }}
+              </strong>
             </div>
 
-            <div>
-              Prima:
-              <strong>L {{ money(totalPrima) }}</strong>
+            <div class="footer-divider" />
+
+            <div class="footer-stat">
+              <span>
+                Prima
+              </span>
+
+              <strong>
+                L {{ money(totalPrima) }}
+              </strong>
             </div>
 
-            <div>
-              Crédito:
-              <strong>L {{ money(totalCredito) }}</strong>
+            <div class="footer-divider" />
+
+            <div class="footer-stat">
+              <span>
+                Crédito
+              </span>
+
+              <strong>
+                L {{ money(totalCredito) }}
+              </strong>
             </div>
+
           </div>
 
           <v-btn
@@ -200,6 +486,7 @@
               size="large"
               prepend-icon="mdi-file-sign"
               :disabled="!puedeAvanzar || guardandoPlanes"
+              class="footer-action"
               @click="crearPrecalificacion"
           >
             Requiere precalificación
@@ -209,60 +496,88 @@
               v-else
               color="primary"
               size="large"
-              prepend-icon="mdi-arrow-right-bold"
+              prepend-icon="mdi-arrow-right"
               :disabled="!puedeAvanzar || guardandoPlanes"
               :loading="guardandoPlanes"
+              class="footer-action"
               @click="siguientePaso"
           >
             Siguiente
           </v-btn>
-        </div>
+        </footer>
+
       </v-card-text>
     </v-card>
   </v-dialog>
 
-  <v-dialog v-model="dialogCuotas" max-width="900" scrollable>
+  <!-- ============================================================
+       PREVIEW DE CUOTAS
+  ============================================================ -->
+  <v-dialog
+      v-model="dialogCuotas"
+      max-width="900"
+      scrollable
+  >
     <v-card class="cuotas-card">
       <div class="cuotas-header">
         <div>
-          <h3>Vista previa de cuotas</h3>
-          <p>Revisa las fechas y montos antes de crear la solicitud.</p>
+          <div class="dialog-kicker">
+            Plan de pagos
+          </div>
+
+          <h3>
+            Vista previa de cuotas
+          </h3>
+
+          <p>
+            Revisa las fechas y montos antes de continuar.
+          </p>
         </div>
 
-        <v-btn icon="mdi-close" variant="text" @click="dialogCuotas = false" />
+        <v-btn
+            icon="mdi-close"
+            variant="text"
+            @click="dialogCuotas = false"
+        />
       </div>
 
       <v-divider />
 
-      <v-card-text>
-        <v-row class="mb-4">
-          <v-col cols="12" md="6">
-            <v-text-field
-                v-model="fechaPrimeraCuota"
-                label="Fecha del pago inicial"
-                type="date"
-                variant="outlined"
-                density="comfortable"
-            />
-          </v-col>
-        </v-row>
+      <v-card-text class="cuotas-body">
+        <div class="date-config">
+          <v-text-field
+              v-model="fechaPrimeraCuota"
+              label="Fecha del pago inicial"
+              type="date"
+              variant="outlined"
+              density="comfortable"
+              prepend-inner-icon="mdi-calendar-outline"
+              hide-details
+          />
+        </div>
 
         <div class="cuotas-list">
-          <div
+          <section
               v-for="grupo in previewCuotas"
               :key="grupo.fecha"
               class="fecha-grupo"
           >
-            <div class="fecha-header">
+            <header class="fecha-header">
               <div>
-                <strong>{{ grupo.fecha }}</strong>
-                <span>{{ grupo.pagos.length }} pagos programados</span>
+                <strong>
+                  {{ grupo.fecha }}
+                </strong>
+
+                <span>
+                  {{ grupo.pagos.length }}
+                  pagos programados
+                </span>
               </div>
 
               <div class="fecha-total">
                 L {{ money(grupo.total) }}
               </div>
-            </div>
+            </header>
 
             <div
                 v-for="pago in grupo.pagos"
@@ -270,40 +585,83 @@
                 class="cuota-row"
             >
               <div>
-                <strong>{{ pago.articulo }}</strong>
-                <span>{{ pago.concepto }} · {{ pago.detalle }}</span>
+                <strong>
+                  {{ pago.articulo }}
+                </strong>
+
+                <span>
+                  {{ pago.concepto }}
+                  ·
+                  {{ pago.detalle }}
+                </span>
               </div>
 
-              <div>
-                <small>Monto</small>
-                <b>L {{ money(pago.monto) }}</b>
+              <div class="cuota-money">
+                <small>
+                  Monto
+                </small>
+
+                <b>
+                  L {{ money(pago.monto) }}
+                </b>
               </div>
             </div>
-          </div>
+          </section>
         </div>
       </v-card-text>
 
       <v-divider />
 
-      <v-card-actions class="pa-4">
+      <v-card-actions class="dialog-actions">
         <v-spacer />
-        <v-btn variant="tonal" @click="dialogCuotas = false">Volver</v-btn>
-        <v-btn color="primary" prepend-icon="mdi-check" @click="confirmarSiguiente">
+
+        <v-btn
+            variant="text"
+            @click="dialogCuotas = false"
+        >
+          Volver
+        </v-btn>
+
+        <v-btn
+            color="primary"
+            prepend-icon="mdi-check"
+            @click="confirmarSiguiente"
+        >
           Continuar
         </v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>
 
-  <v-dialog v-model="dialogReferencias" max-width="900" scrollable>
-    <v-card>
+  <!-- ============================================================
+       REFERENCIAS
+  ============================================================ -->
+  <v-dialog
+      v-model="dialogReferencias"
+      max-width="900"
+      scrollable
+  >
+    <v-card class="secondary-dialog">
       <div class="cuotas-header">
         <div>
-          <h3>Seleccionar referencias</h3>
-          <p>Seleccione los contactos que acompañarán la solicitud de crédito.</p>
+          <div class="dialog-kicker">
+            Referencias
+          </div>
+
+          <h3>
+            Seleccionar referencias
+          </h3>
+
+          <p>
+            Seleccione los contactos que acompañarán la solicitud de crédito.
+          </p>
         </div>
 
-        <v-btn icon="mdi-close" variant="text" @click="dialogReferencias = false" />
+        <v-btn
+            icon="mdi-close"
+            variant="text"
+            @click="dialogReferencias = false"
+        />
       </div>
 
       <v-divider />
@@ -311,22 +669,45 @@
       <v-card-text>
         <CarritoSeleccionReferencias
             :perfil="perfil"
-            @volver="dialogReferencias = false; dialogCuotas = true"
+            @volver="
+              dialogReferencias = false;
+              dialogCuotas = true
+            "
             @continuar="continuarReferencias"
         />
       </v-card-text>
     </v-card>
   </v-dialog>
 
-  <v-dialog v-model="dialogTerminos" max-width="900" scrollable>
-    <v-card>
+  <!-- ============================================================
+       TÉRMINOS
+  ============================================================ -->
+  <v-dialog
+      v-model="dialogTerminos"
+      max-width="900"
+      scrollable
+  >
+    <v-card class="secondary-dialog">
       <div class="cuotas-header">
         <div>
-          <h3>Términos y condiciones</h3>
-          <p>El cliente debe aceptar antes de firmar.</p>
+          <div class="dialog-kicker">
+            Confirmación
+          </div>
+
+          <h3>
+            Términos y condiciones
+          </h3>
+
+          <p>
+            El cliente debe aceptar antes de firmar.
+          </p>
         </div>
 
-        <v-btn icon="mdi-close" variant="text" @click="dialogTerminos = false" />
+        <v-btn
+            icon="mdi-close"
+            variant="text"
+            @click="dialogTerminos = false"
+        />
       </div>
 
       <v-divider />
@@ -334,13 +715,19 @@
       <v-card-text>
         <CarritoTerminosCondiciones
             :perfil="perfil"
-            @volver="dialogTerminos = false; dialogReferencias = true"
+            @volver="
+              dialogTerminos = false;
+              dialogReferencias = true
+            "
             @continuar="continuarTerminos"
         />
       </v-card-text>
     </v-card>
   </v-dialog>
 
+  <!-- ============================================================
+       FIRMA
+  ============================================================ -->
   <CarritoFirmaCliente
       v-model="dialogFirma"
       :perfil="perfil"
@@ -381,7 +768,7 @@ import {
   CarritoCompraService,
 } from '~/services/ventas/carritocompra.service'
 
-import {SdcV2Service} from "~/services/ventas/sdc.service";
+import { SdcV2Service } from "~/services/ventas/sdc.service";
 
 import { useUiStore } from '~/store/ui'
 
@@ -595,6 +982,133 @@ const frecuenciaPagoAprobada =
           .toUpperCase()
     })
 
+/*
+|--------------------------------------------------------------------------
+| VALIDAR FRECUENCIA PERMITIDA
+|--------------------------------------------------------------------------
+|
+| REGLA:
+|
+| Si tiene aprobado MENSUAL:
+|   - MENSUAL     ✅
+|   - QUINCENAL   ✅
+|   - SEMANAL     ✅
+|
+| Si tiene aprobado QUINCENAL:
+|   - MENSUAL     ❌
+|   - QUINCENAL   ✅
+|   - SEMANAL     ✅
+|
+| Si tiene aprobado SEMANAL:
+|   - MENSUAL     ❌
+|   - QUINCENAL   ❌
+|   - SEMANAL     ✅
+|
+|--------------------------------------------------------------------------
+*/
+
+function frecuenciaPermitida(
+    frecuenciaPlan: any,
+    frecuenciaAprobada: any
+) {
+  const plan =
+      normalizarFrecuencia(
+          frecuenciaPlan
+      )
+
+  const aprobada =
+      String(
+          frecuenciaAprobada ?? ''
+      )
+          .trim()
+          .toUpperCase()
+
+  /*
+   * Si por alguna razón no viene
+   * frecuencia aprobada, esta validación
+   * no bloquea.
+   */
+  if (!aprobada) {
+    return true
+  }
+
+  /*
+   * MENSUAL puede elegir cualquier
+   * frecuencia igual o más frecuente.
+   */
+  if (
+      aprobada === 'MENSUAL'
+  ) {
+    return [
+      'MENSUAL',
+      'QUINCENAL',
+      'SEMANAL',
+    ].includes(plan)
+  }
+
+  /*
+   * QUINCENAL puede elegir
+   * QUINCENAL o SEMANAL.
+   */
+  if (
+      aprobada === 'QUINCENAL'
+  ) {
+    return [
+      'QUINCENAL',
+      'SEMANAL',
+    ].includes(plan)
+  }
+
+  /*
+   * SEMANAL solamente puede
+   * elegir SEMANAL.
+   */
+  if (
+      aprobada === 'SEMANAL'
+  ) {
+    return plan === 'SEMANAL'
+  }
+
+  return true
+}
+
+/*
+|--------------------------------------------------------------------------
+| TEXTO DE FRECUENCIAS PERMITIDAS
+|--------------------------------------------------------------------------
+*/
+
+function textoFrecuenciasPermitidas(
+    frecuenciaAprobada: any
+) {
+  const aprobada =
+      String(
+          frecuenciaAprobada ?? ''
+      )
+          .trim()
+          .toUpperCase()
+
+  if (
+      aprobada === 'MENSUAL'
+  ) {
+    return 'MENSUAL, QUINCENAL o SEMANAL'
+  }
+
+  if (
+      aprobada === 'QUINCENAL'
+  ) {
+    return 'QUINCENAL o SEMANAL'
+  }
+
+  if (
+      aprobada === 'SEMANAL'
+  ) {
+    return 'SEMANAL'
+  }
+
+  return '—'
+}
+
 const aplicaSinPrima = computed(
     () => {
       return Number(
@@ -654,6 +1168,12 @@ const carritoMixtoInvalido = computed(
     }
 )
 
+/*
+|--------------------------------------------------------------------------
+| FRECUENCIA NO APROBADA
+|--------------------------------------------------------------------------
+*/
+
 const hayFrecuenciaNoAprobada =
     computed(() => {
       if (
@@ -667,10 +1187,10 @@ const hayFrecuenciaNoAprobada =
               (plan) => !!plan.id_plan
           )
           .some((plan) => {
-            return normalizarFrecuencia(
-                    plan.periodo_pago
-                ) !==
+            return !frecuenciaPermitida(
+                plan.periodo_pago,
                 frecuenciaPagoAprobada.value
+            )
           })
     })
 
@@ -746,6 +1266,10 @@ const politicaCredito = computed(
         }
       }
 
+      /*
+       * ÚNICO CAMBIO EN LA POLÍTICA:
+       * ahora usa la jerarquía de frecuencias.
+       */
       if (
           hayFrecuenciaNoAprobada.value
       ) {
@@ -757,7 +1281,7 @@ const politicaCredito = computed(
           titulo:
               'Frecuencia no aprobada',
           mensaje:
-              `Hay planes con frecuencia diferente a ${frecuenciaPagoAprobada.value}.`,
+              `La frecuencia aprobada es ${frecuenciaPagoAprobada.value}. Los planes permitidos son ${textoFrecuenciasPermitidas(frecuenciaPagoAprobada.value)}.`,
         }
       }
 
@@ -1982,6 +2506,7 @@ function construirPlanesSnapshot() {
         }
       })
 }
+
 function generarPreviewCuotas():
     GrupoCuotas[] {
   const pagos: PagoCuota[] = []
@@ -2017,27 +2542,6 @@ function generarPreviewCuotas():
                 | 'SEMANAL'
                 | 'QUINCENAL'
                 | 'MENSUAL'
-
-        /*
-         * ----------------------------------------------------------
-         * PAGO INICIAL = SOLO PRIMA
-         * ----------------------------------------------------------
-         *
-         * La prima NO cuenta como cuota.
-         *
-         * Ejemplo:
-         *
-         * Prima: L 1,600
-         * Cuotas: 11
-         *
-         * Pago inicial = L 1,600
-         *
-         * Después vienen:
-         * Cuota 1
-         * Cuota 2
-         * ...
-         * Cuota 11
-         */
 
         if (prima > 0) {
           pagos.push({
@@ -2092,22 +2596,6 @@ function generarPreviewCuotas():
                 ),
           })
         }
-
-        /*
-         * ----------------------------------------------------------
-         * CUOTAS
-         * ----------------------------------------------------------
-         *
-         * La cuota 1 comienza DESPUÉS de la prima.
-         *
-         * Si la primera fecha seleccionada es 2026-09-03
-         * y el período es mensual:
-         *
-         * Prima    -> 2026-09-03
-         * Cuota 1  -> 2026-10-03
-         * Cuota 2  -> 2026-11-03
-         * ...
-         */
 
         for (
             let numeroCuota = 1;
@@ -2484,372 +2972,1652 @@ function obtenerMensajeError(
 </script>
 
 <style scoped>
+/*
+|--------------------------------------------------------------------------
+| MODAL
+|--------------------------------------------------------------------------
+*/
+
 .cart-detail-card {
   height: 100vh;
   max-height: 100vh;
+
+  display: flex;
+  flex-direction: column;
+
   border-radius: 0;
+
   overflow: hidden;
+
+  background:
+      rgb(
+          var(--v-theme-surface)
+      );
 }
+
+/*
+|--------------------------------------------------------------------------
+| HEADER
+|--------------------------------------------------------------------------
+*/
 
 .detail-header {
-  min-height: 74px;
-  padding: 18px 22px;
+  min-height: 82px;
+
+  flex: 0 0 auto;
+
+  padding:
+      18px
+      28px;
+
   display: flex;
+
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+
+  gap: 20px;
 }
+
+.detail-header-main {
+  min-width: 0;
+}
+
+.detail-kicker {
+  margin-bottom: 2px;
+
+  font-size: 10px;
+  font-weight: 800;
+
+  text-transform: uppercase;
+
+  letter-spacing: .07em;
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+}
+
+.detail-title {
+  font-size: 22px;
+
+  line-height: 1.2;
+
+  font-weight: 900;
+
+  color:
+      rgb(
+          var(--v-theme-on-surface)
+      );
+}
+
+.detail-subtitle {
+  margin-top: 5px;
+
+  font-size: 12px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .48
+      );
+}
+
+.close-btn {
+  flex: 0 0 auto;
+}
+
+/*
+|--------------------------------------------------------------------------
+| BODY
+|--------------------------------------------------------------------------
+|
+| IMPORTANTE:
+|
+| Ya no usamos:
+|
+| padding-bottom: 120px
+| padding-bottom: 170px
+| padding-bottom: 210px
+|
+| El footer ocupa su espacio real.
+|
+|--------------------------------------------------------------------------
+*/
 
 .detail-body {
+  flex: 1;
+
+  min-height: 0;
+
   padding: 0;
-  height: calc(100vh - 75px);
+
+  display: flex;
+  flex-direction: column;
+
   overflow: hidden;
-  position: relative;
 }
 
+/*
+|--------------------------------------------------------------------------
+| LOADING
+|--------------------------------------------------------------------------
+*/
+
 .loading-box {
-  height: 100%;
-  display: grid;
-  place-content: center;
+  flex: 1;
+
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  align-items: center;
+  justify-content: center;
+
+  padding: 30px;
+
   text-align: center;
 }
 
-.view-wrap {
-  height: 100%;
-  overflow: hidden;
-  padding-bottom: 120px;
+.loading-title {
+  margin-top: 13px;
+
+  font-size: 14px;
+
+  font-weight: 900;
 }
+
+.loading-subtitle {
+  margin-top: 3px;
+
+  max-width: 300px;
+
+  font-size: 11px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .48
+      );
+}
+
+.empty-icon {
+  width: 54px;
+  height: 54px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 15px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .45
+      );
+
+  background:
+      rgba(
+          var(--v-theme-surface-variant),
+          .18
+      );
+}
+
+/*
+|--------------------------------------------------------------------------
+| VIEW
+|--------------------------------------------------------------------------
+*/
+
+.view-wrap {
+  flex: 1;
+
+  min-height: 0;
+
+  overflow: hidden;
+}
+
+/*
+|--------------------------------------------------------------------------
+| PANEL ARTÍCULOS
+|--------------------------------------------------------------------------
+*/
 
 .items-panel {
   height: 100%;
-  padding: 26px;
+
   overflow-y: auto;
-  padding-bottom: 170px;
+
+  padding:
+      24px
+      28px
+      30px;
+
+  scrollbar-width: thin;
 }
+
+/*
+|--------------------------------------------------------------------------
+| TOP CONFIG
+|--------------------------------------------------------------------------
+*/
 
 .top-config {
-  margin-bottom: 24px;
-  padding: 20px;
-  border-radius: 24px;
-  background: rgb(var(--v-theme-surface));
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   display: flex;
+
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
+
+  gap: 22px;
+
+  padding:
+      0
+      0
+      20px;
+
+  margin-bottom: 20px;
+
+  border-bottom:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
 }
 
-.top-config p {
-  margin: 6px 0 0;
-  color: rgba(var(--v-theme-on-surface), 0.55);
+.top-config-main {
+  display: flex;
+
+  align-items: flex-start;
+
+  gap: 11px;
+
+  min-width: 0;
+}
+
+.section-icon {
+  width: 36px;
+  height: 36px;
+
+  flex: 0 0 auto;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 10px;
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .08
+      );
 }
 
 .panel-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  font-size: 17px;
+
   font-weight: 900;
-  font-size: 22px;
 }
 
-.credito-alert {
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+.top-config p {
+  margin:
+      4px
+      0
+      0;
+
+  max-width: 380px;
+
+  font-size: 11px;
+
+  line-height: 1.45;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .48
+      );
 }
 
-.credito-resumen {
+/*
+|--------------------------------------------------------------------------
+| CONTADO PARA TODOS
+|--------------------------------------------------------------------------
+*/
+
+.cash-toggle {
+  flex: 0 0 auto;
+
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  font-size: 13px;
+
+  align-items: center;
+
+  gap: 4px;
+
+  max-width: 250px;
 }
 
-.credito-resumen span {
-  padding: 6px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.65);
+.cash-toggle :deep(.v-selection-control) {
+  min-height: auto;
 }
+
+.cash-toggle strong {
+  display: block;
+
+  font-size: 12px;
+
+  font-weight: 850;
+}
+
+.cash-toggle small {
+  display: block;
+
+  margin-top: 2px;
+
+  font-size: 9px;
+
+  line-height: 1.35;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .46
+      );
+}
+
+/*
+|--------------------------------------------------------------------------
+| ALERTA
+|--------------------------------------------------------------------------
+*/
+
+.status-alert {
+  margin-bottom: 18px;
+
+  font-size: 12px;
+}
+
+/*
+|--------------------------------------------------------------------------
+| ESTADO DE CRÉDITO
+|--------------------------------------------------------------------------
+*/
+
+.credit-status {
+  margin-bottom: 22px;
+
+  padding:
+      15px
+      0
+      0;
+
+  border-top:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
+
+  border-bottom:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
+}
+
+.credit-status-head {
+  display: flex;
+
+  align-items: flex-start;
+
+  gap: 10px;
+}
+
+.credit-status-icon {
+  width: 32px;
+  height: 32px;
+
+  flex: 0 0 auto;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 50%;
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .08
+      );
+}
+
+.credit-status.success .credit-status-icon {
+  color:
+      rgb(
+          var(--v-theme-success)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-success),
+          .10
+      );
+}
+
+.credit-status.warning .credit-status-icon {
+  color:
+      rgb(
+          var(--v-theme-warning)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-warning),
+          .10
+      );
+}
+
+.credit-status.error .credit-status-icon {
+  color:
+      rgb(
+          var(--v-theme-error)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-error),
+          .10
+      );
+}
+
+.credit-status-head strong {
+  display: block;
+
+  font-size: 14px;
+
+  font-weight: 900;
+}
+
+.credit-status.success .credit-status-head strong {
+  color:
+      rgb(
+          var(--v-theme-success)
+      );
+}
+
+.credit-status.warning .credit-status-head strong {
+  color:
+      rgb(
+          var(--v-theme-warning)
+      );
+}
+
+.credit-status.error .credit-status-head strong {
+  color:
+      rgb(
+          var(--v-theme-error)
+      );
+}
+
+.credit-status-head p {
+  margin:
+      3px
+      0
+      0;
+
+  font-size: 11px;
+
+  line-height: 1.45;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .53
+      );
+}
+
+/*
+|--------------------------------------------------------------------------
+| CREDIT META
+|--------------------------------------------------------------------------
+*/
+
+.credit-meta {
+  display: grid;
+
+  grid-template-columns:
+      repeat(
+          4,
+          minmax(
+              0,
+              1fr
+          )
+      );
+
+  margin-top: 14px;
+}
+
+.credit-meta > div {
+  min-width: 0;
+
+  padding:
+      11px
+      14px
+      13px;
+
+  border-left:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
+}
+
+.credit-meta > div:first-child {
+  padding-left: 42px;
+
+  border-left: 0;
+}
+
+.credit-meta span {
+  display: block;
+
+  font-size: 8px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .43
+      );
+}
+
+.credit-meta strong {
+  display: block;
+
+  margin-top: 3px;
+
+  font-size: 11px;
+
+  font-weight: 850;
+
+  overflow-wrap: anywhere;
+}
+
+/*
+|--------------------------------------------------------------------------
+| ARTICLES
+|--------------------------------------------------------------------------
+*/
+
+.articles-section {
+  margin-top: 4px;
+}
+
+.articles-heading {
+  display: flex;
+
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 15px;
+
+  margin-bottom: 9px;
+}
+
+.articles-heading > div:first-child {
+  display: flex;
+
+  align-items: baseline;
+
+  gap: 7px;
+}
+
+.articles-heading strong {
+  font-size: 13px;
+
+  font-weight: 900;
+}
+
+.articles-heading span {
+  font-size: 9px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .42
+      );
+}
+
+.saving-state {
+  display: flex;
+
+  align-items: center;
+
+  gap: 5px;
+
+  font-size: 9px;
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+}
+
+/*
+|--------------------------------------------------------------------------
+| LISTA ARTÍCULOS
+|--------------------------------------------------------------------------
+*/
+
+.articles-list {
+  border-top:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
+}
+
+/*
+|--------------------------------------------------------------------------
+| ARTÍCULO
+|--------------------------------------------------------------------------
+*/
 
 .item-row {
   display: grid;
-  grid-template-columns: 76px 1fr 140px;
-  gap: 18px;
+
+  grid-template-columns:
+      46px
+      minmax(0, 1fr)
+      auto
+      24px;
+
+  gap: 13px;
+
   align-items: center;
-  padding: 24px;
-  border-radius: 26px;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  margin-bottom: 18px;
+
+  padding:
+      16px
+      4px;
+
+  border-bottom:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
+
   cursor: pointer;
-  transition: 0.15s ease;
+
+  transition:
+      background-color
+      .15s ease;
 }
 
-.item-row:hover,
-.item-row.selected {
-  border-color: rgb(var(--v-theme-primary));
-  background: rgba(var(--v-theme-primary), 0.07);
+.item-row:hover {
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .025
+      );
 }
+
+.item-row.selected {
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .045
+      );
+}
+
+/*
+|--------------------------------------------------------------------------
+| ICONO
+|--------------------------------------------------------------------------
+*/
 
 .item-icon {
-  width: 76px;
-  height: 76px;
-  border-radius: 22px;
+  width: 42px;
+  height: 42px;
+
   display: grid;
   place-items: center;
-  background: rgba(var(--v-theme-primary), 0.1);
-  color: rgb(var(--v-theme-primary));
+
+  border-radius: 12px;
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .085
+      );
+}
+
+/*
+|--------------------------------------------------------------------------
+| INFO
+|--------------------------------------------------------------------------
+*/
+
+.item-info {
+  min-width: 0;
 }
 
 .item-name {
+  font-size: 14px;
+
+  line-height: 1.35;
+
   font-weight: 900;
-  font-size: 20px;
 }
 
 .item-code {
-  font-size: 15px;
-  color: rgba(var(--v-theme-on-surface), 0.55);
-  margin-top: 6px;
+  margin-top: 3px;
+
+  font-size: 10px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .46
+      );
 }
 
 .item-meta {
   display: flex;
-  gap: 8px;
+
+  align-items: center;
+
   flex-wrap: wrap;
-  margin-top: 12px;
+
+  gap: 4px;
+
+  margin-top: 5px;
+
+  font-size: 9px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .50
+      );
 }
 
+.meta-dot {
+  opacity: .5;
+}
+
+/*
+|--------------------------------------------------------------------------
+| ACCIONES
+|--------------------------------------------------------------------------
+*/
+
+.item-actions {
+  display: flex;
+
+  align-items: center;
+
+  flex-wrap: wrap;
+
+  gap: 3px;
+
+  margin-top: 8px;
+}
+
+.item-actions :deep(.v-btn) {
+  min-width: auto;
+
+  padding:
+      0
+      6px;
+
+  letter-spacing: 0;
+
+  text-transform: none;
+
+  font-size: 9px;
+}
+
+/*
+|--------------------------------------------------------------------------
+| PRECIO
+|--------------------------------------------------------------------------
+*/
+
 .item-price {
+  min-width: 110px;
+
   text-align: right;
 }
 
-.price-label {
-  font-size: 13px;
-  color: rgba(var(--v-theme-on-surface), 0.55);
+.item-price span {
+  display: block;
+
+  font-size: 9px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .43
+      );
 }
 
-.price-value {
+.item-price strong {
+  display: block;
+
+  margin-top: 2px;
+
+  font-size: 16px;
+
   font-weight: 900;
-  font-size: 21px;
+
+  white-space: nowrap;
 }
+
+.item-arrow {
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .28
+      );
+}
+
+/*
+|--------------------------------------------------------------------------
+| PLAN VIEW
+|--------------------------------------------------------------------------
+*/
 
 .plans-view {
   height: 100%;
+
   display: flex;
   flex-direction: column;
+
+  min-height: 0;
+
   overflow: hidden;
-  padding-bottom: 120px;
 }
 
 .plans-toolbar {
-  padding: 18px 22px 0;
+  flex: 0 0 auto;
+
+  padding:
+      16px
+      28px
+      10px;
 }
 
-.plans-view :deep(.plans-panel) {
+.plans-content {
   flex: 1;
+
+  min-height: 0;
+
   overflow-y: auto;
-  background: transparent;
-  padding-bottom: 170px;
 }
+
+.plans-content :deep(.plans-panel) {
+  background: transparent;
+}
+
+/*
+|--------------------------------------------------------------------------
+| FOOTER
+|--------------------------------------------------------------------------
+|
+| Ya NO es absolute.
+| Por eso desaparece el enorme vacío inferior.
+|
+|--------------------------------------------------------------------------
+*/
 
 .footer-carrito {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  min-height: 92px;
-  padding: 14px 22px;
-  background: rgb(var(--v-theme-surface));
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  flex: 0 0 auto;
+
+  min-height: 78px;
+
+  padding:
+      11px
+      28px;
+
   display: flex;
+
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  z-index: 20;
-  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.08);
+
+  gap: 18px;
+
+  border-top:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
+
+  background:
+      rgb(
+          var(--v-theme-surface)
+      );
+
+  box-shadow:
+      0
+      -5px
+      18px
+      rgba(
+          0,
+          0,
+          0,
+          .035
+      );
+
+  z-index: 5;
 }
 
 .footer-info {
   display: flex;
-  gap: 18px;
-  flex-wrap: wrap;
-  font-size: 13px;
-  color: rgba(var(--v-theme-on-surface), 0.6);
+
+  align-items: stretch;
+
+  gap: 0;
 }
 
-.footer-info strong {
-  display: block;
-  font-size: 17px;
-  color: rgb(var(--v-theme-on-surface));
+.footer-stat {
+  min-width: 90px;
+
+  padding:
+      0
+      16px;
 }
+
+.footer-stat:first-child {
+  padding-left: 0;
+}
+
+.footer-stat span {
+  display: block;
+
+  font-size: 9px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .45
+      );
+}
+
+.footer-stat strong {
+  display: block;
+
+  margin-top: 2px;
+
+  font-size: 14px;
+
+  font-weight: 900;
+}
+
+.footer-divider {
+  width: 1px;
+
+  background:
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
+}
+
+.footer-action {
+  flex: 0 0 auto;
+
+  min-width: 150px;
+
+  text-transform: none;
+
+  font-weight: 850;
+
+  letter-spacing: .02em;
+}
+
+/*
+|--------------------------------------------------------------------------
+| ANCHO MODAL PC
+|--------------------------------------------------------------------------
+*/
 
 @media (min-width: 961px) {
+
   :deep(.v-overlay__content) {
     width: 50vw !important;
     max-width: 50vw !important;
+
     height: 100vh;
     max-height: 100vh;
+
     margin-left: auto;
     margin-right: 0;
   }
 }
 
-@media (min-width: 601px) and (max-width: 960px) {
+/*
+|--------------------------------------------------------------------------
+| TABLET
+|--------------------------------------------------------------------------
+*/
+
+@media (
+min-width: 601px
+) and (
+max-width: 960px
+) {
+
   :deep(.v-overlay__content) {
-    width: 65vw !important;
-    max-width: 65vw !important;
+    width: 70vw !important;
+    max-width: 70vw !important;
+
     height: 100vh;
     max-height: 100vh;
+
     margin-left: auto;
     margin-right: 0;
-  }
-}
-
-@media (max-width: 600px) {
-  :deep(.v-overlay__content) {
-    width: 100vw !important;
-    max-width: 100vw !important;
-    height: 100vh;
-    max-height: 100vh;
-    margin: 0;
   }
 
   .items-panel {
-    padding: 18px;
-    padding-bottom: 210px;
+    padding:
+        22px
+        22px
+        28px;
   }
 
-  .top-config {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 16px;
+  .detail-header {
+    padding:
+        17px
+        22px;
   }
 
-  .panel-title {
-    font-size: 18px;
+  .plans-toolbar {
+    padding-left: 22px;
+    padding-right: 22px;
   }
 
-  .item-row {
-    grid-template-columns: 52px 1fr;
-    padding: 16px;
-    border-radius: 20px;
+  .credit-meta {
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(
+                0,
+                1fr
+            )
+        );
   }
 
-  .item-icon {
-    width: 52px;
-    height: 52px;
-    border-radius: 16px;
+  .credit-meta > div:nth-child(3) {
+    border-left: 0;
   }
 
-  .item-name {
-    font-size: 16px;
-  }
-
-  .item-price {
-    grid-column: 2;
-    text-align: left;
-  }
-
-  .price-value {
-    font-size: 18px;
+  .credit-meta > div:first-child,
+  .credit-meta > div:nth-child(3) {
+    padding-left: 42px;
   }
 
   .footer-carrito {
-    min-height: 150px;
-    flex-direction: column;
-    align-items: stretch;
+    padding:
+        11px
+        22px;
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| MOBILE
+|--------------------------------------------------------------------------
+*/
+
+@media (max-width: 600px) {
+
+  :deep(.v-overlay__content) {
+    width: 100vw !important;
+    max-width: 100vw !important;
+
+    height: 100vh;
+    max-height: 100vh;
+
+    margin: 0;
   }
 
-  .footer-carrito .v-btn {
+  /*
+  |--------------------------------------------------------------------------
+  | HEADER
+  |--------------------------------------------------------------------------
+  */
+
+  .detail-header {
+    min-height: 72px;
+
+    padding:
+        14px
+        16px;
+  }
+
+  .detail-title {
+    font-size: 18px;
+  }
+
+  .detail-subtitle {
+    font-size: 10px;
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | PANEL
+  |--------------------------------------------------------------------------
+  */
+
+  .items-panel {
+    padding:
+        17px
+        16px
+        22px;
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | CONFIG
+  |--------------------------------------------------------------------------
+  */
+
+  .top-config {
+    align-items: flex-start;
+
+    flex-direction: column;
+
+    gap: 14px;
+
+    padding-bottom: 16px;
+
+    margin-bottom: 16px;
+  }
+
+  .panel-title {
+    font-size: 15px;
+  }
+
+  .cash-toggle {
+    max-width: none;
+
     width: 100%;
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | CRÉDITO
+  |--------------------------------------------------------------------------
+  */
+
+  .credit-meta {
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(
+                0,
+                1fr
+            )
+        );
+  }
+
+  .credit-meta > div {
+    padding:
+        9px
+        8px;
+  }
+
+  .credit-meta > div:first-child {
+    padding-left: 42px;
+  }
+
+  .credit-meta > div:nth-child(3) {
+    padding-left: 42px;
+
+    border-left: 0;
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | ITEM
+  |--------------------------------------------------------------------------
+  */
+
+  .item-row {
+    grid-template-columns:
+        40px
+        minmax(
+            0,
+            1fr
+        )
+        20px;
+
+    gap: 10px;
+
+    padding:
+        14px
+        2px;
+  }
+
+  .item-icon {
+    width: 38px;
+    height: 38px;
+
+    border-radius: 11px;
+  }
+
+  .item-name {
+    font-size: 13px;
+  }
+
+  .item-price {
+    grid-column:
+        2;
+
+    grid-row:
+        2;
+
+    min-width: 0;
+
+    text-align: left;
+
+    margin-top: -3px;
+  }
+
+  .item-price span {
+    display: inline;
+
+    margin-right: 5px;
+  }
+
+  .item-price strong {
+    display: inline;
+
+    font-size: 13px;
+  }
+
+  .item-arrow {
+    grid-column:
+        3;
+
+    grid-row:
+        1;
+
+    align-self: center;
+  }
+
+  .item-actions {
+    gap: 2px;
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | PLAN VIEW
+  |--------------------------------------------------------------------------
+  */
+
+  .plans-toolbar {
+    padding:
+        14px
+        16px
+        8px;
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | FOOTER MOBILE
+  |--------------------------------------------------------------------------
+  |
+  | Sigue ocupando su espacio real.
+  |
+  */
+
+  .footer-carrito {
+    min-height: 116px;
+
+    padding:
+        10px
+        16px
+        12px;
+
+    flex-direction: column;
+
+    align-items: stretch;
+
+    gap: 9px;
   }
 
   .footer-info {
     justify-content: space-between;
   }
+
+  .footer-stat {
+    flex: 1;
+
+    min-width: 0;
+
+    padding:
+        0
+        8px;
+  }
+
+  .footer-stat:first-child {
+    padding-left: 0;
+  }
+
+  .footer-stat:last-of-type {
+    padding-right: 0;
+  }
+
+  .footer-stat span {
+    font-size: 8px;
+  }
+
+  .footer-stat strong {
+    font-size: 12px;
+  }
+
+  .footer-action {
+    width: 100%;
+
+    min-width: 0;
+  }
 }
 
-.cuotas-card {
-  border-radius: 22px;
+/*
+|--------------------------------------------------------------------------
+| MOBILE PEQUEÑO
+|--------------------------------------------------------------------------
+*/
+
+@media (max-width: 390px) {
+
+  .credit-meta > div:first-child,
+  .credit-meta > div:nth-child(3) {
+    padding-left: 8px;
+  }
+
+  .item-actions :deep(.v-btn) {
+    font-size: 8px;
+  }
+
+  .footer-stat strong {
+    font-size: 11px;
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| MODALES SECUNDARIOS
+|--------------------------------------------------------------------------
+*/
+
+.cuotas-card,
+.secondary-dialog {
+  border-radius: 18px;
+
   overflow: hidden;
 }
 
 .cuotas-header {
-  padding: 18px 22px;
+  padding:
+      20px
+      24px;
+
   display: flex;
+
   align-items: flex-start;
   justify-content: space-between;
+
   gap: 16px;
+}
+
+.dialog-kicker {
+  margin-bottom: 2px;
+
+  font-size: 9px;
+
+  font-weight: 800;
+
+  text-transform: uppercase;
+
+  letter-spacing: .06em;
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
 }
 
 .cuotas-header h3 {
   margin: 0;
-  font-size: 22px;
+
+  font-size: 20px;
+
   font-weight: 900;
 }
 
 .cuotas-header p {
-  margin: 5px 0 0;
-  color: rgba(var(--v-theme-on-surface), 0.55);
+  margin:
+      4px
+      0
+      0;
+
+  font-size: 11px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .5
+      );
+}
+
+/*
+|--------------------------------------------------------------------------
+| CUOTAS
+|--------------------------------------------------------------------------
+*/
+
+.cuotas-body {
+  padding:
+      20px
+      24px;
+}
+
+.date-config {
+  max-width: 370px;
+
+  margin-bottom: 20px;
 }
 
 .cuotas-list {
   display: grid;
-  gap: 10px;
+
+  gap: 0;
+
+  border-top:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
 }
 
 .fecha-grupo {
-  border-radius: 20px;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  overflow: hidden;
-  background: rgb(var(--v-theme-surface));
+  border-bottom:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
 }
 
 .fecha-header {
-  padding: 16px;
-  background: rgba(var(--v-theme-primary), 0.12);
+  padding:
+      14px
+      0;
+
   display: flex;
+
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+
+  gap: 15px;
 }
 
 .fecha-header strong {
   display: block;
-  font-size: 18px;
+
+  font-size: 14px;
+
   font-weight: 900;
 }
 
 .fecha-header span {
   display: block;
-  color: rgba(var(--v-theme-on-surface), 0.6);
+
+  margin-top: 2px;
+
+  font-size: 9px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .46
+      );
 }
 
 .fecha-total {
-  font-size: 22px;
+  flex: 0 0 auto;
+
+  font-size: 17px;
+
   font-weight: 900;
 }
 
 .cuota-row {
   display: grid;
-  grid-template-columns: 1fr 130px;
-  gap: 12px;
+
+  grid-template-columns:
+      minmax(
+          0,
+          1fr
+      )
+      120px;
+
+  gap: 14px;
+
   align-items: center;
-  padding: 14px 16px;
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  background: rgba(var(--v-theme-primary), 0.04);
+
+  padding:
+      11px
+      0
+      11px
+      16px;
+
+  border-top:
+      1px dashed
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
 }
 
 .cuota-row strong {
   display: block;
-  font-weight: 900;
+
+  font-size: 12px;
+
+  font-weight: 850;
 }
 
-.cuota-row span,
-.cuota-row small {
+.cuota-row span {
   display: block;
-  color: rgba(var(--v-theme-on-surface), 0.55);
+
+  margin-top: 2px;
+
+  font-size: 9px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .46
+      );
+}
+
+.cuota-money {
+  text-align: right;
+}
+
+.cuota-money small {
+  display: block;
+
+  font-size: 8px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .43
+      );
+}
+
+.cuota-money b {
+  display: block;
+
+  margin-top: 2px;
+
+  font-size: 12px;
+}
+
+.dialog-actions {
+  padding:
+      12px
+      20px;
 }
 
 @media (max-width: 600px) {
+
+  .cuotas-header {
+    padding:
+        16px;
+  }
+
+  .cuotas-header h3 {
+    font-size: 17px;
+  }
+
+  .cuotas-body {
+    padding:
+        16px;
+  }
+
+  .date-config {
+    max-width: none;
+  }
+
   .cuota-row {
-    grid-template-columns: 1fr;
+    grid-template-columns:
+        1fr;
+
+    padding-left: 0;
+  }
+
+  .cuota-money {
+    text-align: left;
   }
 }
 </style>

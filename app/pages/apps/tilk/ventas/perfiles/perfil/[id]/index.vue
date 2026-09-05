@@ -67,33 +67,11 @@
       <div class="mt-4">
         <ClienteInfo v-if="active === 'info'" :cliente="perfil" @crear-precalificacion="active = 'precalificaciones'" />
         <DireccionesCliente v-if="active === 'direcciones'" :perfil="perfil"  />
-        <ClienteAgendaTelefonica
-            v-if="active === 'agenda'"
-            :key="agendaKey"
-            :perfil="perfil"
-            @actualizado="recargarPerfil"
-        />
+        <ClienteAgendaTelefonica v-if="active === 'agenda'" :key="agendaKey" :perfil="perfil" @actualizado="recargarPerfil"/>
         <ClienteBibliotecaDigital v-if="active === 'documentos'" :cliente="perfil" />
         <ClienteRegistroActualizaciones v-if="active === 'registros_datos'" :cliente="perfil" />
-
-        <ClienteCarritosCompra
-            v-if="active === 'carritos'"
-            :carritos="carritos"
-            :slug-cliente="id"
-            :perfil="perfil"
-            @ver-carrito="verCarrito"
-            @editar-nombre="abrirEditarNombreCarrito"
-            @actualizado="recargarPerfil"
-        />
-
-        <ClienteInventario
-            v-if="active === 'inventario'"
-            :cliente="perfil"
-            :carritos-abiertos="carritosAbiertos"
-            @ver-articulo="verArticulo"
-            @agregar-carrito-nuevo="crearCarritoNuevoConArticulo"
-            @agregar-carrito-existente="agregarArticuloCarritoExistente"
-        />
+        <ClienteCarritosCompra v-if="active === 'carritos'" :carritos="carritos" :slug-cliente="id" :perfil="perfil" @ver-carrito="verCarrito" @editar-nombre="abrirEditarNombreCarrito" @actualizado="recargarPerfil"/>
+        <ClienteInventario v-if="active === 'inventario'" :cliente="perfil" :carritos-abiertos="carritosAbiertos" @ver-articulo="verArticulo" @agregar-carrito-nuevo="crearCarritoNuevoConArticulo" @agregar-carrito-existente="agregarArticuloCarritoExistente"/>
 
         <v-card v-if="active === 'sdc'" variant="flat" class="pa-4 pa-md-6">
           <ClienteSdc :cliente-id="perfil.slug" :solicitudes="perfil?.solicitudes_credito || []"/>
@@ -103,11 +81,7 @@
           <ClienteVentas :ventas="perfil.ventas"/>
         </v-card>
 
-        <ClientePrecalificaciones
-            v-if="active === 'precalificaciones'"
-            :cliente="perfil"
-            @actualizado="recargarPerfil"
-        />
+        <ClientePrecalificaciones v-if="active === 'precalificaciones'" :cliente="perfil" @actualizado="recargarPerfil"/>
       </div>
 
       <v-dialog v-model="dialogEditarCarrito" max-width="420">

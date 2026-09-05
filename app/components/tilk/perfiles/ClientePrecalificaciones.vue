@@ -1,12 +1,36 @@
 <!-- components/tilk/perfiles/ClientePrecalificaciones.vue -->
+
 <template>
-  <div>
-    <v-card v-if="!soloModal" class="pre-card" rounded="xl" elevation="1">
-      <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-3">
-        <div>
-          <div class="text-subtitle-1 font-weight-black">Precalificaciones</div>
-          <div class="text-caption text-medium-emphasis">
-            Historial de solicitudes de crédito del cliente
+  <div class="precalificaciones-wrap">
+
+    <!-- ============================================================
+         CONTENIDO PRINCIPAL
+    ============================================================ -->
+
+    <v-card
+        v-if="!soloModal"
+        class="pre-card"
+        rounded="xl"
+        elevation="1"
+    >
+      <!-- HEADER -->
+      <div class="pre-header">
+        <div class="pre-header-info">
+          <div class="pre-header-icon">
+            <v-icon
+                icon="mdi-credit-card-search-outline"
+                size="26"
+            />
+          </div>
+
+          <div>
+            <div class="pre-title">
+              Precalificaciones
+            </div>
+
+            <div class="pre-subtitle">
+              Historial de precalificaciones del cliente
+            </div>
           </div>
         </div>
 
@@ -14,85 +38,911 @@
             color="primary"
             variant="flat"
             rounded="xl"
-            class="text-none font-weight-bold"
+            class="text-none font-weight-bold nueva-btn"
             prepend-icon="mdi-plus-circle-outline"
             @click="abrirNuevaPrecalificacion()"
         >
           Nueva precalificación
         </v-btn>
-      </v-card-title>
+      </div>
 
       <v-divider />
 
-      <v-card-text>
-        <v-alert
-            v-if="!precalificaciones.length"
-            type="info"
-            variant="tonal"
-            rounded="lg"
-            icon="mdi-information-outline"
-        >
-          Este cliente aún no tiene precalificaciones registradas.
-        </v-alert>
+      <!-- ============================================================
+           RESUMEN
+      ============================================================ -->
 
-        <v-row v-else dense>
-          <v-col
-              v-for="pre in precalificaciones"
-              :key="pre.id"
-              cols="12"
-              md="6"
-              lg="4"
+      <div
+          v-if="precalificaciones.length"
+          class="pre-resumen"
+      >
+        <div class="resumen-item">
+          <div class="resumen-icon">
+            <v-icon icon="mdi-file-document-multiple-outline" />
+          </div>
+
+          <div>
+            <span>Total</span>
+            <strong>
+              {{ precalificaciones.length }}
+            </strong>
+          </div>
+        </div>
+
+        <div class="resumen-item">
+          <div class="resumen-icon aprobado">
+            <v-icon icon="mdi-check-circle-outline" />
+          </div>
+
+          <div>
+            <span>Aprobadas</span>
+            <strong>
+              {{ totalAprobadas }}
+            </strong>
+          </div>
+        </div>
+
+        <div class="resumen-item">
+          <div class="resumen-icon pendiente">
+            <v-icon icon="mdi-clock-outline" />
+          </div>
+
+          <div>
+            <span>Pendientes</span>
+            <strong>
+              {{ totalPendientes }}
+            </strong>
+          </div>
+        </div>
+
+        <div class="resumen-item">
+          <div class="resumen-icon limite">
+            <v-icon icon="mdi-credit-card-check-outline" />
+          </div>
+
+          <div>
+            <span>Con límite vinculado</span>
+            <strong>
+              {{ totalConLimite }}
+            </strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================================
+           BODY
+      ============================================================ -->
+
+      <v-card-text class="pre-body">
+
+        <!-- VACÍO -->
+        <div
+            v-if="!precalificaciones.length"
+            class="empty-state"
+        >
+          <div class="empty-icon">
+            <v-icon
+                icon="mdi-credit-card-off-outline"
+                size="42"
+            />
+          </div>
+
+          <div class="empty-title">
+            Sin precalificaciones
+          </div>
+
+          <div class="empty-subtitle">
+            Este cliente aún no tiene precalificaciones registradas.
+          </div>
+
+          <v-btn
+              color="primary"
+              rounded="xl"
+              variant="tonal"
+              class="text-none font-weight-bold mt-4"
+              prepend-icon="mdi-plus"
+              @click="abrirNuevaPrecalificacion()"
           >
-            <v-card variant="outlined" rounded="xl" class="pre-item">
-              <v-card-text>
-                <div class="d-flex justify-space-between align-start ga-2">
-                  <div>
-                    <div class="text-subtitle-2 font-weight-black">
-                      {{ pre.cod ?? "Sin código" }}
-                    </div>
-                    <div class="text-caption text-medium-emphasis">
-                      {{ pre.created_at ? formatDate(pre.created_at) : "—" }}
-                    </div>
+            Crear primera precalificación
+          </v-btn>
+        </div>
+
+        <!-- ==========================================================
+             LISTADO
+        =========================================================== -->
+
+        <div
+            v-else
+            class="pre-grid"
+        >
+          <article
+              v-for="pre in precalificacionesOrdenadas"
+              :key="pre.id"
+              class="pre-item"
+          >
+            <!-- HEADER ITEM -->
+            <div class="pre-item-head">
+              <div class="pre-item-code">
+                <div class="code-icon">
+                  <v-icon
+                      icon="mdi-file-document-outline"
+                      size="20"
+                  />
+                </div>
+
+                <div class="code-content">
+                  <div class="code-label">
+                    Precalificación
                   </div>
 
+                  <div class="code-value">
+                    {{ pre.cod ?? `#${pre.id}` }}
+                  </div>
+                </div>
+              </div>
+
+              <v-chip
+                  size="small"
+                  rounded="xl"
+                  variant="tonal"
+                  :color="estadoInfo(pre).color"
+                  class="font-weight-bold"
+              >
+                <v-icon
+                    start
+                    :icon="estadoInfo(pre).icon"
+                    size="16"
+                />
+
+                {{ estadoInfo(pre).text }}
+              </v-chip>
+            </div>
+
+            <!-- FECHA -->
+            <div class="pre-date">
+              <v-icon
+                  icon="mdi-calendar-outline"
+                  size="16"
+              />
+
+              {{ formatDateTime(pre.created_at) }}
+            </div>
+
+            <v-divider class="my-4" />
+
+            <!-- ======================================================
+                 MONTOS
+            ======================================================= -->
+
+            <div class="money-grid">
+              <div class="money-box">
+                <span>Solicitado</span>
+
+                <strong>
+                  {{ money(pre.limite_solicitado ?? 0) }}
+                </strong>
+              </div>
+
+              <div
+                  class="money-box"
+                  :class="{
+                    aprobado:
+                        Number(pre.limite_aprobado || 0) > 0
+                  }"
+              >
+                <span>Aprobado</span>
+
+                <strong>
+                  {{
+                    Number(pre.limite_aprobado || 0) > 0
+                        ? money(pre.limite_aprobado)
+                        : 'Pendiente'
+                  }}
+                </strong>
+              </div>
+            </div>
+
+            <!-- ======================================================
+                 LÍMITE VINCULADO
+            ======================================================= -->
+
+            <button
+                v-if="pre.limite_credito"
+                type="button"
+                class="limite-vinculado"
+                @click="abrirDetalle(pre)"
+            >
+              <div class="limite-vinculado-icon">
+                <v-icon
+                    icon="mdi-link-variant"
+                    size="22"
+                />
+              </div>
+
+              <div class="limite-vinculado-info">
+                <div class="limite-vinculado-title">
+                  Límite de crédito vinculado
+                </div>
+
+                <div class="limite-vinculado-subtitle">
+                  {{ money(pre.limite_credito.monto_aprobado ?? 0) }}
+                  ·
+                  {{ pre.limite_credito.estado ?? '—' }}
+                </div>
+              </div>
+
+              <v-icon
+                  icon="mdi-chevron-right"
+                  size="22"
+                  class="limite-vinculado-arrow"
+              />
+            </button>
+
+            <div
+                v-else
+                class="sin-limite"
+            >
+              <v-icon
+                  icon="mdi-link-variant-off"
+                  size="18"
+              />
+
+              Sin límite de crédito vinculado
+            </div>
+
+            <!-- ======================================================
+                 DETALLES
+            ======================================================= -->
+
+            <div class="details-list">
+
+              <div class="detail-row">
+                <div class="detail-label">
+                  <v-icon
+                      icon="mdi-calendar-sync-outline"
+                      size="17"
+                  />
+
+                  Forma de pago
+                </div>
+
+                <div class="detail-value">
+                  {{ formaPagoPre(pre) }}
+                </div>
+              </div>
+
+              <div class="detail-row">
+                <div class="detail-label">
+                  <v-icon
+                      icon="mdi-cash-minus"
+                      size="17"
+                  />
+
+                  Sin prima
+                </div>
+
+                <div class="detail-value">
+                  {{
+                    booleanLabel(
+                        pre.limite_credito?.aplica_sin_prima
+                        ?? pre.sin_prima_aprobado
+                        ?? pre.sin_prima_solicitado
+                    )
+                  }}
+                </div>
+              </div>
+
+              <div class="detail-row">
+                <div class="detail-label">
+                  <v-icon
+                      icon="mdi-signature-freehand"
+                      size="17"
+                  />
+
+                  Firma
+                </div>
+
+                <div class="detail-value">
                   <v-chip
-                      size="small"
-                      label
+                      size="x-small"
+                      rounded="xl"
+                      :color="pre.firma_path ? 'success' : 'grey'"
                       variant="tonal"
-                      :color="estadoColor(pre.estado)"
-                      class="font-weight-bold"
                   >
-                    {{ pre.estado ?? "PENDIENTE" }}
+                    {{
+                      pre.firma_path
+                          ? 'Registrada'
+                          : 'Sin firma'
+                    }}
                   </v-chip>
                 </div>
+              </div>
 
-                <v-divider class="my-3" />
+              <div
+                  v-if="pre.fecha_cerrado"
+                  class="detail-row"
+              >
+                <div class="detail-label">
+                  <v-icon
+                      icon="mdi-calendar-check-outline"
+                      size="17"
+                  />
 
-                <div class="kv">
-                  <span>Monto solicitado</span>
-                  <b>{{ money(pre.limite_solicitado ?? pre.monto_solicitado ?? pre.limite) }}</b>
+                  Fecha de cierre
                 </div>
 
-                <div class="kv">
-                  <span>Monto aprobado</span>
-                  <b>{{ money(pre.limite_aprobado ?? pre.monto_aprobado) }}</b>
+                <div class="detail-value">
+                  {{ formatDate(pre.fecha_cerrado) }}
                 </div>
+              </div>
+            </div>
 
-                <div class="kv">
-                  <span>Prima</span>
-                  <b>{{ money(pre.prima ?? 0) }}</b>
-                </div>
+            <!-- COMENTARIO -->
+            <div
+                v-if="pre.comentario"
+                class="pre-comment"
+            >
+              <div class="comment-title">
+                <v-icon
+                    icon="mdi-comment-text-outline"
+                    size="16"
+                />
 
-                <div class="kv">
-                  <span>Frecuencia</span>
-                  <b>{{ pre.fecha_abono_solicitado ?? pre.frecuencia_solicitada ?? "—" }}</b>
-                </div>
-              </v-card-text>
-            </v-card>
-          </v-col>
-        </v-row>
+                Comentario
+              </div>
+
+              <div class="comment-text">
+                {{ pre.comentario }}
+              </div>
+            </div>
+
+            <!-- BOTÓN DETALLE -->
+            <v-btn
+                variant="tonal"
+                color="primary"
+                rounded="xl"
+                block
+                size="small"
+                class="text-none font-weight-bold mt-4"
+                prepend-icon="mdi-eye-outline"
+                @click="abrirDetalle(pre)"
+            >
+              Ver detalle
+            </v-btn>
+
+            <!-- FOOTER -->
+            <div class="pre-item-footer">
+              <span>
+                ID #{{ pre.id }}
+              </span>
+
+              <span
+                  v-if="pre.updated_at"
+              >
+                Actualizado {{ formatDate(pre.updated_at) }}
+              </span>
+            </div>
+          </article>
+        </div>
       </v-card-text>
     </v-card>
+
+    <!-- ============================================================
+         MODAL DETALLE
+    ============================================================ -->
+
+    <v-dialog
+        v-model="dialogDetalle"
+        :fullscreen="mobile"
+        max-width="960"
+        scrollable
+    >
+      <v-card class="detalle-modal-card">
+
+        <!-- HEADER -->
+        <div class="detalle-modal-header">
+          <div class="detalle-modal-header-main">
+            <div class="detalle-modal-icon">
+              <v-icon
+                  icon="mdi-credit-card-search-outline"
+                  size="28"
+              />
+            </div>
+
+            <div>
+              <div class="detalle-modal-kicker">
+                Precalificación
+              </div>
+
+              <div class="detalle-modal-title">
+                {{
+                  precalificacionSeleccionada?.cod
+                  ?? `#${precalificacionSeleccionada?.id ?? ''}`
+                }}
+              </div>
+
+              <div class="detalle-modal-subtitle">
+                {{ nombreCliente }}
+              </div>
+            </div>
+          </div>
+
+          <div class="detalle-modal-header-actions">
+            <v-chip
+                v-if="precalificacionSeleccionada"
+                rounded="xl"
+                variant="tonal"
+                :color="estadoInfo(precalificacionSeleccionada).color"
+                class="font-weight-bold"
+            >
+              <v-icon
+                  start
+                  :icon="estadoInfo(precalificacionSeleccionada).icon"
+              />
+
+              {{ estadoInfo(precalificacionSeleccionada).text }}
+            </v-chip>
+
+            <v-btn
+                icon="mdi-close"
+                variant="text"
+                @click="cerrarDetalle"
+            />
+          </div>
+        </div>
+
+        <v-divider />
+
+        <v-card-text class="detalle-modal-body">
+
+          <!-- ========================================================
+               DATOS PRECALIFICACIÓN
+          ========================================================= -->
+
+          <section class="detalle-section">
+
+            <div class="section-header">
+              <div class="section-icon">
+                <v-icon icon="mdi-file-document-outline" />
+              </div>
+
+              <div>
+                <div class="section-title">
+                  Datos de la precalificación
+                </div>
+
+                <div class="section-subtitle">
+                  Información registrada originalmente
+                </div>
+              </div>
+            </div>
+
+            <div class="detalle-grid">
+
+              <div class="detalle-box">
+                <span>Código</span>
+                <strong>
+                  {{ precalificacionSeleccionada?.cod ?? '—' }}
+                </strong>
+              </div>
+
+              <div class="detalle-box">
+                <span>Fecha</span>
+                <strong>
+                  {{
+                    formatDateTime(
+                        precalificacionSeleccionada?.created_at
+                    )
+                  }}
+                </strong>
+              </div>
+
+              <div class="detalle-box money-highlight">
+                <span>Límite solicitado</span>
+                <strong>
+                  {{
+                    money(
+                        precalificacionSeleccionada?.limite_solicitado
+                        ?? 0
+                    )
+                  }}
+                </strong>
+              </div>
+
+              <div class="detalle-box success-highlight">
+                <span>Límite aprobado</span>
+                <strong>
+                  {{
+                    Number(
+                        precalificacionSeleccionada?.limite_aprobado
+                        ?? 0
+                    ) > 0
+                        ? money(
+                            precalificacionSeleccionada?.limite_aprobado
+                        )
+                        : 'Pendiente'
+                  }}
+                </strong>
+              </div>
+
+              <div class="detalle-box">
+                <span>Forma de pago solicitada</span>
+                <strong>
+                  {{
+                    precalificacionSeleccionada?.forma_pago_solicitado
+                    ?? '—'
+                  }}
+                </strong>
+              </div>
+
+              <div class="detalle-box">
+                <span>Forma de pago aprobada</span>
+                <strong>
+                  {{
+                    precalificacionSeleccionada?.forma_pago_aprobado
+                    ?? limiteSeleccionado?.forma_pago_aprobado
+                    ?? '—'
+                  }}
+                </strong>
+              </div>
+
+              <div class="detalle-box">
+                <span>Sin prima solicitada</span>
+                <strong>
+                  {{
+                    booleanLabel(
+                        precalificacionSeleccionada?.sin_prima_solicitado
+                    )
+                  }}
+                </strong>
+              </div>
+
+              <div class="detalle-box">
+                <span>Sin prima aprobada</span>
+                <strong>
+                  {{
+                    booleanLabel(
+                        limiteSeleccionado?.aplica_sin_prima
+                        ?? precalificacionSeleccionada?.sin_prima_aprobado
+                    )
+                  }}
+                </strong>
+              </div>
+
+              <div class="detalle-box">
+                <span>Firma</span>
+
+                <strong>
+                  {{
+                    precalificacionSeleccionada?.firma_path
+                        ? 'Registrada'
+                        : 'Sin firma'
+                  }}
+                </strong>
+              </div>
+
+              <div class="detalle-box">
+                <span>Fecha de cierre</span>
+
+                <strong>
+                  {{
+                    formatDate(
+                        precalificacionSeleccionada?.fecha_cerrado
+                    )
+                  }}
+                </strong>
+              </div>
+            </div>
+
+            <div
+                v-if="precalificacionSeleccionada?.comentario"
+                class="detalle-comment"
+            >
+              <div class="detalle-comment-label">
+                Comentario
+              </div>
+
+              <div class="detalle-comment-text">
+                {{ precalificacionSeleccionada.comentario }}
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================================
+               LÍMITE VINCULADO
+          ========================================================= -->
+
+          <section class="detalle-section limite-section">
+
+            <div class="section-header">
+              <div class="section-icon success">
+                <v-icon icon="mdi-credit-card-check-outline" />
+              </div>
+
+              <div>
+                <div class="section-title">
+                  Límite de crédito vinculado
+                </div>
+
+                <div class="section-subtitle">
+                  Información vigente asociada a esta precalificación
+                </div>
+              </div>
+            </div>
+
+            <!-- EXISTE LÍMITE -->
+            <template v-if="limiteSeleccionado">
+
+              <div class="limite-status-row">
+                <div class="limite-id">
+                  <span>Límite</span>
+
+                  <strong>
+                    #{{ limiteSeleccionado.id }}
+                  </strong>
+                </div>
+
+                <v-chip
+                    rounded="xl"
+                    :color="colorEstadoLimite(limiteSeleccionado.estado)"
+                    variant="tonal"
+                    class="font-weight-bold"
+                >
+                  <v-icon
+                      start
+                      :icon="
+                        limiteSeleccionado.es_actual
+                            ? 'mdi-check-decagram-outline'
+                            : 'mdi-history'
+                      "
+                  />
+
+                  {{ limiteSeleccionado.estado ?? '—' }}
+                </v-chip>
+              </div>
+
+              <div class="credit-summary">
+
+                <div class="credit-summary-item">
+                  <div class="credit-summary-icon">
+                    <v-icon icon="mdi-cash-arrow-right" />
+                  </div>
+
+                  <span>Solicitado</span>
+
+                  <strong>
+                    {{ money(limiteSeleccionado.monto_solicitado ?? 0) }}
+                  </strong>
+                </div>
+
+                <div class="credit-summary-item aprobado">
+                  <div class="credit-summary-icon">
+                    <v-icon icon="mdi-check-circle-outline" />
+                  </div>
+
+                  <span>Aprobado</span>
+
+                  <strong>
+                    {{ money(limiteSeleccionado.monto_aprobado ?? 0) }}
+                  </strong>
+                </div>
+
+                <div class="credit-summary-item disponible">
+                  <div class="credit-summary-icon">
+                    <v-icon icon="mdi-wallet-outline" />
+                  </div>
+
+                  <span>Disponible</span>
+
+                  <strong>
+                    {{ money(limiteSeleccionado.monto_disponible ?? 0) }}
+                  </strong>
+                </div>
+
+                <div class="credit-summary-item utilizado">
+                  <div class="credit-summary-icon">
+                    <v-icon icon="mdi-cart-arrow-down" />
+                  </div>
+
+                  <span>Utilizado</span>
+
+                  <strong>
+                    {{ money(limiteSeleccionado.monto_utilizado ?? 0) }}
+                  </strong>
+                </div>
+
+              </div>
+
+              <div class="detalle-grid limite-grid">
+
+                <div class="detalle-box">
+                  <span>Forma de pago aprobada</span>
+
+                  <strong>
+                    {{ limiteSeleccionado.forma_pago_aprobado ?? '—' }}
+                  </strong>
+                </div>
+
+                <div class="detalle-box">
+                  <span>Aplica sin prima</span>
+
+                  <strong>
+                    {{
+                      booleanLabel(
+                          limiteSeleccionado.aplica_sin_prima
+                      )
+                    }}
+                  </strong>
+                </div>
+
+                <div class="detalle-box">
+                  <span>Rating aprobado</span>
+
+                  <strong>
+                    {{
+                      Number(
+                          limiteSeleccionado.rating_aprobado
+                          ?? 0
+                      ).toFixed(1)
+                    }}
+                  </strong>
+                </div>
+
+                <div class="detalle-box">
+                  <span>Límite actual</span>
+
+                  <strong>
+                    {{
+                      booleanLabel(
+                          limiteSeleccionado.es_actual
+                      )
+                    }}
+                  </strong>
+                </div>
+
+                <div class="detalle-box">
+                  <span>Fecha de aprobación</span>
+
+                  <strong>
+                    {{
+                      formatDate(
+                          limiteSeleccionado.fecha_aprobacion
+                      )
+                    }}
+                  </strong>
+                </div>
+
+                <div class="detalle-box">
+                  <span>Fecha de vencimiento</span>
+
+                  <strong>
+                    {{
+                      formatDate(
+                          limiteSeleccionado.fecha_vencimiento
+                      )
+                    }}
+                  </strong>
+                </div>
+
+                <div class="detalle-box">
+                  <span>Precalificación vinculada</span>
+
+                  <strong>
+                    #{{ limiteSeleccionado.precalificacion_id ?? '—' }}
+                  </strong>
+                </div>
+
+                <div class="detalle-box">
+                  <span>Registrado por usuario</span>
+
+                  <strong>
+                    #{{ limiteSeleccionado.user_id ?? '—' }}
+                  </strong>
+                </div>
+              </div>
+
+              <!-- USO DEL LÍMITE -->
+              <div class="uso-credito">
+                <div class="uso-credito-head">
+                  <div>
+                    <span>Uso del límite</span>
+
+                    <strong>
+                      {{ porcentajeUsoLimite }}%
+                    </strong>
+                  </div>
+
+                  <div class="uso-credito-text">
+                    {{
+                      money(
+                          limiteSeleccionado.monto_utilizado
+                          ?? 0
+                      )
+                    }}
+                    de
+                    {{
+                      money(
+                          limiteSeleccionado.monto_aprobado
+                          ?? 0
+                      )
+                    }}
+                  </div>
+                </div>
+
+                <v-progress-linear
+                    :model-value="porcentajeUsoLimite"
+                    height="10"
+                    rounded
+                    color="primary"
+                    bg-color="grey-lighten-3"
+                />
+              </div>
+
+              <div
+                  v-if="limiteSeleccionado.observacion"
+                  class="detalle-comment"
+              >
+                <div class="detalle-comment-label">
+                  Observación del límite
+                </div>
+
+                <div class="detalle-comment-text">
+                  {{ limiteSeleccionado.observacion }}
+                </div>
+              </div>
+
+            </template>
+
+            <!-- NO EXISTE -->
+            <div
+                v-else
+                class="limite-empty"
+            >
+              <div class="limite-empty-icon">
+                <v-icon
+                    icon="mdi-link-variant-off"
+                    size="32"
+                />
+              </div>
+
+              <div>
+                <div class="limite-empty-title">
+                  Sin límite vinculado
+                </div>
+
+                <div class="limite-empty-text">
+                  Esta precalificación no tiene un límite de crédito asociado.
+                </div>
+              </div>
+            </div>
+
+          </section>
+
+        </v-card-text>
+
+        <v-divider />
+
+        <v-card-actions class="detalle-modal-actions">
+          <v-spacer />
+
+          <v-btn
+              color="primary"
+              variant="flat"
+              rounded="xl"
+              class="text-none font-weight-bold"
+              prepend-icon="mdi-close"
+              @click="cerrarDetalle"
+          >
+            Cerrar
+          </v-btn>
+        </v-card-actions>
+
+      </v-card>
+    </v-dialog>
+
+    <!-- ============================================================
+         MODAL NUEVA PRECALIFICACIÓN
+    ============================================================ -->
 
     <v-dialog
         v-model="dialog"
@@ -102,52 +952,141 @@
         persistent
     >
       <v-card class="rounded-xl modal-card">
+
         <v-card-title class="modal-header">
           <div>
             <div class="text-subtitle-1 font-weight-black">
               Nueva precalificación
             </div>
+
             <div class="text-caption text-medium-emphasis">
               Cliente: {{ nombreCliente }}
             </div>
           </div>
 
-          <v-btn icon variant="text" @click="cerrarDialog">
+          <v-btn
+              icon
+              variant="text"
+              @click="cerrarDialog"
+          >
             <v-icon icon="mdi-close" />
           </v-btn>
         </v-card-title>
 
         <v-divider />
 
+        <!-- PASOS -->
+        <div class="steps-bar">
+          <div
+              v-for="numero in 3"
+              :key="numero"
+              class="step-dot-wrap"
+          >
+            <div
+                class="step-dot"
+                :class="{
+                  active: paso === numero,
+                  completed: paso > numero
+                }"
+            >
+              <v-icon
+                  v-if="paso > numero"
+                  icon="mdi-check"
+                  size="16"
+              />
+
+              <span v-else>
+                {{ numero }}
+              </span>
+            </div>
+
+            <span
+                class="step-label"
+                :class="{
+                  active: paso === numero
+                }"
+            >
+              {{
+                numero === 1
+                    ? 'Cliente'
+                    : numero === 2
+                        ? 'Precalificación'
+                        : 'Firma'
+              }}
+            </span>
+          </div>
+        </div>
+
+        <v-divider />
+
         <v-card-text class="modal-body">
+
           <v-window v-model="paso">
+
+            <!-- PASO 1 -->
             <v-window-item :value="1">
+
               <div class="step-title">
                 <v-icon icon="mdi-account-outline" />
+
                 Datos del cliente
               </div>
 
               <v-row dense>
-                <v-col cols="12" md="4">
-                  <v-text-field v-model="form.identidad" label="Identidad" variant="outlined" density="comfortable" disabled />
+
+                <v-col
+                    cols="12"
+                    sm="6"
+                    md="4"
+                >
+                  <v-text-field
+                      v-model="form.identidad"
+                      label="Identidad"
+                      variant="outlined"
+                      density="comfortable"
+                      disabled
+                  />
                 </v-col>
 
-                <v-col cols="12" md="4">
-                  <v-text-field disabled v-model="form.nombres" label="Nombres" variant="outlined" density="comfortable" />
+                <v-col
+                    cols="12"
+                    sm="6"
+                    md="4"
+                >
+                  <v-text-field
+                      v-model="form.nombres"
+                      label="Nombres"
+                      variant="outlined"
+                      density="comfortable"
+                      disabled
+                  />
                 </v-col>
 
-                <v-col cols="12" md="4">
-                  <v-text-field disabled v-model="form.apellidos" label="Apellidos" variant="outlined" density="comfortable" />
+                <v-col
+                    cols="12"
+                    sm="6"
+                    md="4"
+                >
+                  <v-text-field
+                      v-model="form.apellidos"
+                      label="Apellidos"
+                      variant="outlined"
+                      density="comfortable"
+                      disabled
+                  />
                 </v-col>
-
 
               </v-row>
+
             </v-window-item>
 
+            <!-- PASO 2 -->
             <v-window-item :value="2">
+
               <div class="step-title">
                 <v-icon icon="mdi-credit-card-outline" />
-                Datos del crédito
+
+                Datos de la precalificación
               </div>
 
               <v-alert
@@ -157,11 +1096,16 @@
                   rounded="lg"
                   class="mb-4"
               >
-                Esta precalificación viene desde un carrito. El monto solicitado y la prima vienen del plan seleccionado.
+                Esta precalificación viene desde un carrito.
+                El monto solicitado y la prima vienen del plan seleccionado.
               </v-alert>
 
               <v-row dense>
-                <v-col cols="12" md="6">
+
+                <v-col
+                    cols="12"
+                    md="6"
+                >
                   <v-text-field
                       v-model="form.modelo"
                       label="Modelo del artículo"
@@ -171,7 +1115,10 @@
                   />
                 </v-col>
 
-                <v-col cols="12" md="6">
+                <v-col
+                    cols="12"
+                    md="6"
+                >
                   <v-text-field
                       v-model="form.nombre_articulo"
                       label="Nombre del artículo"
@@ -181,7 +1128,11 @@
                   />
                 </v-col>
 
-                <v-col cols="12" md="4">
+                <v-col
+                    cols="12"
+                    sm="6"
+                    md="4"
+                >
                   <v-text-field
                       v-model="form.limite_solicitado"
                       label="Monto solicitado"
@@ -193,7 +1144,11 @@
                   />
                 </v-col>
 
-                <v-col cols="12" md="4">
+                <v-col
+                    cols="12"
+                    sm="6"
+                    md="4"
+                >
                   <v-text-field
                       v-model="form.prima"
                       label="Prima"
@@ -205,64 +1160,151 @@
                   />
                 </v-col>
 
-                <v-col cols="12" md="4">
+                <v-col
+                    cols="12"
+                    sm="6"
+                    md="4"
+                >
                   <v-select
                       v-model="form.fecha_abono_solicitado"
                       label="Frecuencia solicitada"
-                      :items="['MENSUAL', 'QUINCENAL', 'SEMANAL']"
+                      :items="[
+                        'MENSUAL',
+                        'QUINCENAL',
+                        'SEMANAL'
+                      ]"
                       variant="outlined"
                       density="comfortable"
                   />
                 </v-col>
 
-                <v-col cols="12" md="4">
+                <v-col
+                    cols="12"
+                    sm="6"
+                    md="4"
+                >
                   <v-select
                       v-model="form.sin_prima_solicitado"
                       label="¿Aplicar sin prima?"
                       :items="[
-                      { title: 'Sí', value: 1 },
-                      { title: 'No', value: 0 }
-                    ]"
+                        {
+                          title: 'Sí',
+                          value: 1
+                        },
+                        {
+                          title: 'No',
+                          value: 0
+                        }
+                      ]"
                       variant="outlined"
                       density="comfortable"
                   />
                 </v-col>
+
               </v-row>
+
             </v-window-item>
 
+            <!-- PASO 3 -->
             <v-window-item :value="3">
+
               <div class="step-title">
                 <v-icon icon="mdi-file-sign" />
+
                 Autorización y firma
               </div>
 
-              <v-alert type="info" variant="tonal" rounded="lg" class="mb-4">
-                El cliente autoriza a Surtidora Laínez a revisar su información,
-                validar datos y consultar referencias para evaluar esta precalificación.
+              <v-alert
+                  type="info"
+                  variant="tonal"
+                  rounded="lg"
+                  class="mb-4"
+              >
+                El cliente autoriza a Surtidora Laínez a revisar
+                su información, validar datos y consultar referencias
+                para evaluar esta precalificación.
               </v-alert>
 
-              <v-checkbox v-model="form.terminos_condiciones" label="El cliente acepta los términos y condiciones" color="primary" />
-              <v-checkbox v-model="form.consulta_buro_credito" label="El cliente autoriza consulta de buró de crédito" color="primary" />
-              <v-checkbox v-model="form.sdc_sin_firma" label="SDC sin firma física" color="primary" />
+              <div class="checkboxes-wrap">
 
-              <div class="firma-box" @click="expandirFirma" :class="{ expandida: firmaExpandida }">
-                <div class="firma-title">Firma del cliente</div>
-                <canvas ref="canvasFirma" class="firma-canvas" />
+                <v-checkbox
+                    v-model="form.terminos_condiciones"
+                    label="El cliente acepta los términos y condiciones"
+                    color="primary"
+                    hide-details
+                />
 
-                <div class="d-flex justify-end ga-2 mt-2">
-                  <v-btn size="small" variant="tonal" color="orange" class="text-none" @click="limpiarFirma">
-                    Limpiar firma
-                  </v-btn>
-                </div>
+                <v-checkbox
+                    v-model="form.consulta_buro_credito"
+                    label="El cliente autoriza consulta de buró de crédito"
+                    color="primary"
+                    hide-details
+                />
+
+                <v-checkbox
+                    v-model="form.sdc_sin_firma"
+                    label="SDC sin firma física"
+                    color="primary"
+                    hide-details
+                />
+
               </div>
+
+              <div
+                  class="firma-box"
+                  :class="{
+                    expandida: firmaExpandida
+                  }"
+                  @click="expandirFirma"
+              >
+                <div class="firma-head">
+
+                  <div>
+                    <div class="firma-title">
+                      Firma del cliente
+                    </div>
+
+                    <div class="firma-subtitle">
+                      Firma dentro del recuadro
+                    </div>
+                  </div>
+
+                  <v-btn
+                      size="small"
+                      variant="tonal"
+                      color="orange"
+                      class="text-none"
+                      prepend-icon="mdi-eraser"
+                      @click.stop="limpiarFirma"
+                  >
+                    Limpiar
+                  </v-btn>
+
+                </div>
+
+                <canvas
+                    ref="canvasFirma"
+                    class="firma-canvas"
+                />
+
+              </div>
+
             </v-window-item>
+
           </v-window>
+
         </v-card-text>
 
         <v-divider />
 
         <v-card-actions class="modal-actions">
-          <v-btn variant="text" class="text-none" @click="pasoAnterior" :disabled="paso === 1 || loading">
+
+          <v-btn
+              variant="text"
+              class="text-none"
+              :disabled="paso === 1 || loading"
+              @click="pasoAnterior"
+          >
             Atrás
           </v-btn>
 
@@ -273,7 +1315,8 @@
               color="primary"
               variant="flat"
               rounded="xl"
-              class="text-none"
+              class="text-none font-weight-bold"
+              append-icon="mdi-arrow-right"
               @click="siguientePaso"
           >
             Siguiente
@@ -285,352 +1328,2731 @@
               variant="flat"
               rounded="xl"
               class="text-none font-weight-bold"
+              prepend-icon="mdi-content-save-outline"
               :loading="loading"
               @click="guardarPrecalificacion"
           >
             Guardar precalificación
           </v-btn>
+
         </v-card-actions>
+
       </v-card>
+
     </v-dialog>
+
   </div>
 </template>
 
 <script setup lang="ts">
-import SignaturePad from "signature_pad";
-import { computed, nextTick, onBeforeUnmount, ref } from "vue";
-import { useDisplay } from "vuetify";
-import { useUiStore } from "~/store/ui";
-import { usePerfil } from "~/composables/ventas/perfiles/usePerfil";
-import {PrecalificacionesService} from "~/services/ventas/precalificaciones.service";
+
+import SignaturePad from 'signature_pad'
+
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  ref,
+} from 'vue'
+
+import {
+  useDisplay,
+} from 'vuetify'
+
+import {
+  useUiStore,
+} from '~/store/ui'
+
+import {
+  PrecalificacionesService,
+} from '~/services/ventas/precalificaciones.service'
+
+/*
+|--------------------------------------------------------------------------
+| PROPS
+|--------------------------------------------------------------------------
+*/
 
 const props = withDefaults(
     defineProps<{
-      cliente: any | null;
-      origen?: "perfil" | "carrito";
-      carritoId?: number | string | null;
-      montoCredito?: number | string | null;
-      prima?: number | string | null;
-      modeloArticulo?: string | null;
-      nombreArticulo?: string | null;
-      soloModal?: boolean;
+      cliente: any | null
+
+      origen?:
+          | 'perfil'
+          | 'carrito'
+
+      carritoId?:
+          | number
+          | string
+          | null
+
+      montoCredito?:
+          | number
+          | string
+          | null
+
+      prima?:
+          | number
+          | string
+          | null
+
+      modeloArticulo?:
+          | string
+          | null
+
+      nombreArticulo?:
+          | string
+          | null
+
+      soloModal?: boolean
     }>(),
     {
-      origen: "perfil",
+      origen: 'perfil',
       carritoId: null,
       montoCredito: null,
       prima: null,
-      modeloArticulo: "",
-      nombreArticulo: "",
+      modeloArticulo: '',
+      nombreArticulo: '',
       soloModal: false,
     }
-);
+)
+
+/*
+|--------------------------------------------------------------------------
+| EMITS
+|--------------------------------------------------------------------------
+*/
 
 const emit = defineEmits<{
-  (e: "actualizado"): void;
-}>();
+  (
+      e: 'actualizado'
+  ): void
+}>()
 
-const usePrecalificaciones = PrecalificacionesService();
-const { savePrecalificacion } = usePerfil();
-const display = useDisplay();
-const mobile = computed(() => display.mobile.value);
-const ui = useUiStore();
-const firmaExpandida = ref(false)
+/*
+|--------------------------------------------------------------------------
+| DEPENDENCIAS
+|--------------------------------------------------------------------------
+*/
 
-const dialog = ref(false);
-const paso = ref(1);
-const loading = ref(false);
-const archivoIdentidad = ref<File[] | File | null>(null);
-const canvasFirma = ref<HTMLCanvasElement | null>(null);
-const signaturePad = ref<SignaturePad | null>(null);
+const usePrecalificaciones =
+    PrecalificacionesService()
 
-const origenActual = ref<"perfil" | "carrito">(props.origen);
-const carritoIdActual = ref<number | string | null>(props.carritoId);
+const display =
+    useDisplay()
 
-const precalificaciones = computed(() => props.cliente?.precalificaciones ?? []);
+const mobile =
+    computed(
+        () =>
+            display.smAndDown.value
+    )
 
-const nombreCliente = computed(() => {
-  return `${props.cliente?.nombres ?? ""} ${props.cliente?.apellidos ?? ""}`.trim();
-});
+const ui =
+    useUiStore()
 
-const form = ref<any>({
-  identidad: "",
-  nombres: "",
-  apellidos: "",
-  fecha_nacimiento: "",
-  email: "",
-  nacionalidad: "HONDUREÑA",
-  trabaja: 0,
-  lugar_trabajo: "",
-  salario: 0,
-  is_casa: 0,
+/*
+|--------------------------------------------------------------------------
+| MODALES
+|--------------------------------------------------------------------------
+*/
 
-  modelo: "",
-  nombre_articulo: "",
-  limite_solicitado: "",
-  prima: 0,
-  fecha_abono_solicitado: "MENSUAL",
-  sin_prima_solicitado: 0,
+const dialog =
+    ref(false)
 
-  telefono: "",
-  terminos_condiciones: false,
-  consulta_buro_credito: false,
-  sdc_sin_firma: false,
-});
+const dialogDetalle =
+    ref(false)
 
-function expandirFirma() {
+const precalificacionSeleccionada =
+    ref<any | null>(
+        null
+    )
 
-  if (mobile.value && !firmaExpandida.value) {
-
-    firmaExpandida.value = true
-
-    nextTick(() => {
-      iniciarFirma()
+const limiteSeleccionado =
+    computed(() => {
+      return (
+          precalificacionSeleccionada
+              .value
+              ?.limite_credito
+          ?? null
+      )
     })
 
+/*
+|--------------------------------------------------------------------------
+| PASOS / LOADING
+|--------------------------------------------------------------------------
+*/
+
+const paso =
+    ref(1)
+
+const loading =
+    ref(false)
+
+/*
+|--------------------------------------------------------------------------
+| ARCHIVOS / FIRMA
+|--------------------------------------------------------------------------
+*/
+
+const archivoIdentidad =
+    ref<
+        File[] |
+        File |
+        null
+    >(null)
+
+const canvasFirma =
+    ref<HTMLCanvasElement | null>(
+        null
+    )
+
+const signaturePad =
+    ref<SignaturePad | null>(
+        null
+    )
+
+const firmaExpandida =
+    ref(false)
+
+/*
+|--------------------------------------------------------------------------
+| ORIGEN
+|--------------------------------------------------------------------------
+*/
+
+const origenActual =
+    ref<
+        'perfil' |
+        'carrito'
+    >(
+        props.origen
+    )
+
+const carritoIdActual =
+    ref<
+        number |
+        string |
+        null
+    >(
+        props.carritoId
+    )
+
+/*
+|--------------------------------------------------------------------------
+| PRECALIFICACIONES
+|--------------------------------------------------------------------------
+*/
+
+const precalificaciones =
+    computed<any[]>(() => {
+
+      /*
+       * En tu respuesta real viene:
+       *
+       * cliente.precalificacions[]
+       */
+
+      return Array.isArray(
+          props.cliente
+              ?.precalificacions
+      )
+          ? props.cliente
+              .precalificacions
+          : []
+    })
+
+const precalificacionesOrdenadas =
+    computed(() => {
+      return [
+        ...precalificaciones.value,
+      ].sort(
+          (
+              a: any,
+              b: any
+          ) => {
+            return (
+                Number(
+                    b?.id || 0
+                ) -
+                Number(
+                    a?.id || 0
+                )
+            )
+          }
+      )
+    })
+
+const totalAprobadas =
+    computed(() => {
+      return precalificaciones.value
+          .filter(
+              (pre: any) =>
+                  Number(
+                      pre
+                          ?.estado_precalificacion_id
+                      ?? 0
+                  ) === 3
+          )
+          .length
+    })
+
+const totalPendientes =
+    computed(() => {
+      return precalificaciones.value
+          .filter(
+              (pre: any) =>
+                  Number(
+                      pre
+                          ?.estado_precalificacion_id
+                      ?? 0
+                  ) === 1
+          )
+          .length
+    })
+
+const totalConLimite =
+    computed(() => {
+      return precalificaciones.value
+          .filter(
+              (pre: any) =>
+                  !!pre
+                      ?.limite_credito
+          )
+          .length
+    })
+
+/*
+|--------------------------------------------------------------------------
+| CLIENTE
+|--------------------------------------------------------------------------
+*/
+
+const nombreCliente =
+    computed(() => {
+      return [
+        props.cliente?.nombres,
+        props.cliente?.apellidos,
+      ]
+          .filter(Boolean)
+          .join(' ')
+          .trim()
+    })
+
+/*
+|--------------------------------------------------------------------------
+| USO DEL LÍMITE
+|--------------------------------------------------------------------------
+*/
+
+const porcentajeUsoLimite =
+    computed(() => {
+
+      const limite =
+          limiteSeleccionado.value
+
+      if (!limite) {
+        return 0
+      }
+
+      const aprobado =
+          Number(
+              limite.monto_aprobado
+              ?? 0
+          )
+
+      const utilizado =
+          Number(
+              limite.monto_utilizado
+              ?? 0
+          )
+
+      if (
+          aprobado <= 0
+      ) {
+        return 0
+      }
+
+      return Math.min(
+          100,
+          Math.max(
+              0,
+              Math.round(
+                  (
+                      utilizado /
+                      aprobado
+                  ) *
+                  100
+              )
+          )
+      )
+    })
+
+/*
+|--------------------------------------------------------------------------
+| FORM
+|--------------------------------------------------------------------------
+*/
+
+const form =
+    ref<any>({
+      identidad: '',
+      nombres: '',
+      apellidos: '',
+
+      fecha_nacimiento: '',
+      email: '',
+
+      nacionalidad:
+          'HONDUREÑA',
+
+      trabaja: 0,
+
+      lugar_trabajo: '',
+
+      salario: 0,
+
+      is_casa: 0,
+
+      modelo: '',
+
+      nombre_articulo: '',
+
+      limite_solicitado: '',
+
+      prima: 0,
+
+      fecha_abono_solicitado:
+          'MENSUAL',
+
+      sin_prima_solicitado:
+          0,
+
+      telefono: '',
+
+      terminos_condiciones:
+          false,
+
+      consulta_buro_credito:
+          false,
+
+      sdc_sin_firma:
+          false,
+    })
+
+/*
+|--------------------------------------------------------------------------
+| DETALLE
+|--------------------------------------------------------------------------
+*/
+
+function abrirDetalle(
+    pre: any
+) {
+  precalificacionSeleccionada
+      .value =
+      pre
+
+  dialogDetalle.value =
+      true
+}
+
+function cerrarDetalle() {
+  dialogDetalle.value =
+      false
+
+  precalificacionSeleccionada
+      .value =
+      null
+}
+
+/*
+|--------------------------------------------------------------------------
+| ESTADOS
+|--------------------------------------------------------------------------
+*/
+
+function estadoInfo(
+    pre: any
+) {
+  const estado =
+      Number(
+          pre
+              ?.estado_precalificacion_id
+          ?? 0
+      )
+
+  if (
+      estado === 3
+  ) {
+    return {
+      text:
+          'APROBADA',
+
+      color:
+          'success',
+
+      icon:
+          'mdi-check-circle-outline',
+    }
   }
 
+  if (
+      estado === 1
+  ) {
+    return {
+      text:
+          'PENDIENTE',
+
+      color:
+          'warning',
+
+      icon:
+          'mdi-clock-outline',
+    }
+  }
+
+  return {
+    text:
+        estado > 0
+            ? `ESTADO ${estado}`
+            : 'SIN ESTADO',
+
+    color:
+        'grey',
+
+    icon:
+        'mdi-help-circle-outline',
+  }
 }
+
+function colorEstadoLimite(
+    estado: any
+) {
+  const valor =
+      String(
+          estado ?? ''
+      )
+          .trim()
+          .toUpperCase()
+
+  if (
+      valor === 'ACTIVO'
+  ) {
+    return 'success'
+  }
+
+  if (
+      valor === 'INACTIVO'
+  ) {
+    return 'grey'
+  }
+
+  if (
+      valor === 'VENCIDO'
+  ) {
+    return 'error'
+  }
+
+  return 'primary'
+}
+
+/*
+|--------------------------------------------------------------------------
+| FORMA PAGO
+|--------------------------------------------------------------------------
+*/
+
+function formaPagoPre(
+    pre: any
+) {
+  return (
+      pre
+          ?.limite_credito
+          ?.forma_pago_aprobado
+
+      ?? pre
+          ?.forma_pago_aprobado
+
+      ?? pre
+          ?.forma_pago_solicitado
+
+      ?? '—'
+  )
+}
+
+/*
+|--------------------------------------------------------------------------
+| BOOLEAN
+|--------------------------------------------------------------------------
+*/
+
+function booleanLabel(
+    value: any
+) {
+
+  if (
+      value === null ||
+      value === undefined ||
+      value === ''
+  ) {
+    return '—'
+  }
+
+  if (
+      value === true ||
+      Number(value) === 1
+  ) {
+    return 'Sí'
+  }
+
+  if (
+      value === false ||
+      Number(value) === 0
+  ) {
+    return 'No'
+  }
+
+  return '—'
+}
+
+/*
+|--------------------------------------------------------------------------
+| NUEVA PRECALIFICACIÓN
+|--------------------------------------------------------------------------
+*/
+
+async function abrirNuevaPrecalificacion(
+    data?: any
+) {
+
+  resetForm()
+
+  cargarDatosCliente()
+
+  origenActual.value =
+      data?.origen
+      ?? props.origen
+      ?? 'perfil'
+
+  carritoIdActual.value =
+      data?.carrito_id
+      ?? props.carritoId
+      ?? null
+
+  form.value.modelo =
+      data?.modelo_articulo
+      ?? props.modeloArticulo
+      ?? ''
+
+  form.value.nombre_articulo =
+      data?.nombre_articulo
+      ?? props.nombreArticulo
+      ?? ''
+
+  form.value.limite_solicitado =
+      data?.monto_solicitado
+      ?? data?.monto_credito
+      ?? props.montoCredito
+      ?? ''
+
+  form.value.prima =
+      data?.prima
+      ?? props.prima
+      ?? 0
+
+  form.value
+      .fecha_abono_solicitado =
+      data
+          ?.frecuencia_solicitada
+      ?? 'MENSUAL'
+
+  paso.value =
+      1
+
+  dialog.value =
+      true
+
+  await nextTick()
+}
+
+/*
+|--------------------------------------------------------------------------
+| RESET
+|--------------------------------------------------------------------------
+*/
 
 function resetForm() {
-  archivoIdentidad.value = null;
-  destruirFirma();
+
+  archivoIdentidad.value =
+      null
+
+  destruirFirma()
+
+  firmaExpandida.value =
+      false
 
   form.value = {
-    identidad: "",
-    nombres: "",
-    apellidos: "",
-    fecha_nacimiento: "",
-    email: "",
-    nacionalidad: "HONDUREÑA",
+
+    identidad: '',
+
+    nombres: '',
+
+    apellidos: '',
+
+    fecha_nacimiento: '',
+
+    email: '',
+
+    nacionalidad:
+        'HONDUREÑA',
+
     trabaja: 0,
-    lugar_trabajo: "",
+
+    lugar_trabajo: '',
+
     salario: 0,
+
     is_casa: 0,
 
-    modelo: "",
-    nombre_articulo: "",
-    limite_solicitado: "",
-    prima: 0,
-    fecha_abono_solicitado: "MENSUAL",
-    sin_prima_solicitado: 0,
+    modelo: '',
 
-    telefono: "",
-    terminos_condiciones: false,
-    consulta_buro_credito: false,
-    sdc_sin_firma: false,
-  };
+    nombre_articulo: '',
+
+    limite_solicitado: '',
+
+    prima: 0,
+
+    fecha_abono_solicitado:
+        'MENSUAL',
+
+    sin_prima_solicitado:
+        0,
+
+    telefono: '',
+
+    terminos_condiciones:
+        false,
+
+    consulta_buro_credito:
+        false,
+
+    sdc_sin_firma:
+        false,
+  }
 }
+
+/*
+|--------------------------------------------------------------------------
+| CLIENTE
+|--------------------------------------------------------------------------
+*/
 
 function cargarDatosCliente() {
-  form.value.identidad = props.cliente?.identidad ?? "";
-  form.value.nombres = props.cliente?.nombres ?? "";
-  form.value.apellidos = props.cliente?.apellidos ?? "";
-  form.value.fecha_nacimiento = props.cliente?.fecha_nacimiento ?? "";
-  form.value.email = props.cliente?.email ?? "";
-  form.value.nacionalidad = props.cliente?.nacionalidad ?? "HONDUREÑA";
-  form.value.trabaja = props.cliente?.is_trabaja ?? 0;
-  form.value.lugar_trabajo = props.cliente?.empresa_trabaja ?? "";
-  form.value.salario = props.cliente?.salario ?? 0;
-  form.value.is_casa = props.cliente?.is_casa ?? 0;
-  form.value.telefono = props.cliente?.telefono ?? "";
+
+  form.value.identidad =
+      props.cliente
+          ?.identidad
+      ?? ''
+
+  form.value.nombres =
+      props.cliente
+          ?.nombres
+      ?? ''
+
+  form.value.apellidos =
+      props.cliente
+          ?.apellidos
+      ?? ''
+
+  form.value.fecha_nacimiento =
+      props.cliente
+          ?.fecha_nacimiento
+      ?? ''
+
+  form.value.email =
+      props.cliente
+          ?.email
+      ?? ''
+
+  form.value.nacionalidad =
+      props.cliente
+          ?.nacionalidad
+      ?? 'HONDUREÑA'
+
+  form.value.trabaja =
+      props.cliente
+          ?.is_trabaja
+      ?? 0
+
+  form.value.lugar_trabajo =
+      props.cliente
+          ?.empresa_trabaja
+      ?? ''
+
+  form.value.salario =
+      props.cliente
+          ?.salario
+      ?? 0
+
+  form.value.is_casa =
+      props.cliente
+          ?.is_casa
+      ?? 0
+
+  form.value.telefono =
+      props.cliente
+          ?.telefono
+      ?? ''
 }
 
-async function abrirNuevaPrecalificacion(data?: any) {
-  resetForm();
-  cargarDatosCliente();
-
-  origenActual.value = data?.origen ?? props.origen ?? "perfil";
-  carritoIdActual.value = data?.carrito_id ?? props.carritoId ?? null;
-
-  form.value.modelo = data?.modelo_articulo ?? props.modeloArticulo ?? "";
-  form.value.nombre_articulo = data?.nombre_articulo ?? props.nombreArticulo ?? "";
-  form.value.limite_solicitado = data?.monto_solicitado ?? data?.monto_credito ?? props.montoCredito ?? "";
-  form.value.prima = data?.prima ?? props.prima ?? 0;
-  form.value.fecha_abono_solicitado = data?.frecuencia_solicitada ?? "MENSUAL";
-
-  paso.value = 1;
-  dialog.value = true;
-
-  await nextTick();
-}
+/*
+|--------------------------------------------------------------------------
+| NAVEGACIÓN
+|--------------------------------------------------------------------------
+*/
 
 function cerrarDialog() {
-  dialog.value = false;
-  destruirFirma();
+
+  dialog.value =
+      false
+
+  destruirFirma()
+
+  firmaExpandida.value =
+      false
 }
 
 function siguientePaso() {
-  if (paso.value === 2 && !form.value.limite_solicitado) {
-    ui.notify("Debes colocar el monto solicitado", "error");
-    return;
+
+  if (
+      paso.value === 2 &&
+      !form.value
+          .limite_solicitado
+  ) {
+
+    ui.notify(
+        'Debes colocar el monto solicitado',
+        'error'
+    )
+
+    return
   }
 
-  if (paso.value < 4) paso.value++;
+  if (
+      paso.value < 3
+  ) {
+    paso.value++
+  }
 
-  if (paso.value === 3) nextTick(() => iniciarFirma());
+  if (
+      paso.value === 3
+  ) {
+
+    nextTick(
+        () =>
+            iniciarFirma()
+    )
+  }
 }
 
 function pasoAnterior() {
-  if (paso.value > 1) paso.value--;
+
+  if (
+      paso.value > 1
+  ) {
+    paso.value--
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| FIRMA
+|--------------------------------------------------------------------------
+*/
+
+function expandirFirma() {
+
+  if (
+      mobile.value &&
+      !firmaExpandida.value
+  ) {
+
+    firmaExpandida.value =
+        true
+
+    nextTick(
+        () =>
+            iniciarFirma()
+    )
+  }
 }
 
 function iniciarFirma() {
-  if (!canvasFirma.value) return;
 
-  const canvas = canvasFirma.value;
-  const ratio = Math.max(window.devicePixelRatio || 1, 1);
-  const rect = canvas.getBoundingClientRect();
+  if (
+      !canvasFirma.value
+  ) {
+    return
+  }
 
-  canvas.width = rect.width * ratio;
-  canvas.height = rect.height * ratio;
-  canvas.getContext("2d")?.scale(ratio, ratio);
+  const canvas =
+      canvasFirma.value
 
-  signaturePad.value = new SignaturePad(canvas, {
-    backgroundColor: "rgb(255,255,255)",
-  });
+  const ratio =
+      Math.max(
+          window.devicePixelRatio
+          || 1,
+          1
+      )
+
+  const rect =
+      canvas
+          .getBoundingClientRect()
+
+  canvas.width =
+      rect.width *
+      ratio
+
+  canvas.height =
+      rect.height *
+      ratio
+
+  canvas
+      .getContext(
+          '2d'
+      )
+      ?.scale(
+          ratio,
+          ratio
+      )
+
+  signaturePad.value =
+      new SignaturePad(
+          canvas,
+          {
+            backgroundColor:
+                'rgb(255,255,255)',
+          }
+      )
 }
 
 function limpiarFirma() {
-  signaturePad.value?.clear();
+
+  signaturePad.value
+      ?.clear()
 }
 
 function destruirFirma() {
-  signaturePad.value = null;
+
+  signaturePad.value =
+      null
 }
+
+/*
+|--------------------------------------------------------------------------
+| GUARDAR
+|--------------------------------------------------------------------------
+*/
 
 async function guardarPrecalificacion() {
 
-  if (!form.value.terminos_condiciones) {
-    ui.notify("El cliente debe aceptar los términos y condiciones", "error");
-    return;
+  if (
+      !form.value
+          .terminos_condiciones
+  ) {
+
+    ui.notify(
+        'El cliente debe aceptar los términos y condiciones',
+        'error'
+    )
+
+    return
   }
 
-  if (!form.value.consulta_buro_credito) {
-    ui.notify("El cliente debe autorizar consulta de buró de crédito", "error");
-    return;
+  if (
+      !form.value
+          .consulta_buro_credito
+  ) {
+
+    ui.notify(
+        'El cliente debe autorizar consulta de buró de crédito',
+        'error'
+    )
+
+    return
   }
 
-  if (!signaturePad.value || signaturePad.value.isEmpty()) {
-    ui.notify("El cliente debe firmar la solicitud", "error");
-    return;
+  if (
+      !signaturePad.value ||
+      signaturePad.value
+          .isEmpty()
+  ) {
+
+    ui.notify(
+        'El cliente debe firmar la precalificación',
+        'error'
+    )
+
+    return
   }
 
   try {
 
-    loading.value = true;
+    loading.value =
+        true
 
-    const data = new FormData();
+    const data =
+        new FormData()
 
-    Object.keys(form.value).forEach((key: any) => {
-      data.append(key, form.value[key] ?? "");
-    });
+    Object
+        .keys(
+            form.value
+        )
+        .forEach(
+            (
+                key: any
+            ) => {
 
-    data.append("cliente_slug", props.cliente?.slug ?? "");
-    data.append("origen", origenActual.value);
+              data.append(
+                  key,
+                  form.value[key]
+                  ?? ''
+              )
+            }
+        )
+
     data.append(
-        "carrito_id",
-        carritoIdActual.value ? String(carritoIdActual.value) : ""
-    );
+        'cliente_slug',
+        props.cliente
+            ?.slug
+        ?? ''
+    )
 
     data.append(
-        "monto_solicitado",
-        String(form.value.limite_solicitado ?? 0)
-    );
+        'origen',
+        origenActual.value
+    )
 
     data.append(
-        "firma",
-        signaturePad.value.toDataURL("image/png")
-    );
+        'carrito_id',
+        carritoIdActual.value
+            ? String(
+                carritoIdActual.value
+            )
+            : ''
+    )
 
-    const archivo = Array.isArray(archivoIdentidad.value)
-        ? archivoIdentidad.value[0]
-        : archivoIdentidad.value;
+    data.append(
+        'monto_solicitado',
+        String(
+            form.value
+                .limite_solicitado
+            ?? 0
+        )
+    )
 
-    if (archivo) {
-      data.append("archivo_identidad", archivo);
+    data.append(
+        'firma',
+        signaturePad.value
+            .toDataURL(
+                'image/png'
+            )
+    )
+
+    const archivo =
+        Array.isArray(
+            archivoIdentidad.value
+        )
+            ? archivoIdentidad
+                .value[0]
+            : archivoIdentidad
+                .value
+
+    if (
+        archivo
+    ) {
+
+      data.append(
+          'archivo_identidad',
+          archivo
+      )
     }
 
-    await usePrecalificaciones.guardarPrecalificacion(data);
+    await usePrecalificaciones
+        .guardarPrecalificacion(
+            data
+        )
 
-    ui.notify("Precalificación creada correctamente", "success");
+    ui.notify(
+        'Precalificación creada correctamente',
+        'success'
+    )
 
-    dialog.value = false;
+    dialog.value =
+        false
 
-    destruirFirma();
+    destruirFirma()
 
-    emit("actualizado");
+    emit(
+        'actualizado'
+    )
 
-    // navigateTo('/apps/tilk/ventas/perfiles/')
+  } catch (
+      error
+      ) {
 
-  } catch (error) {
+    console.error(
+        error
+    )
 
-    console.error(error);
-
-    ui.notify("No se pudo guardar la precalificación", "error");
+    ui.notify(
+        'No se pudo guardar la precalificación',
+        'error'
+    )
 
   } finally {
 
-    loading.value = false;
-
+    loading.value =
+        false
   }
 }
 
-function estadoColor(estado: string) {
-  if (estado === "APROBADA" || estado === "ACTIVO") return "success";
-  if (estado === "RECHAZADA") return "error";
-  if (estado === "PENDIENTE") return "warning";
-  return "primary";
+/*
+|--------------------------------------------------------------------------
+| DINERO
+|--------------------------------------------------------------------------
+*/
+
+function money(
+    value: any
+) {
+
+  const numero =
+      Number(
+          value ?? 0
+      )
+
+  return new Intl
+      .NumberFormat(
+          'es-HN',
+          {
+            style:
+                'currency',
+
+            currency:
+                'HNL',
+
+            minimumFractionDigits:
+                2,
+
+            maximumFractionDigits:
+                2,
+          }
+      )
+      .format(
+          Number.isFinite(
+              numero
+          )
+              ? numero
+              : 0
+      )
 }
 
-function money(value: any) {
-  const n = Number(value ?? 0);
-  return new Intl.NumberFormat("es-HN", {
-    style: "currency",
-    currency: "HNL",
-  }).format(Number.isFinite(n) ? n : 0);
+/*
+|--------------------------------------------------------------------------
+| FECHAS
+|--------------------------------------------------------------------------
+*/
+
+function formatDate(
+    value: any
+) {
+
+  if (
+      !value
+  ) {
+    return '—'
+  }
+
+  const date =
+      new Date(
+          value
+      )
+
+  if (
+      Number.isNaN(
+          date.getTime()
+      )
+  ) {
+    return '—'
+  }
+
+  return date
+      .toLocaleDateString(
+          'es-HN',
+          {
+            day:
+                '2-digit',
+
+            month:
+                '2-digit',
+
+            year:
+                'numeric',
+          }
+      )
 }
 
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString("es-HN");
+function formatDateTime(
+    value: any
+) {
+
+  if (
+      !value
+  ) {
+    return 'Sin fecha'
+  }
+
+  const date =
+      new Date(
+          value
+      )
+
+  if (
+      Number.isNaN(
+          date.getTime()
+      )
+  ) {
+    return 'Sin fecha'
+  }
+
+  return date
+      .toLocaleString(
+          'es-HN',
+          {
+            day:
+                '2-digit',
+
+            month:
+                'short',
+
+            year:
+                'numeric',
+
+            hour:
+                '2-digit',
+
+            minute:
+                '2-digit',
+          }
+      )
 }
 
-onBeforeUnmount(() => {
-  destruirFirma();
-});
+/*
+|--------------------------------------------------------------------------
+| DESTROY
+|--------------------------------------------------------------------------
+*/
+
+onBeforeUnmount(
+    () => {
+
+      destruirFirma()
+    }
+)
+
+/*
+|--------------------------------------------------------------------------
+| EXPOSE
+|--------------------------------------------------------------------------
+*/
 
 defineExpose({
   abrirNuevaPrecalificacion,
-});
+})
+
 </script>
 
 <style scoped>
-.pre-card {
-  border: 1px solid rgba(15, 23, 42, 0.08);
+
+/* ================================================================
+   GENERAL
+================================================================ */
+
+.precalificaciones-wrap {
+  width: 100%;
+  min-width: 0;
 }
+
+.pre-card {
+  width: 100%;
+  overflow: hidden;
+
+  border:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
+}
+
+/* ================================================================
+   HEADER
+================================================================ */
+
+.pre-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 18px;
+
+  padding:
+      20px
+      22px;
+}
+
+.pre-header-info {
+  display: flex;
+  align-items: center;
+
+  gap: 13px;
+
+  min-width: 0;
+}
+
+.pre-header-icon {
+  width: 46px;
+  height: 46px;
+
+  flex:
+      0
+      0
+      46px;
+
+  border-radius: 15px;
+
+  display: grid;
+  place-items: center;
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .10
+      );
+}
+
+.pre-title {
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.pre-subtitle {
+  margin-top: 2px;
+
+  font-size: 13px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .55
+      );
+}
+
+/* ================================================================
+   RESUMEN
+================================================================ */
+
+.pre-resumen {
+  display: grid;
+
+  grid-template-columns:
+      repeat(
+          4,
+          minmax(
+              0,
+              1fr
+          )
+      );
+
+  gap: 12px;
+
+  padding:
+      16px
+      22px;
+
+  background:
+      rgba(
+          var(--v-theme-surface-variant),
+          .12
+      );
+}
+
+.resumen-item {
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+
+  padding: 12px;
+
+  border-radius: 15px;
+
+  background:
+      rgb(
+          var(--v-theme-surface)
+      );
+
+  border:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
+}
+
+.resumen-icon {
+  width: 36px;
+  height: 36px;
+
+  flex:
+      0
+      0
+      36px;
+
+  border-radius: 12px;
+
+  display: grid;
+  place-items: center;
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .08
+      );
+}
+
+.resumen-icon.aprobado {
+  color:
+      rgb(
+          var(--v-theme-success)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-success),
+          .10
+      );
+}
+
+.resumen-icon.pendiente {
+  color:
+      rgb(
+          var(--v-theme-warning)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-warning),
+          .10
+      );
+}
+
+.resumen-icon.limite {
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .10
+      );
+}
+
+.resumen-item span {
+  display: block;
+
+  font-size: 11px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .55
+      );
+}
+
+.resumen-item strong {
+  display: block;
+
+  margin-top: 2px;
+
+  font-size: 16px;
+  font-weight: 900;
+
+  white-space: nowrap;
+}
+
+/* ================================================================
+   BODY
+================================================================ */
+
+.pre-body {
+  padding:
+      22px !important;
+}
+
+/* ================================================================
+   EMPTY
+================================================================ */
+
+.empty-state {
+  min-height: 260px;
+
+  display: flex;
+  flex-direction: column;
+
+  align-items: center;
+  justify-content: center;
+
+  text-align: center;
+
+  padding: 30px;
+}
+
+.empty-icon {
+  width: 76px;
+  height: 76px;
+
+  border-radius: 24px;
+
+  display: grid;
+  place-items: center;
+
+  margin-bottom: 14px;
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .09
+      );
+}
+
+.empty-title {
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.empty-subtitle {
+  margin-top: 5px;
+
+  max-width: 420px;
+
+  font-size: 13px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .55
+      );
+}
+
+/* ================================================================
+   GRID
+================================================================ */
+
+.pre-grid {
+  display: grid;
+
+  grid-template-columns:
+      repeat(
+          3,
+          minmax(
+              0,
+              1fr
+          )
+      );
+
+  gap: 16px;
+}
+
+/* ================================================================
+   ITEM
+================================================================ */
 
 .pre-item {
-  height: 100%;
+  min-width: 0;
+
+  padding: 18px;
+
+  border-radius: 20px;
+
+  background:
+      rgb(
+          var(--v-theme-surface)
+      );
+
+  border:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
+
+  transition:
+      transform
+      .18s
+      ease,
+      box-shadow
+      .18s
+      ease,
+      border-color
+      .18s
+      ease;
 }
 
-.kv {
+.pre-item:hover {
+  transform:
+      translateY(
+          -2px
+      );
+
+  border-color:
+      rgba(
+          var(--v-theme-primary),
+          .32
+      );
+
+  box-shadow:
+      0
+      10px
+      28px
+      rgba(
+          15,
+          23,
+          42,
+          .07
+      );
+}
+
+.pre-item-head {
   display: flex;
-  justify-content: space-between;
+
+  align-items:
+      flex-start;
+
+  justify-content:
+      space-between;
+
+  gap: 12px;
+}
+
+.pre-item-code {
+  display: flex;
+  align-items: center;
+
   gap: 10px;
-  padding: 7px 0;
-  font-size: 13px;
-  border-bottom: 1px dashed rgba(15, 23, 42, 0.1);
+
+  min-width: 0;
 }
 
-.kv span {
-  color: rgba(15, 23, 42, 0.62);
-  font-weight: 700;
+.code-content {
+  min-width: 0;
 }
 
-.kv b {
+.code-icon {
+  width: 36px;
+  height: 36px;
+
+  flex:
+      0
+      0
+      36px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 12px;
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .08
+      );
+}
+
+.code-label {
+  font-size: 10px;
+
+  text-transform:
+      uppercase;
+
+  letter-spacing:
+      .05em;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .5
+      );
+}
+
+.code-value {
+  margin-top: 2px;
+
+  font-size: 14px;
+  font-weight: 900;
+
+  overflow-wrap:
+      anywhere;
+}
+
+.pre-date {
+  display: flex;
+  align-items: center;
+
+  gap: 6px;
+
+  margin-top: 10px;
+
+  font-size: 11px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .55
+      );
+}
+
+/* ================================================================
+   MONTOS
+================================================================ */
+
+.money-grid {
+  display: grid;
+
+  grid-template-columns:
+      repeat(
+          2,
+          minmax(
+              0,
+              1fr
+          )
+      );
+
+  gap: 10px;
+}
+
+.money-box {
+  min-width: 0;
+
+  padding: 12px;
+
+  border-radius: 14px;
+
+  background:
+      rgba(
+          var(--v-theme-surface-variant),
+          .25
+      );
+}
+
+.money-box.aprobado {
+  background:
+      rgba(
+          var(--v-theme-success),
+          .08
+      );
+}
+
+.money-box span {
+  display: block;
+
+  font-size: 10px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .52
+      );
+}
+
+.money-box strong {
+  display: block;
+
+  margin-top: 4px;
+
+  font-size: 15px;
+
+  font-weight: 900;
+
+  overflow-wrap:
+      anywhere;
+}
+
+/* ================================================================
+   LÍMITE VINCULADO
+================================================================ */
+
+.limite-vinculado {
+  width: 100%;
+
+  margin-top: 14px;
+
+  padding: 12px;
+
+  display: flex;
+  align-items: center;
+
+  gap: 11px;
+
+  border: 0;
+
+  border-radius: 15px;
+
+  cursor: pointer;
+
+  text-align: left;
+
+  font-family: inherit;
+
+  color:
+      rgb(
+          var(--v-theme-on-surface)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-success),
+          .075
+      );
+
+  border:
+      1px solid
+      rgba(
+          var(--v-theme-success),
+          .20
+      );
+
+  transition:
+      background
+      .18s
+      ease,
+      transform
+      .18s
+      ease;
+}
+
+.limite-vinculado:hover {
+  background:
+      rgba(
+          var(--v-theme-success),
+          .12
+      );
+
+  transform:
+      translateY(
+          -1px
+      );
+}
+
+.limite-vinculado-icon {
+  width: 38px;
+  height: 38px;
+
+  flex:
+      0
+      0
+      38px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 12px;
+
+  color:
+      rgb(
+          var(--v-theme-success)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-success),
+          .12
+      );
+}
+
+.limite-vinculado-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.limite-vinculado-title {
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.limite-vinculado-subtitle {
+  margin-top: 2px;
+
+  font-size: 10px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .58
+      );
+}
+
+.limite-vinculado-arrow {
+  flex:
+      0
+      0
+      auto;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .4
+      );
+}
+
+.sin-limite {
+  margin-top: 14px;
+
+  padding:
+      10px
+      12px;
+
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+
+  border-radius: 13px;
+
+  font-size: 10px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .48
+      );
+
+  background:
+      rgba(
+          var(--v-theme-surface-variant),
+          .16
+      );
+}
+
+/* ================================================================
+   DETALLES
+================================================================ */
+
+.details-list {
+  margin-top: 14px;
+}
+
+.detail-row {
+  display: flex;
+
+  justify-content:
+      space-between;
+
+  align-items:
+      center;
+
+  gap: 12px;
+
+  min-height: 37px;
+
+  padding:
+      7px
+      0;
+
+  border-bottom:
+      1px dashed
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
+}
+
+.detail-label {
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+
+  min-width: 0;
+
+  font-size: 11px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .55
+      );
+}
+
+.detail-value {
+  flex:
+      0
+      0
+      auto;
+
+  max-width: 55%;
+
   text-align: right;
-  color: rgba(15, 23, 42, 0.92);
+
+  font-size: 12px;
+  font-weight: 800;
+
+  overflow-wrap:
+      anywhere;
 }
+
+/* ================================================================
+   COMENTARIO
+================================================================ */
+
+.pre-comment {
+  margin-top: 14px;
+
+  padding:
+      11px
+      12px;
+
+  border-radius: 13px;
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .055
+      );
+}
+
+.comment-title {
+  display: flex;
+  align-items: center;
+
+  gap: 6px;
+
+  font-size: 10px;
+  font-weight: 900;
+
+  color:
+      rgba(
+          var(--v-theme-primary),
+          .95
+      );
+}
+
+.comment-text {
+  margin-top: 5px;
+
+  display:
+      -webkit-box;
+
+  -webkit-line-clamp:
+      3;
+
+  -webkit-box-orient:
+      vertical;
+
+  overflow: hidden;
+
+  font-size: 11px;
+
+  line-height: 1.45;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .7
+      );
+}
+
+.pre-item-footer {
+  display: flex;
+
+  justify-content:
+      space-between;
+
+  flex-wrap: wrap;
+
+  gap: 6px;
+
+  margin-top: 13px;
+
+  font-size: 9px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .42
+      );
+}
+
+/* ================================================================
+   MODAL DETALLE
+================================================================ */
+
+.detalle-modal-card {
+  overflow: hidden;
+
+  border-radius: 22px !important;
+}
+
+.detalle-modal-header {
+  display: flex;
+
+  align-items: center;
+
+  justify-content:
+      space-between;
+
+  gap: 18px;
+
+  padding:
+      20px
+      22px;
+}
+
+.detalle-modal-header-main {
+  display: flex;
+
+  align-items: center;
+
+  gap: 13px;
+
+  min-width: 0;
+}
+
+.detalle-modal-icon {
+  width: 48px;
+  height: 48px;
+
+  flex:
+      0
+      0
+      48px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 15px;
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .10
+      );
+}
+
+.detalle-modal-kicker {
+  font-size: 10px;
+
+  text-transform: uppercase;
+
+  letter-spacing:
+      .07em;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .5
+      );
+}
+
+.detalle-modal-title {
+  margin-top: 2px;
+
+  font-size: 18px;
+  font-weight: 900;
+
+  overflow-wrap:
+      anywhere;
+}
+
+.detalle-modal-subtitle {
+  margin-top: 2px;
+
+  font-size: 11px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .5
+      );
+}
+
+.detalle-modal-header-actions {
+  display: flex;
+
+  align-items: center;
+
+  gap: 6px;
+}
+
+.detalle-modal-body {
+  padding:
+      22px !important;
+}
+
+.detalle-modal-actions {
+  padding:
+      14px
+      22px;
+}
+
+/* ================================================================
+   SECCIONES DETALLE
+================================================================ */
+
+.detalle-section {
+  padding: 18px;
+
+  border-radius: 18px;
+
+  background:
+      rgba(
+          var(--v-theme-surface-variant),
+          .10
+      );
+
+  border:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
+}
+
+.detalle-section + .detalle-section {
+  margin-top: 18px;
+}
+
+.limite-section {
+  background:
+      rgba(
+          var(--v-theme-success),
+          .035
+      );
+}
+
+.section-header {
+  display: flex;
+
+  align-items: center;
+
+  gap: 11px;
+
+  margin-bottom: 16px;
+}
+
+.section-icon {
+  width: 40px;
+  height: 40px;
+
+  flex:
+      0
+      0
+      40px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 12px;
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .09
+      );
+}
+
+.section-icon.success {
+  color:
+      rgb(
+          var(--v-theme-success)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-success),
+          .10
+      );
+}
+
+.section-title {
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.section-subtitle {
+  margin-top: 2px;
+
+  font-size: 10px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .5
+      );
+}
+
+/* ================================================================
+   GRID DETALLE
+================================================================ */
+
+.detalle-grid {
+  display: grid;
+
+  grid-template-columns:
+      repeat(
+          4,
+          minmax(
+              0,
+              1fr
+          )
+      );
+
+  gap: 10px;
+}
+
+.detalle-box {
+  min-width: 0;
+
+  padding: 12px;
+
+  border-radius: 13px;
+
+  background:
+      rgb(
+          var(--v-theme-surface)
+      );
+
+  border:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
+}
+
+.detalle-box span {
+  display: block;
+
+  font-size: 9px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .48
+      );
+}
+
+.detalle-box strong {
+  display: block;
+
+  margin-top: 4px;
+
+  font-size: 12px;
+  font-weight: 900;
+
+  overflow-wrap:
+      anywhere;
+}
+
+.money-highlight {
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .055
+      );
+}
+
+.success-highlight {
+  background:
+      rgba(
+          var(--v-theme-success),
+          .07
+      );
+}
+
+/* ================================================================
+   LÍMITE SUMMARY
+================================================================ */
+
+.limite-status-row {
+  display: flex;
+
+  justify-content:
+      space-between;
+
+  align-items: center;
+
+  gap: 12px;
+
+  margin-bottom: 14px;
+}
+
+.limite-id span {
+  display: block;
+
+  font-size: 9px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .48
+      );
+}
+
+.limite-id strong {
+  display: block;
+
+  margin-top: 2px;
+
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.credit-summary {
+  display: grid;
+
+  grid-template-columns:
+      repeat(
+          4,
+          minmax(
+              0,
+              1fr
+          )
+      );
+
+  gap: 10px;
+
+  margin-bottom: 14px;
+}
+
+.credit-summary-item {
+  min-width: 0;
+
+  padding: 13px;
+
+  border-radius: 14px;
+
+  background:
+      rgb(
+          var(--v-theme-surface)
+      );
+
+  border:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
+}
+
+.credit-summary-icon {
+  width: 30px;
+  height: 30px;
+
+  display: grid;
+  place-items: center;
+
+  margin-bottom: 8px;
+
+  border-radius: 10px;
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .08
+      );
+}
+
+.credit-summary-item.aprobado
+.credit-summary-icon {
+  color:
+      rgb(
+          var(--v-theme-success)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-success),
+          .10
+      );
+}
+
+.credit-summary-item.disponible
+.credit-summary-icon {
+  color:
+      rgb(
+          var(--v-theme-info)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-info),
+          .10
+      );
+}
+
+.credit-summary-item.utilizado
+.credit-summary-icon {
+  color:
+      rgb(
+          var(--v-theme-warning)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-warning),
+          .10
+      );
+}
+
+.credit-summary-item span {
+  display: block;
+
+  font-size: 9px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .48
+      );
+}
+
+.credit-summary-item strong {
+  display: block;
+
+  margin-top: 3px;
+
+  font-size: 14px;
+  font-weight: 900;
+
+  overflow-wrap:
+      anywhere;
+}
+
+/* ================================================================
+   USO
+================================================================ */
+
+.uso-credito {
+  margin-top: 14px;
+
+  padding: 13px;
+
+  border-radius: 14px;
+
+  background:
+      rgb(
+          var(--v-theme-surface)
+      );
+
+  border:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
+}
+
+.uso-credito-head {
+  display: flex;
+
+  justify-content:
+      space-between;
+
+  gap: 12px;
+
+  margin-bottom: 8px;
+}
+
+.uso-credito-head span {
+  display: block;
+
+  font-size: 9px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .48
+      );
+}
+
+.uso-credito-head strong {
+  display: block;
+
+  margin-top: 2px;
+
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.uso-credito-text {
+  font-size: 10px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .55
+      );
+}
+
+/* ================================================================
+   COMMENT DETALLE
+================================================================ */
+
+.detalle-comment {
+  margin-top: 14px;
+
+  padding: 12px;
+
+  border-radius: 13px;
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .05
+      );
+}
+
+.detalle-comment-label {
+  font-size: 9px;
+  font-weight: 900;
+
+  color:
+      rgba(
+          var(--v-theme-primary),
+          .9
+      );
+}
+
+.detalle-comment-text {
+  margin-top: 4px;
+
+  font-size: 11px;
+
+  line-height: 1.5;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .72
+      );
+}
+
+/* ================================================================
+   SIN LÍMITE MODAL
+================================================================ */
+
+.limite-empty {
+  min-height: 150px;
+
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  gap: 13px;
+
+  text-align: left;
+}
+
+.limite-empty-icon {
+  width: 54px;
+  height: 54px;
+
+  flex:
+      0
+      0
+      54px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 17px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .45
+      );
+
+  background:
+      rgba(
+          var(--v-theme-surface-variant),
+          .20
+      );
+}
+
+.limite-empty-title {
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.limite-empty-text {
+  margin-top: 3px;
+
+  font-size: 10px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .52
+      );
+}
+
+/* ================================================================
+   NUEVA PRECALIFICACIÓN MODAL
+================================================================ */
 
 .modal-card {
   overflow: hidden;
@@ -638,78 +4060,635 @@ defineExpose({
 
 .modal-header {
   display: flex;
+
   align-items: center;
-  justify-content: space-between;
+
+  justify-content:
+      space-between;
+
   gap: 16px;
-  padding: 18px 22px;
+
+  padding:
+      18px
+      22px;
 }
 
 .modal-body {
-  padding: 22px;
+  padding:
+      22px !important;
 }
 
 .modal-actions {
-  padding: 14px 22px;
+  padding:
+      14px
+      22px;
 }
+
+/* ================================================================
+   STEPS
+================================================================ */
+
+.steps-bar {
+  display: flex;
+
+  align-items: center;
+
+  justify-content:
+      center;
+
+  gap: 40px;
+
+  padding:
+      13px
+      20px;
+}
+
+.step-dot-wrap {
+  display: flex;
+
+  align-items: center;
+
+  gap: 7px;
+}
+
+.step-dot {
+  width: 28px;
+  height: 28px;
+
+  border-radius: 50%;
+
+  display: grid;
+  place-items: center;
+
+  font-size: 11px;
+  font-weight: 900;
+
+  background:
+      rgba(
+          var(--v-theme-on-surface),
+          .07
+      );
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .5
+      );
+}
+
+.step-dot.active {
+  background:
+      rgb(
+          var(--v-theme-primary)
+      );
+
+  color:
+      rgb(
+          var(--v-theme-on-primary)
+      );
+}
+
+.step-dot.completed {
+  background:
+      rgb(
+          var(--v-theme-success)
+      );
+
+  color:
+      white;
+}
+
+.step-label {
+  font-size: 11px;
+
+  font-weight: 700;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .47
+      );
+}
+
+.step-label.active {
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+}
+
+/* ================================================================
+   FORM
+================================================================ */
 
 .step-title {
   display: flex;
+
   align-items: center;
+
   gap: 8px;
+
+  margin-bottom: 18px;
+
   font-size: 16px;
   font-weight: 900;
-  margin-bottom: 18px;
-  color: #263238;
 }
+
+.checkboxes-wrap {
+  padding:
+      8px
+      0
+      14px;
+}
+
+/* ================================================================
+   FIRMA
+================================================================ */
 
 .firma-box {
-  border: 1px solid rgba(15, 23, 42, 0.14);
-  border-radius: 18px;
   padding: 14px;
-  background: #f8fbfd;
-}
-.firma-box.expandida{
-  position:fixed;
-  inset:0;
-  background:white;
-  z-index:9999;
-  padding:20px;
+
+  border-radius: 18px;
+
+  background:
+      rgba(
+          var(--v-theme-surface-variant),
+          .18
+      );
+
+  border:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
 }
 
-.firma-box.expandida .firma-canvas{
-  height:75vh;
+.firma-head {
+  display: flex;
+
+  align-items: center;
+
+  justify-content:
+      space-between;
+
+  gap: 14px;
+
+  margin-bottom: 10px;
 }
+
 .firma-title {
   font-size: 13px;
   font-weight: 900;
-  margin-bottom: 8px;
-  color: rgba(15, 23, 42, 0.7);
+}
+
+.firma-subtitle {
+  margin-top: 2px;
+
+  font-size: 10px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .5
+      );
 }
 
 .firma-canvas {
   width: 100%;
   height: 220px;
+
+  display: block;
+
   background: white;
+
   border-radius: 14px;
-  border: 1px dashed rgba(15, 23, 42, 0.25);
+
+  border:
+      1px dashed
+      rgba(
+          var(--v-theme-on-surface),
+          .2
+      );
+
   touch-action: none;
 }
 
-@media (max-width: 600px) {
+/* ================================================================
+   LAPTOP
+================================================================ */
+
+@media (
+min-width: 960px
+) and (
+max-width: 1399px
+) {
+
+  .pre-grid {
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(
+                0,
+                1fr
+            )
+        );
+  }
+
+  .pre-resumen {
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(
+                0,
+                1fr
+            )
+        );
+  }
+
+  .detalle-grid {
+    grid-template-columns:
+        repeat(
+            3,
+            minmax(
+                0,
+                1fr
+            )
+        );
+  }
+
+  .credit-summary {
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(
+                0,
+                1fr
+            )
+        );
+  }
+}
+
+/* ================================================================
+   TABLET
+================================================================ */
+
+@media (
+min-width: 601px
+) and (
+max-width: 959px
+) {
+
+  .pre-grid {
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(
+                0,
+                1fr
+            )
+        );
+  }
+
+  .pre-resumen {
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(
+                0,
+                1fr
+            )
+        );
+  }
+
+  .detalle-grid {
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(
+                0,
+                1fr
+            )
+        );
+  }
+
+  .credit-summary {
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(
+                0,
+                1fr
+            )
+        );
+  }
+
+  .detalle-modal-header {
+    align-items:
+        flex-start;
+  }
+}
+
+/* ================================================================
+   MOBILE
+================================================================ */
+
+@media (
+max-width: 600px
+) {
+
+  .pre-header {
+    padding:
+        16px;
+
+    flex-direction:
+        column;
+
+    align-items:
+        stretch;
+  }
+
+  .pre-header-info {
+    align-items:
+        flex-start;
+  }
+
+  .nueva-btn {
+    width: 100%;
+  }
+
+  .pre-resumen {
+    padding:
+        12px
+        16px;
+
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(
+                0,
+                1fr
+            )
+        );
+
+    gap: 8px;
+  }
+
+  .resumen-item {
+    padding: 9px;
+  }
+
+  .resumen-item span {
+    font-size: 9px;
+  }
+
+  .resumen-item strong {
+    font-size: 12px;
+  }
+
+  .pre-body {
+    padding:
+        14px !important;
+  }
+
+  .pre-grid {
+    grid-template-columns:
+        1fr;
+
+    gap: 12px;
+  }
+
+  .pre-item {
+    padding: 15px;
+  }
+
+  .money-grid {
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(
+                0,
+                1fr
+            )
+        );
+  }
+
+  .detail-row {
+    align-items:
+        flex-start;
+  }
+
+  .detail-value {
+    max-width: 48%;
+  }
+
+  /* DETALLE MODAL */
+
+  .detalle-modal-card {
+    border-radius:
+        0 !important;
+  }
+
+  .detalle-modal-header {
+    padding:
+        14px
+        16px;
+
+    align-items:
+        flex-start;
+  }
+
+  .detalle-modal-header-main {
+    align-items:
+        flex-start;
+  }
+
+  .detalle-modal-icon {
+    width: 42px;
+    height: 42px;
+
+    flex-basis: 42px;
+  }
+
+  .detalle-modal-title {
+    font-size: 14px;
+  }
+
+  .detalle-modal-header-actions
+  > .v-chip {
+    display: none;
+  }
+
+  .detalle-modal-body {
+    padding:
+        14px !important;
+  }
+
+  .detalle-section {
+    padding: 14px;
+  }
+
+  .detalle-grid {
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(
+                0,
+                1fr
+            )
+        );
+
+    gap: 8px;
+  }
+
+  .detalle-box {
+    padding: 10px;
+  }
+
+  .detalle-box strong {
+    font-size: 11px;
+  }
+
+  .credit-summary {
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(
+                0,
+                1fr
+            )
+        );
+
+    gap: 8px;
+  }
+
+  .credit-summary-item {
+    padding: 10px;
+  }
+
+  .credit-summary-item strong {
+    font-size: 12px;
+  }
+
+  .detalle-modal-actions {
+    padding:
+        12px
+        16px;
+  }
+
+  .uso-credito-head {
+    align-items:
+        flex-end;
+  }
+
+  /* NUEVA */
+
   .modal-header {
-    padding: 14px 16px;
+    padding:
+        14px
+        16px;
   }
 
   .modal-body {
-    padding: 16px;
+    padding:
+        16px !important;
   }
 
   .modal-actions {
-    padding: 12px 16px;
+    padding:
+        12px
+        16px;
+  }
+
+  .steps-bar {
+    justify-content:
+        space-between;
+
+    gap: 6px;
+
+    padding:
+        11px
+        15px;
+  }
+
+  .step-dot-wrap {
+    gap: 4px;
+  }
+
+  .step-label {
+    font-size: 9px;
+  }
+
+  .step-dot {
+    width: 25px;
+    height: 25px;
   }
 
   .firma-canvas {
     height: 260px;
   }
+
+  .firma-box.expandida {
+    position: fixed;
+
+    inset: 0;
+
+    z-index: 9999;
+
+    display: flex;
+
+    flex-direction: column;
+
+    padding: 18px;
+
+    border-radius: 0;
+
+    background: white;
+  }
+
+  .firma-box.expandida
+  .firma-canvas {
+    flex: 1;
+
+    height: auto;
+  }
 }
+
+/* ================================================================
+   MOBILE PEQUEÑO
+================================================================ */
+
+@media (
+max-width: 380px
+) {
+
+  .pre-resumen {
+    grid-template-columns:
+        1fr;
+  }
+
+  .money-grid {
+    grid-template-columns:
+        1fr;
+  }
+
+  .detalle-grid {
+    grid-template-columns:
+        1fr;
+  }
+
+  .credit-summary {
+    grid-template-columns:
+        1fr;
+  }
+
+  .step-label {
+    display: none;
+  }
+
+  .limite-vinculado-subtitle {
+    font-size: 9px;
+  }
+}
+
 </style>

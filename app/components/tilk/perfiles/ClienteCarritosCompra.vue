@@ -104,6 +104,7 @@
         ref="precalificacionRef"
         :cliente="perfil"
         origen="carrito"
+        solo-modal
         :carrito-id="precalificacionData?.carrito_id"
         :monto-credito="precalificacionData?.monto_credito"
         :prima="precalificacionData?.prima"
