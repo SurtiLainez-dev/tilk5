@@ -1658,6 +1658,7 @@ const generarVenta = async () => {
       )
     })
 
+
     const response = await generarVentaSdc(
         sdcCod,
         clienteSlug,

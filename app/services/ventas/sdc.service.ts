@@ -153,11 +153,21 @@ export const SdcV2Service = () => {
         console.log(data.data)
         return data.data;
     }
-    const generarVentaSdc = async (codigo: string, cliente: string, formData: FormData): Promise<any> => {
+    const generarVentaSdc = async (
+        codigo: string,
+        cliente: string,
+        formData: FormData
+    ): Promise<any> => {
+
         // @ts-ignore
         const { data } = await $api.post(
             `${VentasRoutes.sdc}/venta/${encodeURIComponent(codigo)}/cliente/${encodeURIComponent(cliente)}`,
-            formData
+            formData,
+            {
+                headers: {
+                    'Content-Type': 'multipart/form-data'
+                }
+            }
         )
 
         return data
