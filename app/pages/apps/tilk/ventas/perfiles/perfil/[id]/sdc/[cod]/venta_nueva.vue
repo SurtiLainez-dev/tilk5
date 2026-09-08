@@ -139,6 +139,18 @@
                   </v-btn>
 
                   <v-btn
+                      color="secondary"
+                      variant="outlined"
+                      size="small"
+                      prepend-icon="mdi-barcode-plus"
+                      :loading="indiceGenerandoSerie === index"
+                      :disabled="indiceGenerandoSerie !== null"
+                      @click.stop="generarSerieArticulo(articulo, index)"
+                  >
+                    Generar serie
+                  </v-btn>
+
+                  <v-btn
                       :color="articulo.foto_serie ? 'success' : 'primary'"
                       :variant="articulo.foto_serie ? 'tonal' : 'outlined'"
                       size="small"
@@ -888,6 +900,8 @@ import { useUiStore } from "~/store/ui"
 import {SdcV2Service} from "~/services/ventas/sdc.service";
 
 
+const indiceGenerandoSerie = ref<number | null>(null)
+
 type FotoSerieSeleccionada = {
   archivo: File
   nombre: string
@@ -900,7 +914,7 @@ const route = useRoute()
 const tabs = useTabsStore()
 const tilk = useTilkPestanasStore()
 const ui = useUiStore()
-const { generarVentaSdc } = SdcV2Service()
+const { generarVentaSdc, generarSerieGenerica } = SdcV2Service()
 
 const tabId = String(tabs.activeId || "")
 const sdcCod = String(route.params.cod || "")
@@ -941,6 +955,92 @@ const datos = computed(() =>
     st.value?.data ??
     null
 )
+
+const generarSerieArticulo = async (
+    articulo: any,
+    index: number
+) => {
+
+  if (!articulo?.articulo_id) {
+    ui.notify(
+        "No se pudo identificar el artículo.",
+        "error"
+    )
+    return
+  }
+
+  /*
+   * Si ya tiene una serie podemos permitir
+   * regenerarla, pero dejamos evidencia visual
+   * únicamente reemplazando el campo.
+   */
+
+  try {
+
+    indiceGenerandoSerie.value = index
+
+    ui.setLoadGlobal(true)
+
+    const response =
+        await generarSerieGenerica(
+            articulo.articulo_id
+        )
+
+    if (
+        !response?.estado ||
+        !response?.serie
+    ) {
+
+      ui.notify(
+          response?.mensaje ??
+          "No se pudo generar la serie.",
+          "error"
+      )
+
+      return
+    }
+
+    /*
+     * Nos aseguramos de que captura exista.
+     */
+    if (!articulo.captura) {
+      articulo.captura = {}
+    }
+
+    /*
+     * IMPORTANTE:
+     * Solo afecta al artículo sobre el cual
+     * se presionó Generar serie.
+     */
+    articulo.captura.serie_fabricante =
+        String(response.serie)
+
+    ui.notify(
+        `Serie generada: ${response.serie}`,
+        "success"
+    )
+
+  } catch (error: any) {
+
+    console.error(
+        "Error generando serie:",
+        error
+    )
+
+    ui.notify(
+        error?.response?.data?.message ??
+        error?.response?.data?.mensaje ??
+        "Ocurrió un error al generar la serie.",
+        "error"
+    )
+
+  } finally {
+
+    indiceGenerandoSerie.value = null
+
+    ui.setLoadGlobal(false)
+  }
+}
 
 const nombreCliente = computed(() =>
     [

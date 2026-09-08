@@ -172,6 +172,68 @@ export const SdcV2Service = () => {
 
         return data
     }
+
+    const guardarDocumentoFirmado = async (formData: FormData, cod: string): Promise<any> => {
+        try {
+            // @ts-ignore
+            const response = await $api.post(
+                `${VentasRoutes.sdc}/${cod}/subir_pdf`,
+                formData,
+                {
+                    headers: {
+                        'Content-Type': 'multipart/form-data',
+                    },
+                }
+            )
+
+            return response.data
+
+        } catch (error: any) {
+            useUi.notify(
+                error?.response?.data?.message ??
+                error?.response?.data?.mensaje ??
+                'No se pudo guardar el documento firmado.',
+                'error'
+            )
+
+            throw error
+        }
+    }
+
+    const abrirDocumentoFirmado = async ()=>{
+
+    }
+
+    const generarSerieGenerica = async (
+        articuloId: number | string
+    ): Promise<any> => {
+
+        try {
+
+            // @ts-ignore
+            const response = await $api.post(
+                `${VentasRoutes.sdc}/generar_serie_generica`,
+                {
+                    articulo_id: articuloId
+                }
+            )
+
+            return response.data
+
+        } catch (error: any) {
+
+            useUi.notify(
+                error?.response?.data?.message ??
+                error?.response?.data?.mensaje ??
+                'No se pudo generar la serie.',
+                'error'
+            )
+
+            throw error
+        }
+    }
+
+
     return {
         crearSolicitudCredito,
         obtenerSdcPendientes,
@@ -181,7 +243,10 @@ export const SdcV2Service = () => {
         reenviarRevision,
         cargarSdcToVenta,
         printSdc,
-        generarVentaSdc
+        generarVentaSdc,
+        guardarDocumentoFirmado,
+        abrirDocumentoFirmado,
+        generarSerieGenerica
     }
 }
 

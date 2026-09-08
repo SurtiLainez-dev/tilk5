@@ -118,13 +118,8 @@ const mostrarResolucion = computed(() => {
   const esResponsable =
       Number(TaskAssined.value) === Number(userId)
 
-  const esAuditor =
-      Number(task.auditor_id || 0) === Number(userId)
 
-  const estaFinalizada =
-      Number(task.status?.es_final ?? 0) === 1
-
-  return (esResponsable && !estaFinalizada) || esAuditor
+  return esResponsable
 })
 </script>
 

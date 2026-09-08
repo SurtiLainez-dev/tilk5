@@ -63,6 +63,7 @@
 
           <div>
             <span>Total</span>
+
             <strong>
               {{ precalificaciones.length }}
             </strong>
@@ -76,6 +77,7 @@
 
           <div>
             <span>Aprobadas</span>
+
             <strong>
               {{ totalAprobadas }}
             </strong>
@@ -89,6 +91,7 @@
 
           <div>
             <span>Pendientes</span>
+
             <strong>
               {{ totalPendientes }}
             </strong>
@@ -102,6 +105,7 @@
 
           <div>
             <span>Con límite vinculado</span>
+
             <strong>
               {{ totalConLimite }}
             </strong>
@@ -160,9 +164,12 @@
               :key="pre.id"
               class="pre-item"
           >
+
             <!-- HEADER ITEM -->
             <div class="pre-item-head">
+
               <div class="pre-item-code">
+
                 <div class="code-icon">
                   <v-icon
                       icon="mdi-file-document-outline"
@@ -171,6 +178,7 @@
                 </div>
 
                 <div class="code-content">
+
                   <div class="code-label">
                     Precalificación
                   </div>
@@ -178,7 +186,9 @@
                   <div class="code-value">
                     {{ pre.cod ?? `#${pre.id}` }}
                   </div>
+
                 </div>
+
               </div>
 
               <v-chip
@@ -196,6 +206,7 @@
 
                 {{ estadoInfo(pre).text }}
               </v-chip>
+
             </div>
 
             <!-- FECHA -->
@@ -215,8 +226,11 @@
             ======================================================= -->
 
             <div class="money-grid">
+
               <div class="money-box">
-                <span>Solicitado</span>
+                <span>
+                  Solicitado
+                </span>
 
                 <strong>
                   {{ money(pre.limite_solicitado ?? 0) }}
@@ -227,10 +241,12 @@
                   class="money-box"
                   :class="{
                     aprobado:
-                        Number(pre.limite_aprobado || 0) > 0
+                      Number(pre.limite_aprobado || 0) > 0
                   }"
               >
-                <span>Aprobado</span>
+                <span>
+                  Aprobado
+                </span>
 
                 <strong>
                   {{
@@ -240,6 +256,7 @@
                   }}
                 </strong>
               </div>
+
             </div>
 
             <!-- ======================================================
@@ -260,6 +277,7 @@
               </div>
 
               <div class="limite-vinculado-info">
+
                 <div class="limite-vinculado-title">
                   Límite de crédito vinculado
                 </div>
@@ -269,6 +287,7 @@
                   ·
                   {{ pre.limite_credito.estado ?? '—' }}
                 </div>
+
               </div>
 
               <v-icon
@@ -276,6 +295,7 @@
                   size="22"
                   class="limite-vinculado-arrow"
               />
+
             </button>
 
             <div
@@ -297,6 +317,7 @@
             <div class="details-list">
 
               <div class="detail-row">
+
                 <div class="detail-label">
                   <v-icon
                       icon="mdi-calendar-sync-outline"
@@ -309,9 +330,11 @@
                 <div class="detail-value">
                   {{ formaPagoPre(pre) }}
                 </div>
+
               </div>
 
               <div class="detail-row">
+
                 <div class="detail-label">
                   <v-icon
                       icon="mdi-cash-minus"
@@ -330,9 +353,11 @@
                     )
                   }}
                 </div>
+
               </div>
 
               <div class="detail-row">
+
                 <div class="detail-label">
                   <v-icon
                       icon="mdi-signature-freehand"
@@ -343,6 +368,7 @@
                 </div>
 
                 <div class="detail-value">
+
                   <v-chip
                       size="x-small"
                       rounded="xl"
@@ -355,7 +381,9 @@
                           : 'Sin firma'
                     }}
                   </v-chip>
+
                 </div>
+
               </div>
 
               <div
@@ -375,6 +403,7 @@
                   {{ formatDate(pre.fecha_cerrado) }}
                 </div>
               </div>
+
             </div>
 
             <!-- COMENTARIO -->
@@ -412,6 +441,7 @@
 
             <!-- FOOTER -->
             <div class="pre-item-footer">
+
               <span>
                 ID #{{ pre.id }}
               </span>
@@ -421,9 +451,12 @@
               >
                 Actualizado {{ formatDate(pre.updated_at) }}
               </span>
+
             </div>
+
           </article>
         </div>
+
       </v-card-text>
     </v-card>
 
@@ -441,7 +474,9 @@
 
         <!-- HEADER -->
         <div class="detalle-modal-header">
+
           <div class="detalle-modal-header-main">
+
             <div class="detalle-modal-icon">
               <v-icon
                   icon="mdi-credit-card-search-outline"
@@ -450,6 +485,7 @@
             </div>
 
             <div>
+
               <div class="detalle-modal-kicker">
                 Precalificación
               </div>
@@ -464,10 +500,13 @@
               <div class="detalle-modal-subtitle">
                 {{ nombreCliente }}
               </div>
+
             </div>
+
           </div>
 
           <div class="detalle-modal-header-actions">
+
             <v-chip
                 v-if="precalificacionSeleccionada"
                 rounded="xl"
@@ -488,7 +527,9 @@
                 variant="text"
                 @click="cerrarDetalle"
             />
+
           </div>
+
         </div>
 
         <v-divider />
@@ -502,11 +543,13 @@
           <section class="detalle-section">
 
             <div class="section-header">
+
               <div class="section-icon">
                 <v-icon icon="mdi-file-document-outline" />
               </div>
 
               <div>
+
                 <div class="section-title">
                   Datos de la precalificación
                 </div>
@@ -514,13 +557,16 @@
                 <div class="section-subtitle">
                   Información registrada originalmente
                 </div>
+
               </div>
+
             </div>
 
             <div class="detalle-grid">
 
               <div class="detalle-box">
                 <span>Código</span>
+
                 <strong>
                   {{ precalificacionSeleccionada?.cod ?? '—' }}
                 </strong>
@@ -528,6 +574,7 @@
 
               <div class="detalle-box">
                 <span>Fecha</span>
+
                 <strong>
                   {{
                     formatDateTime(
@@ -539,6 +586,7 @@
 
               <div class="detalle-box money-highlight">
                 <span>Límite solicitado</span>
+
                 <strong>
                   {{
                     money(
@@ -551,6 +599,7 @@
 
               <div class="detalle-box success-highlight">
                 <span>Límite aprobado</span>
+
                 <strong>
                   {{
                     Number(
@@ -567,6 +616,7 @@
 
               <div class="detalle-box">
                 <span>Forma de pago solicitada</span>
+
                 <strong>
                   {{
                     precalificacionSeleccionada?.forma_pago_solicitado
@@ -577,6 +627,7 @@
 
               <div class="detalle-box">
                 <span>Forma de pago aprobada</span>
+
                 <strong>
                   {{
                     precalificacionSeleccionada?.forma_pago_aprobado
@@ -588,6 +639,7 @@
 
               <div class="detalle-box">
                 <span>Sin prima solicitada</span>
+
                 <strong>
                   {{
                     booleanLabel(
@@ -599,6 +651,7 @@
 
               <div class="detalle-box">
                 <span>Sin prima aprobada</span>
+
                 <strong>
                   {{
                     booleanLabel(
@@ -632,6 +685,7 @@
                   }}
                 </strong>
               </div>
+
             </div>
 
             <div
@@ -646,6 +700,7 @@
                 {{ precalificacionSeleccionada.comentario }}
               </div>
             </div>
+
           </section>
 
           <!-- ========================================================
@@ -655,11 +710,13 @@
           <section class="detalle-section limite-section">
 
             <div class="section-header">
+
               <div class="section-icon success">
                 <v-icon icon="mdi-credit-card-check-outline" />
               </div>
 
               <div>
+
                 <div class="section-title">
                   Límite de crédito vinculado
                 </div>
@@ -667,19 +724,25 @@
                 <div class="section-subtitle">
                   Información vigente asociada a esta precalificación
                 </div>
+
               </div>
+
             </div>
 
-            <!-- EXISTE LÍMITE -->
             <template v-if="limiteSeleccionado">
 
               <div class="limite-status-row">
+
                 <div class="limite-id">
-                  <span>Límite</span>
+
+                  <span>
+                    Límite
+                  </span>
 
                   <strong>
                     #{{ limiteSeleccionado.id }}
                   </strong>
+
                 </div>
 
                 <v-chip
@@ -699,11 +762,13 @@
 
                   {{ limiteSeleccionado.estado ?? '—' }}
                 </v-chip>
+
               </div>
 
               <div class="credit-summary">
 
                 <div class="credit-summary-item">
+
                   <div class="credit-summary-icon">
                     <v-icon icon="mdi-cash-arrow-right" />
                   </div>
@@ -713,9 +778,11 @@
                   <strong>
                     {{ money(limiteSeleccionado.monto_solicitado ?? 0) }}
                   </strong>
+
                 </div>
 
                 <div class="credit-summary-item aprobado">
+
                   <div class="credit-summary-icon">
                     <v-icon icon="mdi-check-circle-outline" />
                   </div>
@@ -725,9 +792,11 @@
                   <strong>
                     {{ money(limiteSeleccionado.monto_aprobado ?? 0) }}
                   </strong>
+
                 </div>
 
                 <div class="credit-summary-item disponible">
+
                   <div class="credit-summary-icon">
                     <v-icon icon="mdi-wallet-outline" />
                   </div>
@@ -737,9 +806,11 @@
                   <strong>
                     {{ money(limiteSeleccionado.monto_disponible ?? 0) }}
                   </strong>
+
                 </div>
 
                 <div class="credit-summary-item utilizado">
+
                   <div class="credit-summary-icon">
                     <v-icon icon="mdi-cart-arrow-down" />
                   </div>
@@ -749,6 +820,7 @@
                   <strong>
                     {{ money(limiteSeleccionado.monto_utilizado ?? 0) }}
                   </strong>
+
                 </div>
 
               </div>
@@ -839,17 +911,24 @@
                     #{{ limiteSeleccionado.user_id ?? '—' }}
                   </strong>
                 </div>
+
               </div>
 
               <!-- USO DEL LÍMITE -->
               <div class="uso-credito">
+
                 <div class="uso-credito-head">
+
                   <div>
-                    <span>Uso del límite</span>
+
+                    <span>
+                      Uso del límite
+                    </span>
 
                     <strong>
                       {{ porcentajeUsoLimite }}%
                     </strong>
+
                   </div>
 
                   <div class="uso-credito-text">
@@ -867,6 +946,7 @@
                       )
                     }}
                   </div>
+
                 </div>
 
                 <v-progress-linear
@@ -876,6 +956,7 @@
                     color="primary"
                     bg-color="grey-lighten-3"
                 />
+
               </div>
 
               <div
@@ -906,6 +987,7 @@
               </div>
 
               <div>
+
                 <div class="limite-empty-title">
                   Sin límite vinculado
                 </div>
@@ -913,7 +995,9 @@
                 <div class="limite-empty-text">
                   Esta precalificación no tiene un límite de crédito asociado.
                 </div>
+
               </div>
+
             </div>
 
           </section>
@@ -923,6 +1007,7 @@
         <v-divider />
 
         <v-card-actions class="detalle-modal-actions">
+
           <v-spacer />
 
           <v-btn
@@ -935,6 +1020,7 @@
           >
             Cerrar
           </v-btn>
+
         </v-card-actions>
 
       </v-card>
@@ -953,392 +1039,591 @@
     >
       <v-card class="rounded-xl modal-card">
 
-        <v-card-title class="modal-header">
-          <div>
-            <div class="text-subtitle-1 font-weight-black">
-              Nueva precalificación
+        <!-- ==========================================================
+             MODO FIRMA
+        =========================================================== -->
+
+        <div
+            v-if="firmaExpandida"
+            class="signature-mode"
+        >
+
+          <!-- HEADER -->
+          <header class="signature-mode-header">
+
+            <div>
+
+              <div class="signature-mode-kicker">
+                Firma del cliente
+              </div>
+
+              <div class="signature-mode-title">
+                Capturar firma
+              </div>
+
+              <div class="signature-mode-client">
+                {{ nombreCliente }}
+              </div>
+
             </div>
 
-            <div class="text-caption text-medium-emphasis">
-              Cliente: {{ nombreCliente }}
-            </div>
-          </div>
+            <v-btn
+                icon="mdi-close"
+                variant="text"
+                @click="cancelarCapturaFirma"
+            />
 
-          <v-btn
-              icon
-              variant="text"
-              @click="cerrarDialog"
-          >
-            <v-icon icon="mdi-close" />
-          </v-btn>
-        </v-card-title>
+          </header>
 
-        <v-divider />
+          <v-divider />
 
-        <!-- PASOS -->
-        <div class="steps-bar">
-          <div
-              v-for="numero in 3"
-              :key="numero"
-              class="step-dot-wrap"
-          >
-            <div
-                class="step-dot"
-                :class="{
-                  active: paso === numero,
-                  completed: paso > numero
-                }"
-            >
-              <v-icon
-                  v-if="paso > numero"
-                  icon="mdi-check"
-                  size="16"
-              />
+          <!-- INSTRUCCIÓN -->
+          <div class="signature-mode-info">
 
-              <span v-else>
-                {{ numero }}
-              </span>
-            </div>
+            <v-icon
+                icon="mdi-information-outline"
+                size="20"
+            />
 
-            <span
-                class="step-label"
-                :class="{
-                  active: paso === numero
-                }"
-            >
-              {{
-                numero === 1
-                    ? 'Cliente'
-                    : numero === 2
-                        ? 'Precalificación'
-                        : 'Firma'
-              }}
+            <span>
+              Firma dentro del espacio disponible utilizando el dedo,
+              lápiz táctil o mouse.
             </span>
+
           </div>
+
+          <!-- CANVAS -->
+          <div class="signature-mode-canvas-wrap">
+
+            <canvas
+                ref="canvasFirma"
+                class="signature-mode-canvas"
+            />
+
+          </div>
+
+          <!-- BOTONES -->
+          <footer class="signature-mode-actions">
+
+            <v-btn
+                color="warning"
+                variant="tonal"
+                rounded="xl"
+                class="text-none font-weight-bold"
+                prepend-icon="mdi-eraser"
+                @click="limpiarFirma"
+            >
+              Limpiar
+            </v-btn>
+
+            <v-spacer class="signature-spacer" />
+
+            <v-btn
+                variant="text"
+                rounded="xl"
+                class="text-none"
+                @click="cancelarCapturaFirma"
+            >
+              Cancelar
+            </v-btn>
+
+            <v-btn
+                color="primary"
+                variant="flat"
+                rounded="xl"
+                class="text-none font-weight-bold"
+                prepend-icon="mdi-check"
+                @click="confirmarFirma"
+            >
+              Usar firma
+            </v-btn>
+
+          </footer>
+
         </div>
 
-        <v-divider />
+        <!-- ==========================================================
+             CONTENIDO NORMAL DEL MODAL
+        =========================================================== -->
 
-        <v-card-text class="modal-body">
+        <template v-else>
 
-          <v-window v-model="paso">
+          <v-card-title class="modal-header">
 
-            <!-- PASO 1 -->
-            <v-window-item :value="1">
+            <div>
 
-              <div class="step-title">
-                <v-icon icon="mdi-account-outline" />
-
-                Datos del cliente
+              <div class="text-subtitle-1 font-weight-black">
+                Nueva precalificación
               </div>
 
-              <v-row dense>
-
-                <v-col
-                    cols="12"
-                    sm="6"
-                    md="4"
-                >
-                  <v-text-field
-                      v-model="form.identidad"
-                      label="Identidad"
-                      variant="outlined"
-                      density="comfortable"
-                      disabled
-                  />
-                </v-col>
-
-                <v-col
-                    cols="12"
-                    sm="6"
-                    md="4"
-                >
-                  <v-text-field
-                      v-model="form.nombres"
-                      label="Nombres"
-                      variant="outlined"
-                      density="comfortable"
-                      disabled
-                  />
-                </v-col>
-
-                <v-col
-                    cols="12"
-                    sm="6"
-                    md="4"
-                >
-                  <v-text-field
-                      v-model="form.apellidos"
-                      label="Apellidos"
-                      variant="outlined"
-                      density="comfortable"
-                      disabled
-                  />
-                </v-col>
-
-              </v-row>
-
-            </v-window-item>
-
-            <!-- PASO 2 -->
-            <v-window-item :value="2">
-
-              <div class="step-title">
-                <v-icon icon="mdi-credit-card-outline" />
-
-                Datos de la precalificación
+              <div class="text-caption text-medium-emphasis">
+                Cliente: {{ nombreCliente }}
               </div>
 
-              <v-alert
-                  v-if="origenActual === 'carrito'"
-                  type="warning"
-                  variant="tonal"
-                  rounded="lg"
-                  class="mb-4"
-              >
-                Esta precalificación viene desde un carrito.
-                El monto solicitado y la prima vienen del plan seleccionado.
-              </v-alert>
+            </div>
 
-              <v-row dense>
+            <v-btn
+                icon
+                variant="text"
+                @click="cerrarDialog"
+            >
+              <v-icon icon="mdi-close" />
+            </v-btn>
 
-                <v-col
-                    cols="12"
-                    md="6"
-                >
-                  <v-text-field
-                      v-model="form.modelo"
-                      label="Modelo del artículo"
-                      variant="outlined"
-                      density="comfortable"
-                      disabled
-                  />
-                </v-col>
+          </v-card-title>
 
-                <v-col
-                    cols="12"
-                    md="6"
-                >
-                  <v-text-field
-                      v-model="form.nombre_articulo"
-                      label="Nombre del artículo"
-                      variant="outlined"
-                      density="comfortable"
-                      disabled
-                  />
-                </v-col>
+          <v-divider />
 
-                <v-col
-                    cols="12"
-                    sm="6"
-                    md="4"
-                >
-                  <v-text-field
-                      v-model="form.limite_solicitado"
-                      label="Monto solicitado"
-                      type="number"
-                      prefix="L"
-                      variant="outlined"
-                      density="comfortable"
-                      :disabled="origenActual === 'carrito'"
-                  />
-                </v-col>
+          <!-- PASOS -->
+          <div class="steps-bar">
 
-                <v-col
-                    cols="12"
-                    sm="6"
-                    md="4"
-                >
-                  <v-text-field
-                      v-model="form.prima"
-                      label="Prima"
-                      type="number"
-                      prefix="L"
-                      variant="outlined"
-                      density="comfortable"
-                      :disabled="origenActual === 'carrito'"
-                  />
-                </v-col>
-
-                <v-col
-                    cols="12"
-                    sm="6"
-                    md="4"
-                >
-                  <v-select
-                      v-model="form.fecha_abono_solicitado"
-                      label="Frecuencia solicitada"
-                      :items="[
-                        'MENSUAL',
-                        'QUINCENAL',
-                        'SEMANAL'
-                      ]"
-                      variant="outlined"
-                      density="comfortable"
-                  />
-                </v-col>
-
-                <v-col
-                    cols="12"
-                    sm="6"
-                    md="4"
-                >
-                  <v-select
-                      v-model="form.sin_prima_solicitado"
-                      label="¿Aplicar sin prima?"
-                      :items="[
-                        {
-                          title: 'Sí',
-                          value: 1
-                        },
-                        {
-                          title: 'No',
-                          value: 0
-                        }
-                      ]"
-                      variant="outlined"
-                      density="comfortable"
-                  />
-                </v-col>
-
-              </v-row>
-
-            </v-window-item>
-
-            <!-- PASO 3 -->
-            <v-window-item :value="3">
-
-              <div class="step-title">
-                <v-icon icon="mdi-file-sign" />
-
-                Autorización y firma
-              </div>
-
-              <v-alert
-                  type="info"
-                  variant="tonal"
-                  rounded="lg"
-                  class="mb-4"
-              >
-                El cliente autoriza a Surtidora Laínez a revisar
-                su información, validar datos y consultar referencias
-                para evaluar esta precalificación.
-              </v-alert>
-
-              <div class="checkboxes-wrap">
-
-                <v-checkbox
-                    v-model="form.terminos_condiciones"
-                    label="El cliente acepta los términos y condiciones"
-                    color="primary"
-                    hide-details
-                />
-
-                <v-checkbox
-                    v-model="form.consulta_buro_credito"
-                    label="El cliente autoriza consulta de buró de crédito"
-                    color="primary"
-                    hide-details
-                />
-
-                <v-checkbox
-                    v-model="form.sdc_sin_firma"
-                    label="SDC sin firma física"
-                    color="primary"
-                    hide-details
-                />
-
-              </div>
+            <div
+                v-for="numero in 3"
+                :key="numero"
+                class="step-dot-wrap"
+            >
 
               <div
-                  class="firma-box"
+                  class="step-dot"
                   :class="{
-                    expandida: firmaExpandida
+                    active: paso === numero,
+                    completed: paso > numero
                   }"
-                  @click="expandirFirma"
               >
-                <div class="firma-head">
+                <v-icon
+                    v-if="paso > numero"
+                    icon="mdi-check"
+                    size="16"
+                />
 
-                  <div>
-                    <div class="firma-title">
-                      Firma del cliente
+                <span v-else>
+                  {{ numero }}
+                </span>
+              </div>
+
+              <span
+                  class="step-label"
+                  :class="{
+                    active: paso === numero
+                  }"
+              >
+                {{
+                  numero === 1
+                      ? 'Cliente'
+                      : numero === 2
+                          ? 'Precalificación'
+                          : 'Firma'
+                }}
+              </span>
+
+            </div>
+
+          </div>
+
+          <v-divider />
+
+          <v-card-text class="modal-body">
+
+            <v-window v-model="paso">
+
+              <!-- ====================================================
+                   PASO 1
+              ===================================================== -->
+
+              <v-window-item :value="1">
+
+                <div class="step-title">
+                  <v-icon icon="mdi-account-outline" />
+
+                  Datos del cliente
+                </div>
+
+                <v-row dense>
+
+                  <v-col
+                      cols="12"
+                      sm="6"
+                      md="4"
+                  >
+                    <v-text-field
+                        v-model="form.identidad"
+                        label="Identidad"
+                        variant="outlined"
+                        density="comfortable"
+                        disabled
+                    />
+                  </v-col>
+
+                  <v-col
+                      cols="12"
+                      sm="6"
+                      md="4"
+                  >
+                    <v-text-field
+                        v-model="form.nombres"
+                        label="Nombres"
+                        variant="outlined"
+                        density="comfortable"
+                        disabled
+                    />
+                  </v-col>
+
+                  <v-col
+                      cols="12"
+                      sm="6"
+                      md="4"
+                  >
+                    <v-text-field
+                        v-model="form.apellidos"
+                        label="Apellidos"
+                        variant="outlined"
+                        density="comfortable"
+                        disabled
+                    />
+                  </v-col>
+
+                </v-row>
+
+              </v-window-item>
+
+              <!-- ====================================================
+                   PASO 2
+              ===================================================== -->
+
+              <v-window-item :value="2">
+
+                <div class="step-title">
+                  <v-icon icon="mdi-credit-card-outline" />
+
+                  Datos de la precalificación
+                </div>
+
+                <v-alert
+                    v-if="origenActual === 'carrito'"
+                    type="warning"
+                    variant="tonal"
+                    rounded="lg"
+                    class="mb-4"
+                >
+                  Esta precalificación viene desde un carrito.
+                  El monto solicitado y la prima vienen del plan seleccionado.
+                </v-alert>
+
+                <v-row dense>
+
+                  <v-col
+                      cols="12"
+                      md="6"
+                  >
+                    <v-text-field
+                        v-model="form.modelo"
+                        label="Modelo del artículo"
+                        variant="outlined"
+                        density="comfortable"
+                        disabled
+                    />
+                  </v-col>
+
+                  <v-col
+                      cols="12"
+                      md="6"
+                  >
+                    <v-text-field
+                        v-model="form.nombre_articulo"
+                        label="Nombre del artículo"
+                        variant="outlined"
+                        density="comfortable"
+                        disabled
+                    />
+                  </v-col>
+
+                  <v-col
+                      cols="12"
+                      sm="6"
+                      md="4"
+                  >
+                    <v-text-field
+                        v-model="form.limite_solicitado"
+                        label="Monto solicitado"
+                        type="number"
+                        prefix="L"
+                        variant="outlined"
+                        density="comfortable"
+                        :disabled="origenActual === 'carrito'"
+                    />
+                  </v-col>
+
+                  <v-col
+                      cols="12"
+                      sm="6"
+                      md="4"
+                  >
+                    <v-text-field
+                        v-model="form.prima"
+                        label="Prima"
+                        type="number"
+                        prefix="L"
+                        variant="outlined"
+                        density="comfortable"
+                        :disabled="origenActual === 'carrito'"
+                    />
+                  </v-col>
+
+                  <v-col
+                      cols="12"
+                      sm="6"
+                      md="4"
+                  >
+                    <v-select
+                        v-model="form.fecha_abono_solicitado"
+                        label="Frecuencia solicitada"
+                        :items="[
+                          'MENSUAL',
+                          'QUINCENAL',
+                          'SEMANAL'
+                        ]"
+                        variant="outlined"
+                        density="comfortable"
+                    />
+                  </v-col>
+
+                  <v-col
+                      cols="12"
+                      sm="6"
+                      md="4"
+                  >
+                    <v-select
+                        v-model="form.sin_prima_solicitado"
+                        label="¿Aplicar sin prima?"
+                        :items="[
+                          {
+                            title: 'Sí',
+                            value: 1
+                          },
+                          {
+                            title: 'No',
+                            value: 0
+                          }
+                        ]"
+                        variant="outlined"
+                        density="comfortable"
+                    />
+                  </v-col>
+
+                </v-row>
+
+              </v-window-item>
+
+              <!-- ====================================================
+                   PASO 3
+              ===================================================== -->
+
+              <v-window-item :value="3">
+
+                <div class="step-title">
+                  <v-icon icon="mdi-file-sign" />
+
+                  Autorización y firma
+                </div>
+
+                <v-alert
+                    type="info"
+                    variant="tonal"
+                    rounded="lg"
+                    class="mb-4"
+                >
+                  El cliente autoriza a Surtidora Laínez a revisar
+                  su información, validar datos y consultar referencias
+                  para evaluar esta precalificación.
+                </v-alert>
+
+                <div class="checkboxes-wrap">
+
+                  <v-checkbox
+                      v-model="form.terminos_condiciones"
+                      label="El cliente acepta los términos y condiciones"
+                      color="primary"
+                      hide-details
+                  />
+
+                  <v-checkbox
+                      v-model="form.consulta_buro_credito"
+                      label="El cliente autoriza consulta de buró de crédito"
+                      color="primary"
+                      hide-details
+                  />
+
+                  <v-checkbox
+                      v-model="form.sdc_sin_firma"
+                      label="SDC sin firma física"
+                      color="primary"
+                      hide-details
+                  />
+
+                </div>
+
+                <!-- ================================================
+                     CAPTURA DE FIRMA
+                ================================================= -->
+
+                <div
+                    class="firma-capture-card"
+                    :class="{
+                      capturada: !!firmaDataUrl
+                    }"
+                >
+
+                  <div class="firma-capture-icon">
+                    <v-icon
+                        :icon="
+                          firmaDataUrl
+                              ? 'mdi-check-circle-outline'
+                              : 'mdi-signature-freehand'
+                        "
+                        size="28"
+                    />
+                  </div>
+
+                  <div class="firma-capture-info">
+
+                    <div class="firma-capture-title">
+                      {{
+                        firmaDataUrl
+                            ? 'Firma capturada'
+                            : 'Firma del cliente'
+                      }}
                     </div>
 
-                    <div class="firma-subtitle">
-                      Firma dentro del recuadro
+                    <div class="firma-capture-subtitle">
+                      {{
+                        firmaDataUrl
+                            ? 'La firma está lista para registrar la precalificación.'
+                            : 'Presiona Capturar firma para abrir el espacio de firma.'
+                      }}
                     </div>
+
                   </div>
 
                   <v-btn
-                      size="small"
+                      :color="
+                        firmaDataUrl
+                            ? 'success'
+                            : 'primary'
+                      "
                       variant="tonal"
-                      color="orange"
-                      class="text-none"
-                      prepend-icon="mdi-eraser"
-                      @click.stop="limpiarFirma"
+                      rounded="xl"
+                      class="text-none font-weight-bold firma-capture-btn"
+                      :prepend-icon="
+                        firmaDataUrl
+                            ? 'mdi-pencil-outline'
+                            : 'mdi-signature-freehand'
+                      "
+                      @click="abrirCapturaFirma"
                   >
-                    Limpiar
+                    {{
+                      firmaDataUrl
+                          ? 'Editar firma'
+                          : 'Capturar firma'
+                    }}
                   </v-btn>
 
                 </div>
 
-                <canvas
-                    ref="canvasFirma"
-                    class="firma-canvas"
-                />
+              </v-window-item>
 
-              </div>
+            </v-window>
 
-            </v-window-item>
+          </v-card-text>
 
-          </v-window>
+          <v-divider />
 
-        </v-card-text>
+          <!-- ========================================================
+               ACCIONES
+          ========================================================= -->
 
-        <v-divider />
+          <v-card-actions class="modal-actions">
 
-        <v-card-actions class="modal-actions">
+            <!-- PASOS 1 / 2 -->
+            <template v-if="paso < 3">
 
-          <v-btn
-              variant="text"
-              class="text-none"
-              :disabled="paso === 1 || loading"
-              @click="pasoAnterior"
-          >
-            Atrás
-          </v-btn>
+              <v-btn
+                  v-if="paso > 1"
+                  variant="text"
+                  class="text-none"
+                  :disabled="loading"
+                  @click="pasoAnterior"
+              >
+                Atrás
+              </v-btn>
 
-          <v-spacer />
+              <v-spacer />
 
-          <v-btn
-              v-if="paso < 3"
-              color="primary"
-              variant="flat"
-              rounded="xl"
-              class="text-none font-weight-bold"
-              append-icon="mdi-arrow-right"
-              @click="siguientePaso"
-          >
-            Siguiente
-          </v-btn>
+              <v-btn
+                  color="primary"
+                  variant="flat"
+                  rounded="xl"
+                  class="text-none font-weight-bold"
+                  append-icon="mdi-arrow-right"
+                  @click="siguientePaso"
+              >
+                Siguiente
+              </v-btn>
 
-          <v-btn
-              v-else
-              color="primary"
-              variant="flat"
-              rounded="xl"
-              class="text-none font-weight-bold"
-              prepend-icon="mdi-content-save-outline"
-              :loading="loading"
-              @click="guardarPrecalificacion"
-          >
-            Guardar precalificación
-          </v-btn>
+            </template>
 
-        </v-card-actions>
+            <!-- PASO FINAL -->
+            <div
+                v-else
+                class="final-actions"
+            >
+
+              <!-- 1 -->
+              <v-btn
+                  color="warning"
+                  variant="flat"
+                  rounded="xl"
+                  class="text-none font-weight-bold final-action-btn sin-firma-btn"
+                  prepend-icon="mdi-file-document-outline"
+                  :loading="loading"
+                  :disabled="loading"
+                  @click="guardarPrecalificacion('PENDIENTE_FIRMA')"
+              >
+                Registrar sin firma
+              </v-btn>
+
+              <!-- 2 -->
+              <v-btn
+                  color="primary"
+                  variant="flat"
+                  rounded="xl"
+                  class="text-none font-weight-bold final-action-btn"
+                  prepend-icon="mdi-signature-freehand"
+                  :loading="loading"
+                  :disabled="loading"
+                  @click="guardarPrecalificacion('FIRMADA')"
+              >
+                Registrar con firma
+              </v-btn>
+
+              <!-- 3 -->
+              <v-btn
+                  variant="text"
+                  rounded="xl"
+                  class="text-none final-action-btn atras-final-btn"
+                  :disabled="loading"
+                  prepend-icon="mdi-arrow-left"
+                  @click="pasoAnterior"
+              >
+                Atrás
+              </v-btn>
+
+            </div>
+
+          </v-card-actions>
+
+        </template>
 
       </v-card>
-
     </v-dialog>
 
   </div>
@@ -1512,6 +1797,20 @@ const signaturePad =
         null
     )
 
+/*
+ * Firma confirmada.
+ *
+ * Guardamos el DataURL porque al cerrar
+ * el modo pantalla completa el canvas deja
+ * de existir temporalmente.
+ */
+const firmaDataUrl =
+    ref<string>('')
+
+/*
+ * true:
+ * todo el modal se convierte en zona de firma.
+ */
 const firmaExpandida =
     ref(false)
 
@@ -1546,12 +1845,6 @@ const carritoIdActual =
 
 const precalificaciones =
     computed<any[]>(() => {
-
-      /*
-       * En tu respuesta real viene:
-       *
-       * cliente.precalificacions[]
-       */
 
       return Array.isArray(
           props.cliente
@@ -1989,6 +2282,9 @@ function resetForm() {
 
   destruirFirma()
 
+  firmaDataUrl.value =
+      ''
+
   firmaExpandida.value =
       false
 
@@ -2119,6 +2415,9 @@ function cerrarDialog() {
 
   destruirFirma()
 
+  firmaDataUrl.value =
+      ''
+
   firmaExpandida.value =
       false
 }
@@ -2144,16 +2443,6 @@ function siguientePaso() {
   ) {
     paso.value++
   }
-
-  if (
-      paso.value === 3
-  ) {
-
-    nextTick(
-        () =>
-            iniciarFirma()
-    )
-  }
 }
 
 function pasoAnterior() {
@@ -2171,29 +2460,46 @@ function pasoAnterior() {
 |--------------------------------------------------------------------------
 */
 
-function expandirFirma() {
+/*
+ * Abre el modal completo como
+ * espacio para firmar.
+ */
+async function abrirCapturaFirma() {
 
-  if (
-      mobile.value &&
-      !firmaExpandida.value
-  ) {
+  firmaExpandida.value =
+      true
 
-    firmaExpandida.value =
-        true
+  await nextTick()
 
-    nextTick(
-        () =>
-            iniciarFirma()
-    )
-  }
+  iniciarFirma()
 }
 
+/*
+ * Inicializa SignaturePad.
+ */
 function iniciarFirma() {
 
   if (
       !canvasFirma.value
   ) {
     return
+  }
+
+  /*
+   * Eliminar instancia anterior.
+   */
+  if (
+      signaturePad.value
+  ) {
+
+    try {
+      signaturePad.value.off()
+    } catch (e) {
+      // nada
+    }
+
+    signaturePad.value =
+        null
   }
 
   const canvas =
@@ -2210,22 +2516,55 @@ function iniciarFirma() {
       canvas
           .getBoundingClientRect()
 
+  /*
+   * La transición del dialog puede provocar
+   * temporalmente ancho/alto = 0.
+   */
+  if (
+      rect.width <= 0 ||
+      rect.height <= 0
+  ) {
+
+    setTimeout(
+        () => {
+          iniciarFirma()
+        },
+        80
+    )
+
+    return
+  }
+
   canvas.width =
-      rect.width *
-      ratio
-
-  canvas.height =
-      rect.height *
-      ratio
-
-  canvas
-      .getContext(
-          '2d'
-      )
-      ?.scale(
-          ratio,
+      Math.floor(
+          rect.width *
           ratio
       )
+
+  canvas.height =
+      Math.floor(
+          rect.height *
+          ratio
+      )
+
+  const context =
+      canvas.getContext(
+          '2d'
+      )
+
+  if (
+      context
+  ) {
+
+    context.setTransform(
+        ratio,
+        0,
+        0,
+        ratio,
+        0,
+        0
+    )
+  }
 
   signaturePad.value =
       new SignaturePad(
@@ -2233,17 +2572,105 @@ function iniciarFirma() {
           {
             backgroundColor:
                 'rgb(255,255,255)',
+
+            minWidth:
+                0.8,
+
+            maxWidth:
+                2.5,
           }
       )
+
+  /*
+   * Si ya existía firma, cargarla.
+   */
+  if (
+      firmaDataUrl.value
+  ) {
+
+    signaturePad.value
+        .fromDataURL(
+            firmaDataUrl.value
+        )
+        .catch(
+            () => {
+              // nada
+            }
+        )
+  }
 }
 
+/*
+ * Limpiar canvas actual.
+ */
 function limpiarFirma() {
 
   signaturePad.value
       ?.clear()
 }
 
+/*
+ * Confirmar firma.
+ */
+function confirmarFirma() {
+
+  if (
+      !signaturePad.value ||
+      signaturePad.value.isEmpty()
+  ) {
+
+    ui.notify(
+        'El cliente debe realizar la firma antes de continuar',
+        'error'
+    )
+
+    return
+  }
+
+  firmaDataUrl.value =
+      signaturePad.value
+          .toDataURL(
+              'image/png'
+          )
+
+  firmaExpandida.value =
+      false
+
+  destruirFirma()
+
+  ui.notify(
+      'Firma capturada correctamente',
+      'success'
+  )
+}
+
+/*
+ * Cancelar no elimina la firma previamente
+ * confirmada.
+ */
+function cancelarCapturaFirma() {
+
+  firmaExpandida.value =
+      false
+
+  destruirFirma()
+}
+
+/*
+ * Destruir SignaturePad.
+ */
 function destruirFirma() {
+
+  if (
+      signaturePad.value
+  ) {
+
+    try {
+      signaturePad.value.off()
+    } catch (e) {
+      // nada
+    }
+  }
 
   signaturePad.value =
       null
@@ -2255,8 +2682,15 @@ function destruirFirma() {
 |--------------------------------------------------------------------------
 */
 
-async function guardarPrecalificacion() {
+async function guardarPrecalificacion(
+    tipo:
+        | 'FIRMADA'
+        | 'PENDIENTE_FIRMA'
+) {
 
+  /*
+   * Siempre requiere términos.
+   */
   if (
       !form.value
           .terminos_condiciones
@@ -2270,6 +2704,9 @@ async function guardarPrecalificacion() {
     return
   }
 
+  /*
+   * Siempre requiere autorización.
+   */
   if (
       !form.value
           .consulta_buro_credito
@@ -2283,14 +2720,17 @@ async function guardarPrecalificacion() {
     return
   }
 
+  /*
+   * Solo Registrar CON FIRMA
+   * requiere firma capturada.
+   */
   if (
-      !signaturePad.value ||
-      signaturePad.value
-          .isEmpty()
+      tipo === 'FIRMADA' &&
+      !firmaDataUrl.value
   ) {
 
     ui.notify(
-        'El cliente debe firmar la precalificación',
+        'Debes capturar la firma del cliente antes de registrar con firma',
         'error'
     )
 
@@ -2305,6 +2745,9 @@ async function guardarPrecalificacion() {
     const data =
         new FormData()
 
+    /*
+     * Campos del formulario.
+     */
     Object
         .keys(
             form.value
@@ -2313,6 +2756,46 @@ async function guardarPrecalificacion() {
             (
                 key: any
             ) => {
+
+              /*
+               * Si se registra sin firma,
+               * enviamos sdc_sin_firma = 1.
+               */
+              if (
+                  key ===
+                  'sdc_sin_firma'
+              ) {
+
+                data.append(
+                    key,
+                    tipo ===
+                    'PENDIENTE_FIRMA'
+                        ? '1'
+                        : form.value[key]
+                            ? '1'
+                            : '0'
+                )
+
+                return
+              }
+
+              /*
+               * Booleanos convertidos a 1/0.
+               */
+              if (
+                  typeof form.value[key]
+                  === 'boolean'
+              ) {
+
+                data.append(
+                    key,
+                    form.value[key]
+                        ? '1'
+                        : '0'
+                )
+
+                return
+              }
 
               data.append(
                   key,
@@ -2352,13 +2835,31 @@ async function guardarPrecalificacion() {
         )
     )
 
+    /*
+     * No cambiamos los nombres que
+     * espera el backend.
+     */
     data.append(
-        'firma',
-        signaturePad.value
-            .toDataURL(
-                'image/png'
-            )
+        'tipo',
+        String(
+            tipo
+        )
     )
+
+    /*
+     * Firma solamente cuando se
+     * registra CON FIRMA.
+     */
+    if (
+        tipo === 'FIRMADA' &&
+        firmaDataUrl.value
+    ) {
+
+      data.append(
+          'firma',
+          firmaDataUrl.value
+      )
+    }
 
     const archivo =
         Array.isArray(
@@ -2385,7 +2886,9 @@ async function guardarPrecalificacion() {
         )
 
     ui.notify(
-        'Precalificación creada correctamente',
+        tipo === 'FIRMADA'
+            ? 'Precalificación registrada con firma correctamente'
+            : 'Precalificación registrada sin firma correctamente',
         'success'
     )
 
@@ -2393,6 +2896,12 @@ async function guardarPrecalificacion() {
         false
 
     destruirFirma()
+
+    firmaDataUrl.value =
+        ''
+
+    firmaExpandida.value =
+        false
 
     emit(
         'actualizado'
@@ -4202,19 +4711,31 @@ defineExpose({
 }
 
 /* ================================================================
-   FIRMA
+   FIRMA - SELECTOR
 ================================================================ */
 
-.firma-box {
-  padding: 14px;
+.firma-capture-card {
+  display: grid;
+
+  grid-template-columns:
+      52px
+      minmax(
+          0,
+          1fr
+      )
+      auto;
+
+  align-items: center;
+
+  gap: 14px;
+
+  margin-top: 14px;
+
+  padding:
+      16px
+      18px;
 
   border-radius: 18px;
-
-  background:
-      rgba(
-          var(--v-theme-surface-variant),
-          .18
-      );
 
   border:
       1px solid
@@ -4222,27 +4743,172 @@ defineExpose({
           var(--v-border-color),
           var(--v-border-opacity)
       );
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .045
+      );
+
+  transition:
+      border-color
+      .18s
+      ease,
+      background
+      .18s
+      ease;
 }
 
-.firma-head {
-  display: flex;
+.firma-capture-card.capturada {
+  border-color:
+      rgba(
+          var(--v-theme-success),
+          .25
+      );
 
-  align-items: center;
-
-  justify-content:
-      space-between;
-
-  gap: 14px;
-
-  margin-bottom: 10px;
+  background:
+      rgba(
+          var(--v-theme-success),
+          .055
+      );
 }
 
-.firma-title {
-  font-size: 13px;
+.firma-capture-icon {
+  width: 52px;
+  height: 52px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 15px;
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .10
+      );
+}
+
+.firma-capture-card.capturada
+.firma-capture-icon {
+  color:
+      rgb(
+          var(--v-theme-success)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-success),
+          .11
+      );
+}
+
+.firma-capture-info {
+  min-width: 0;
+}
+
+.firma-capture-title {
+  font-size: 14px;
+
   font-weight: 900;
 }
 
-.firma-subtitle {
+.firma-capture-subtitle {
+  margin-top: 3px;
+
+  font-size: 10px;
+
+  line-height: 1.4;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .52
+      );
+}
+
+.firma-capture-btn {
+  flex:
+      0
+      0
+      auto;
+}
+
+/* ================================================================
+   MODO FIRMA
+================================================================ */
+
+.signature-mode {
+  height:
+      min(
+          760px,
+          calc(
+              100vh -
+              40px
+          )
+      );
+
+  min-height: 560px;
+
+  display: flex;
+
+  flex-direction: column;
+
+  overflow: hidden;
+
+  background:
+      rgb(
+          var(--v-theme-surface)
+      );
+}
+
+.signature-mode-header {
+  flex:
+      0
+      0
+      auto;
+
+  display: flex;
+
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 16px;
+
+  padding:
+      17px
+      20px;
+}
+
+.signature-mode-kicker {
+  font-size: 9px;
+
+  font-weight: 800;
+
+  text-transform: uppercase;
+
+  letter-spacing: .07em;
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+}
+
+.signature-mode-title {
+  margin-top: 2px;
+
+  font-size: 20px;
+
+  font-weight: 900;
+}
+
+.signature-mode-client {
   margin-top: 2px;
 
   font-size: 10px;
@@ -4254,24 +4920,138 @@ defineExpose({
       );
 }
 
-.firma-canvas {
-  width: 100%;
-  height: 220px;
+.signature-mode-info {
+  flex:
+      0
+      0
+      auto;
 
+  display: flex;
+
+  align-items: center;
+
+  gap: 8px;
+
+  margin:
+      14px
+      18px
+      0;
+
+  padding:
+      10px
+      12px;
+
+  border-radius: 12px;
+
+  font-size: 10px;
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .07
+      );
+}
+
+.signature-mode-canvas-wrap {
+  flex: 1;
+
+  min-height: 0;
+
+  padding:
+      14px
+      18px;
+
+  display: flex;
+}
+
+.signature-mode-canvas {
   display: block;
 
-  background: white;
+  width: 100%;
+  height: 100%;
 
-  border-radius: 14px;
+  min-height: 340px;
+
+  flex: 1;
+
+  border-radius: 16px;
+
+  background: #fff;
 
   border:
-      1px dashed
+      2px dashed
       rgba(
-          var(--v-theme-on-surface),
-          .2
+          var(--v-theme-primary),
+          .20
       );
 
   touch-action: none;
+
+  cursor: crosshair;
+}
+
+.signature-mode-actions {
+  flex:
+      0
+      0
+      auto;
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 8px;
+
+  padding:
+      13px
+      18px;
+
+  border-top:
+      1px solid
+      rgba(
+          var(--v-border-color),
+          var(--v-border-opacity)
+      );
+
+  background:
+      rgb(
+          var(--v-theme-surface)
+      );
+}
+
+/* ================================================================
+   ACCIONES PASO FINAL
+================================================================ */
+
+.final-actions {
+  width: 100%;
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: flex-end;
+
+  gap: 9px;
+}
+
+.final-action-btn {
+  flex:
+      0
+      0
+      auto;
+}
+
+.sin-firma-btn {
+  color:
+      rgb(
+          var(--v-theme-on-warning)
+      ) !important;
 }
 
 /* ================================================================
@@ -4482,7 +5262,9 @@ max-width: 600px
     max-width: 48%;
   }
 
-  /* DETALLE MODAL */
+  /* ==============================================================
+     DETALLE MODAL MOBILE
+  =============================================================== */
 
   .detalle-modal-card {
     border-radius:
@@ -4581,7 +5363,18 @@ max-width: 600px
         flex-end;
   }
 
-  /* NUEVA */
+  /* ==============================================================
+     NUEVA PRECALIFICACIÓN
+  =============================================================== */
+
+  .modal-card {
+    height: 100dvh;
+
+    max-height: 100dvh;
+
+    border-radius:
+        0 !important;
+  }
 
   .modal-header {
     padding:
@@ -4597,7 +5390,13 @@ max-width: 600px
   .modal-actions {
     padding:
         12px
-        16px;
+        16px
+        max(
+            12px,
+            env(
+                safe-area-inset-bottom
+            )
+        );
   }
 
   .steps-bar {
@@ -4624,33 +5423,180 @@ max-width: 600px
     height: 25px;
   }
 
-  .firma-canvas {
-    height: 260px;
+  /* ==============================================================
+     CAPTURAR FIRMA
+  =============================================================== */
+
+  .firma-capture-card {
+    grid-template-columns:
+        44px
+        minmax(
+            0,
+            1fr
+        );
+
+    gap: 11px;
+
+    padding: 14px;
   }
 
-  .firma-box.expandida {
-    position: fixed;
+  .firma-capture-icon {
+    width: 44px;
+    height: 44px;
 
-    inset: 0;
+    border-radius: 13px;
+  }
 
-    z-index: 9999;
+  .firma-capture-title {
+    font-size: 13px;
+  }
+
+  .firma-capture-subtitle {
+    font-size: 9px;
+  }
+
+  .firma-capture-btn {
+    grid-column:
+        1 / -1;
+
+    width: 100%;
+  }
+
+  /* ==============================================================
+     BOTONES FINALES MOBILE
+
+     ORDEN:
+     1 SIN FIRMA
+     2 CON FIRMA
+     3 ATRÁS
+  =============================================================== */
+
+  .final-actions {
+    width: 100%;
 
     display: flex;
 
     flex-direction: column;
 
-    padding: 18px;
+    align-items: stretch;
 
-    border-radius: 0;
-
-    background: white;
+    gap: 8px;
   }
 
-  .firma-box.expandida
-  .firma-canvas {
-    flex: 1;
+  .final-action-btn {
+    width: 100%;
 
-    height: auto;
+    min-height: 44px;
+
+    margin:
+        0 !important;
+  }
+
+  .sin-firma-btn {
+    order: 1;
+  }
+
+  .final-actions
+  .v-btn:nth-child(2) {
+    order: 2;
+  }
+
+  .atras-final-btn {
+    order: 3;
+
+    margin-top:
+        2px !important;
+  }
+
+  /* ==============================================================
+     FIRMA FULL SCREEN MOBILE
+  =============================================================== */
+
+  .signature-mode {
+    width: 100%;
+
+    height: 100dvh;
+
+    min-height: 100dvh;
+
+    border-radius: 0;
+  }
+
+  .signature-mode-header {
+    padding:
+        13px
+        15px;
+  }
+
+  .signature-mode-title {
+    font-size: 18px;
+  }
+
+  .signature-mode-info {
+    margin:
+        10px
+        12px
+        0;
+
+    padding:
+        9px
+        10px;
+
+    font-size: 9px;
+  }
+
+  .signature-mode-canvas-wrap {
+    padding:
+        10px
+        12px;
+  }
+
+  .signature-mode-canvas {
+    width: 100%;
+
+    height: 100%;
+
+    min-height: 0;
+
+    border-radius: 12px;
+  }
+
+  .signature-mode-actions {
+    display: grid;
+
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(
+                0,
+                1fr
+            )
+        );
+
+    padding:
+        10px
+        12px
+        max(
+            10px,
+            env(
+                safe-area-inset-bottom
+            )
+        );
+  }
+
+  .signature-spacer {
+    display: none;
+  }
+
+  .signature-mode-actions
+  .v-btn {
+    width: 100%;
+  }
+
+  .signature-mode-actions
+  .v-btn:last-child {
+    grid-column:
+        1 / -1;
   }
 }
 
@@ -4688,6 +5634,16 @@ max-width: 380px
 
   .limite-vinculado-subtitle {
     font-size: 9px;
+  }
+
+  .signature-mode-actions {
+    grid-template-columns:
+        1fr;
+  }
+
+  .signature-mode-actions
+  .v-btn:last-child {
+    grid-column: auto;
   }
 }
 

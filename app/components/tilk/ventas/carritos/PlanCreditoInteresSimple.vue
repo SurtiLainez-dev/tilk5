@@ -69,7 +69,7 @@
         <span>Tasa anual</span>
 
         <strong>
-          {{ moneyPercent(tasaInteresAnual) }}%
+          --
         </strong>
       </div>
     </div>
