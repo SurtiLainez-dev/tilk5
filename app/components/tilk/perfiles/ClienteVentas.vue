@@ -35,13 +35,13 @@
             </strong>
 
             <v-chip
-                :color="estadoColor(venta.estado)"
+                :color="estadoVentaColor(venta)"
                 variant="tonal"
                 size="small"
-                :prepend-icon="estadoIcon(venta.estado)"
+                :prepend-icon="estadoVentaIcon(venta)"
                 class="estado-chip"
             >
-              {{ estadoTexto(venta.estado) }}
+              {{ estadoVentaTexto(venta) }}
             </v-chip>
           </div>
 
@@ -66,15 +66,34 @@
             <div class="venta-dato venta-dato--estado">
               <span>Estado</span>
               <strong>
-                {{ estadoTexto(venta.estado) }}
+                {{ estadoVentaTexto(venta) }}
               </strong>
             </div>
           </div>
         </div>
 
         <div class="venta-actions">
+          <v-tooltip text="Actualizar Contrato" location="top">
+            <template #activator="{ props: tooltipProps }">
+              <v-btn
+                  v-bind="tooltipProps"
+                  icon
+                  variant="text"
+                  color="primary"
+                  size="large"
+                  v-if="venta.revisado_ventas === 1"
+                  @click.stop="abrirContrato(venta)"
+              >
+                <v-icon
+                    icon="mdi-upload"
+                    size="25"
+                />
+              </v-btn>
+            </template>
+          </v-tooltip>
+
           <v-tooltip
-              :text="Number(venta.estado) === 4 ? 'Ir al papeleo' : 'Ver cuenta'"
+              :text="Number(venta.revisado_ventas) === 0 ? 'Ir al papeleo' : 'Ver cuenta'"
               location="top"
           >
             <template #activator="{ props: tooltipProps }">
@@ -87,7 +106,7 @@
                   @click="abrirVenta($event, venta)"
               >
                 <v-icon
-                    :icon="Number(venta.estado) === 4 ? 'mdi-file-sign' : 'mdi-arrow-right'"
+                    :icon="Number(venta.revisado_ventas) === 0 ? 'mdi-file-sign' : 'mdi-arrow-right'"
                     size="25"
                 />
               </v-btn>
@@ -112,11 +131,18 @@
       <span>Este cliente todavía no tiene cuentas asociadas.</span>
     </div>
   </section>
+
+  <ContratoVentaModal
+      v-model="modalContrato"
+      :venta-cod="ventaContratoCod"
+      @guardado="contratoGuardado"
+  />
 </template>
 
 <script setup lang="ts">
 import { useGoInOrNew } from "~/composables/useGoInOrNew"
 import { useUiStore } from "~/store/ui"
+import ContratoVentaModal from "~/components/tilk/perfiles/ventas/ContratoVentaModal.vue";
 
 const { goInOrNew } = useGoInOrNew()
 const useUi = useUiStore()
@@ -126,9 +152,14 @@ type VentaCliente = {
   cod: string
   total: number | string
   saldo_actual: number | string
-  estado: number
+  estado: number,
+  is_aceptado: number
+  revisado_ventas: number
+  is_facturado: number
 }
+const modalContrato = ref(false)
 
+const ventaContratoCod = ref("")
 const props = withDefaults(
     defineProps<{
       ventas?: VentaCliente[]
@@ -139,7 +170,131 @@ const props = withDefaults(
 )
 
 const ventas = computed(() => props.ventas || [])
+const estadoVentaTexto = (venta: VentaCliente) => {
+  // 1. Ventas todavía no ha revisado/documentado la venta
+  if (Number(venta.revisado_ventas) === 0) {
+    return "Pendiente papeleo"
+  }
 
+  // 2. Ya fue revisada por ventas, pero facturación no la ha facturado
+  if (Number(venta.is_facturado) === 0) {
+    return "Pendiente de facturar"
+  }
+
+  // 3. Ya fue facturada, pero todavía no se ha realizado
+  //    la salida física del inventario
+  if (Number(venta.is_aceptado) === 0) {
+    return "Pendiente salida inventario"
+  }
+
+  // 4. Flujo terminado: mostrar estado de la cuenta
+  switch (Number(venta.estado)) {
+    case 1:
+      return "Al día"
+
+    case 2:
+      return "En mora"
+
+    case 3:
+      return "Cancelada"
+
+    default:
+      return "Desconocido"
+  }
+}
+const abrirContrato = (
+    venta: any
+) => {
+
+  if (!venta?.cod) {
+
+    ui.notify(
+        "No se pudo identificar la venta.",
+        "error"
+    )
+
+    return
+  }
+
+  ventaContratoCod.value =
+      String(venta.cod)
+
+  modalContrato.value =
+      true
+}
+
+const contratoGuardado = async (
+    response: any
+) => {
+
+  modalContrato.value =
+      false
+
+  ui.notify(
+      response?.mensaje ??
+      "Contrato actualizado correctamente.",
+      "success"
+  )
+
+  /*
+   * Aquí puedes refrescar las ventas.
+   */
+}
+const estadoVentaColor = (venta: VentaCliente) => {
+  if (Number(venta.revisado_ventas) === 0) {
+    return "warning"
+  }
+
+  if (Number(venta.is_facturado) === 0) {
+    return "orange"
+  }
+
+  if (Number(venta.is_aceptado) === 0) {
+    return "info"
+  }
+
+  switch (Number(venta.estado)) {
+    case 1:
+      return "success"
+
+    case 2:
+      return "error"
+
+    case 3:
+      return "grey"
+
+    default:
+      return "grey"
+  }
+}
+
+const estadoVentaIcon = (venta: VentaCliente) => {
+  if (Number(venta.revisado_ventas) === 0) {
+    return "mdi-file-sign"
+  }
+
+  if (Number(venta.is_facturado) === 0) {
+    return "mdi-file-clock-outline"
+  }
+
+  if (Number(venta.is_aceptado) === 0) {
+    return "mdi-package-variant-closed-clock"
+  }
+
+  switch (Number(venta.estado)) {
+    case 1:
+      return "mdi-check-circle-outline"
+
+    case 2:
+      return "mdi-alert-circle-outline"
+
+    case 3:
+      return "mdi-check-decagram-outline"
+
+    default:
+      return "mdi-help-circle-outline"
+  }
+}
 const moneda = (valor: number | string | null | undefined) => {
   return new Intl.NumberFormat("es-HN", {
     style: "currency",
@@ -160,7 +315,9 @@ const estadoTexto = (estado: number) => {
       return "Cancelada"
 
     case 4:
-      return "Pendiente de papeleo"
+      return "Pendiente de facturar"
+    case 5:
+      return  "Rec"
 
     default:
       return "Desconocido"
@@ -228,17 +385,20 @@ const abrirVenta = async (event: MouseEvent, venta: VentaCliente) => {
   const identificador = venta.slug;
   const token = await useUi.solicitarTokenDocumento()
 
-  const path = Number(venta.estado) === 4
+  const pendientePapeleo = Number(venta.revisado_ventas) === 0
+
+  const path = pendientePapeleo
       ? `/apps/tilk/ventas/${identificador}/revision_documentacion?token=${token}`
       : `/apps/tilk/ventas/${identificador}`
 
   goInOrNew(event, {
     appKey: "tilk",
     path,
-    title: Number(venta.estado) === 4
+    title: pendientePapeleo
         ? `Documentación ${venta.cod}`
         : `Cuenta ${venta.cod}`,
-    icon: Number(venta.estado) === 4
+
+    icon: pendientePapeleo
         ? "mdi-file-sign"
         : "mdi-credit-card-outline",
     forceNew: true,

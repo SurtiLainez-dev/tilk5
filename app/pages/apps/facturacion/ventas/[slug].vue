@@ -1,16 +1,24 @@
 <template>
   <div class="facturacion-page">
+
     <template v-if="venta">
+
+      <!-- ============================================================
+           HERO
+      ============================================================= -->
       <section class="venta-hero">
+
         <div class="hero-main">
+
           <div class="hero-icon">
             <v-icon
-                icon="mdi-receipt-text-check-outline"
+                :icon="estadoProcesoIcon"
                 size="32"
             />
           </div>
 
           <div class="hero-info">
+
             <span class="hero-kicker">
               REVISIÓN DE FACTURACIÓN
             </span>
@@ -20,6 +28,7 @@
             </h1>
 
             <div class="hero-cliente">
+
               <strong>
                 {{ nombreCliente }}
               </strong>
@@ -27,22 +36,33 @@
               <span v-if="venta.cliente?.identidad">
                 · {{ venta.cliente.identidad }}
               </span>
+
             </div>
+
           </div>
+
         </div>
 
+        <!-- ========================================================
+             ESTADO GENERAL
+        ========================================================= -->
         <v-chip
-            color="warning"
+            :color="estadoProcesoColor"
             variant="tonal"
             size="large"
-            prepend-icon="mdi-clock-outline"
+            :prepend-icon="estadoProcesoIcon"
         >
-          Pendiente de facturar
+          {{ estadoProcesoTexto }}
         </v-chip>
 
+        <!-- ========================================================
+             RESUMEN SUPERIOR
+        ========================================================= -->
         <div class="hero-resumen">
+
           <div class="hero-dato">
             <span>Total</span>
+
             <strong class="primary-text">
               {{ moneda(venta.total) }}
             </strong>
@@ -50,6 +70,7 @@
 
           <div class="hero-dato">
             <span>Tipo</span>
+
             <strong>
               {{ venta.tipo_venta === 1 ? "Contado" : "Crédito" }}
             </strong>
@@ -57,6 +78,7 @@
 
           <div class="hero-dato">
             <span>Sucursal</span>
+
             <strong>
               {{ venta.sucursal?.nombre || "No definida" }}
             </strong>
@@ -64,6 +86,7 @@
 
           <div class="hero-dato">
             <span>Vendedor</span>
+
             <strong>
               {{ nombreVendedor }}
             </strong>
@@ -71,18 +94,226 @@
 
           <div class="hero-dato">
             <span>Fecha</span>
+
             <strong>
               {{ fechaBonita(venta.created_at) }}
             </strong>
           </div>
+
+          <!-- ======================================================
+               NUEVOS ESTADOS
+          ======================================================= -->
+
+          <div class="hero-dato">
+
+            <span>Revisión ventas</span>
+
+            <strong
+                :class="
+                  ventaRevisada
+                    ? 'estado-completo'
+                    : 'estado-pendiente'
+                "
+            >
+              {{
+                ventaRevisada
+                    ? "Revisada"
+                    : "Pendiente"
+              }}
+            </strong>
+
+          </div>
+
+          <div class="hero-dato">
+
+            <span>Salida inventario</span>
+
+            <strong
+                :class="
+                  salidaInventarioRealizada
+                    ? 'estado-completo'
+                    : 'estado-pendiente'
+                "
+            >
+              {{
+                salidaInventarioRealizada
+                    ? "Realizada"
+                    : "Pendiente"
+              }}
+            </strong>
+
+          </div>
+
+          <div class="hero-dato">
+
+            <span>Facturación</span>
+
+            <strong
+                :class="
+                  ventaFacturada
+                    ? 'estado-completo'
+                    : 'estado-pendiente'
+                "
+            >
+              {{
+                ventaFacturada
+                    ? "Facturada"
+                    : "Pendiente"
+              }}
+            </strong>
+
+          </div>
+
         </div>
+
+        <!-- ========================================================
+             ACCIÓN ACTUAL
+        ========================================================= -->
+        <div
+            v-if="
+              puedeHacerSalidaInventario ||
+              puedeFacturar ||
+              ventaFacturada
+            "
+            class="proceso-action"
+        >
+
+          <!-- ======================================================
+               SALIDA DE INVENTARIO
+          ======================================================= -->
+          <template v-if="puedeHacerSalidaInventario">
+
+            <div class="proceso-action-info">
+
+              <div class="proceso-action-icon proceso-action-icon--inventario">
+                <v-icon
+                    icon="mdi-package-variant-minus"
+                    size="27"
+                />
+              </div>
+
+              <div>
+
+                <span class="proceso-action-kicker">
+                  SIGUIENTE PASO
+                </span>
+
+                <strong>
+                  Realizar salida de inventario
+                </strong>
+
+                <small>
+                  La venta ya fue revisada por Ventas.
+                  Verifica los artículos, series, stock y regalías
+                  antes de realizar la salida.
+                </small>
+
+              </div>
+
+            </div>
+
+            <v-btn
+                color="primary"
+                variant="flat"
+                size="large"
+                prepend-icon="mdi-package-variant-minus"
+                @click="abrirSalidaInventario"
+            >
+              Salida de inventario
+            </v-btn>
+
+          </template>
+
+          <!-- ======================================================
+               FACTURAR
+          ======================================================= -->
+          <template v-else-if="puedeFacturar">
+
+            <div class="proceso-action-info">
+
+              <div class="proceso-action-icon proceso-action-icon--facturar">
+                <v-icon
+                    icon="mdi-receipt-text-check-outline"
+                    size="27"
+                />
+              </div>
+
+              <div>
+
+                <span class="proceso-action-kicker">
+                  SIGUIENTE PASO
+                </span>
+
+                <strong>
+                  Venta lista para facturar
+                </strong>
+
+                <small>
+                  La salida de inventario ya fue realizada.
+                  Puedes continuar con la facturación de la venta.
+                </small>
+
+              </div>
+
+            </div>
+
+            <v-btn
+                color="success"
+                variant="flat"
+                size="large"
+                prepend-icon="mdi-receipt-text-check-outline"
+                @click="facturarVenta"
+            >
+              Facturar
+            </v-btn>
+
+          </template>
+
+          <!-- ======================================================
+               PROCESO TERMINADO
+          ======================================================= -->
+          <template v-else-if="ventaFacturada">
+
+            <div class="proceso-completado">
+
+              <div class="proceso-completado-icon">
+                <v-icon
+                    icon="mdi-check-decagram-outline"
+                    size="28"
+                />
+              </div>
+
+              <div>
+
+                <strong>
+                  Venta facturada
+                </strong>
+
+                <span>
+                  La salida de inventario y la facturación
+                  fueron completadas correctamente.
+                </span>
+
+              </div>
+
+            </div>
+
+          </template>
+
+        </div>
+
       </section>
+
+      <!-- ============================================================
+           PANELES
+      ============================================================= -->
 
       <v-expansion-panels
           v-model="paneles"
           multiple
           class="facturacion-panels"
       >
+
         <!-- ============================================================
              ARTICULOS
         ============================================================= -->
@@ -91,13 +322,17 @@
             value="articulos"
             rounded="xl"
         >
+
           <v-expansion-panel-title>
+
             <div class="panel-title">
+
               <div class="panel-number">
                 1
               </div>
 
               <div class="panel-title-info">
+
                 <strong>
                   Artículos de la venta
                 </strong>
@@ -105,6 +340,7 @@
                 <span>
                   Inventario, series y datos de los artículos.
                 </span>
+
               </div>
 
               <v-chip
@@ -115,30 +351,38 @@
               >
                 {{ articulos.length }}
               </v-chip>
+
             </div>
+
           </v-expansion-panel-title>
 
           <v-expansion-panel-text>
+
             <div
                 v-if="articulos.length"
                 class="articulos-lista"
             >
+
               <article
                   v-for="(item, index) in articulos"
                   :key="item.factura_contado_id"
                   class="articulo-card"
               >
+
                 <div class="articulo-head">
+
                   <div class="articulo-numero">
                     {{ index + 1 }}
                   </div>
 
                   <div class="articulo-identidad">
+
                     <strong>
                       {{ item.articulo?.nombre || "Artículo" }}
                     </strong>
 
                     <div class="articulo-sub">
+
                       <span v-if="item.articulo?.marca">
                         {{ item.articulo.marca }}
                       </span>
@@ -150,25 +394,35 @@
                       <span v-if="item.articulo?.codigo">
                         · {{ item.articulo.codigo }}
                       </span>
+
                     </div>
+
                   </div>
 
                   <div class="articulo-precio">
-                    <span>Precio</span>
+
+                    <span>
+                      Precio
+                    </span>
 
                     <strong>
                       {{ moneda(item.precio) }}
                     </strong>
+
                   </div>
+
                 </div>
 
                 <div class="articulo-datos">
+
                   <div class="dato-box stock-box">
+
                     <span>
                       Stock en sucursal
                     </span>
 
                     <div class="stock-value">
+
                       <v-icon
                           icon="mdi-package-variant-closed"
                           size="18"
@@ -188,10 +442,13 @@
                       <small>
                         disponibles
                       </small>
+
                     </div>
+
                   </div>
 
                   <div class="dato-box">
+
                     <span>
                       Cantidad venta
                     </span>
@@ -199,9 +456,11 @@
                     <strong>
                       {{ item.cantidad }}
                     </strong>
+
                   </div>
 
                   <div class="dato-box">
+
                     <span>
                       Serie fabricante
                     </span>
@@ -209,9 +468,11 @@
                     <strong>
                       {{ item.remision?.serie_fabricante || "No definida" }}
                     </strong>
+
                   </div>
 
                   <div class="dato-box">
+
                     <span>
                       Serie sistema
                     </span>
@@ -219,9 +480,11 @@
                     <strong>
                       {{ item.remision?.serie_sistema || "No definida" }}
                     </strong>
+
                   </div>
 
                   <div class="dato-box">
+
                     <span>
                       Color
                     </span>
@@ -229,8 +492,14 @@
                     <strong>
                       {{ item.remision?.color || "No definido" }}
                     </strong>
+
                   </div>
+
                 </div>
+
+                <!-- ==================================================
+                     MOTOCICLETA
+                =================================================== -->
 
                 <div
                     v-if="
@@ -239,13 +508,16 @@
                     "
                     class="moto-box"
                 >
+
                   <div class="moto-title">
+
                     <v-icon
                         icon="mdi-motorbike"
                         size="24"
                     />
 
                     <div>
+
                       <strong>
                         Datos de motocicleta
                       </strong>
@@ -253,15 +525,19 @@
                       <span>
                         Información vinculada a la remisión.
                       </span>
+
                     </div>
+
                   </div>
 
                   <div class="moto-grid">
+
                     <div
                         v-for="(valor, campo) in item.remision.motocicleta"
                         :key="campo"
                         class="moto-dato"
                     >
+
                       <span>
                         {{ nombreCampo(String(campo)) }}
                       </span>
@@ -269,9 +545,16 @@
                       <strong>
                         {{ valor ?? "No definido" }}
                       </strong>
+
                     </div>
+
                   </div>
+
                 </div>
+
+                <!-- ==================================================
+                     ALERTA STOCK
+                =================================================== -->
 
                 <v-alert
                     v-if="
@@ -284,15 +567,19 @@
                     rounded="lg"
                     class="mt-4"
                 >
-                  El stock disponible en esta sucursal es menor a la cantidad requerida.
+                  El stock disponible en esta sucursal es menor
+                  a la cantidad requerida.
                 </v-alert>
+
               </article>
+
             </div>
 
             <div
                 v-else
                 class="empty-state"
             >
+
               <v-icon
                   icon="mdi-package-variant"
                   size="38"
@@ -301,8 +588,11 @@
               <strong>
                 No hay artículos vinculados
               </strong>
+
             </div>
+
           </v-expansion-panel-text>
+
         </v-expansion-panel>
 
         <!-- ============================================================
@@ -313,13 +603,17 @@
             value="regalias"
             rounded="xl"
         >
+
           <v-expansion-panel-title>
+
             <div class="panel-title">
+
               <div class="panel-number">
                 2
               </div>
 
               <div class="panel-title-info">
+
                 <strong>
                   Regalías
                 </strong>
@@ -327,6 +621,7 @@
                 <span>
                   Artículos de cortesía vinculados a esta venta.
                 </span>
+
               </div>
 
               <v-chip
@@ -337,27 +632,35 @@
               >
                 {{ regalias.length }}
               </v-chip>
+
             </div>
+
           </v-expansion-panel-title>
 
           <v-expansion-panel-text>
+
             <div
                 v-if="regalias.length"
                 class="regalias-grid"
             >
+
               <article
                   v-for="(regalia, index) in regalias"
                   :key="regalia.id"
                   class="regalia-card"
               >
+
                 <div class="regalia-icon">
+
                   <v-icon
                       icon="mdi-gift-outline"
                       size="25"
                   />
+
                 </div>
 
                 <div class="regalia-info">
+
                   <span>
                     Regalía #{{ index + 1 }}
                   </span>
@@ -369,13 +672,18 @@
                   <small>
                     {{ regalia.articulo?.codigo || "Sin código" }}
                   </small>
+
                 </div>
 
+                <!-- Solo permitir quitar antes de la salida -->
                 <v-tooltip
+                    v-if="!salidaInventarioRealizada"
                     text="Quitar regalía"
                     location="top"
                 >
+
                   <template #activator="{ props }">
+
                     <v-btn
                         v-bind="props"
                         icon="mdi-delete-outline"
@@ -388,15 +696,20 @@
                         "
                         @click="eliminarRegalia(regalia)"
                     />
+
                   </template>
+
                 </v-tooltip>
+
               </article>
+
             </div>
 
             <div
                 v-else
                 class="empty-state compacto"
             >
+
               <v-icon
                   icon="mdi-gift-off-outline"
                   size="34"
@@ -409,8 +722,11 @@
               <span>
                 No hay artículos de cortesía pendientes de salida.
               </span>
+
             </div>
+
           </v-expansion-panel-text>
+
         </v-expansion-panel>
 
         <!-- ============================================================
@@ -421,13 +737,17 @@
             value="documentosVenta"
             rounded="xl"
         >
+
           <v-expansion-panel-title>
+
             <div class="panel-title">
+
               <div class="panel-number">
                 3
               </div>
 
               <div class="panel-title-info">
+
                 <strong>
                   Documentos de la venta
                 </strong>
@@ -435,6 +755,7 @@
                 <span>
                   Contrato y documentación cargada en el expediente.
                 </span>
+
               </div>
 
               <v-chip
@@ -445,20 +766,26 @@
               >
                 {{ documentosVenta.length }}
               </v-chip>
+
             </div>
+
           </v-expansion-panel-title>
 
           <v-expansion-panel-text>
+
             <div
                 v-if="documentosVenta.length"
                 class="documentos-grid"
             >
+
               <article
                   v-for="documento in documentosVenta"
                   :key="`${documento.tipo}-${documento.id}`"
                   class="documento-card"
               >
+
                 <div class="documento-icon">
+
                   <v-icon
                       :icon="
                         documento.tipo === 'CONTRATO'
@@ -467,9 +794,11 @@
                       "
                       size="26"
                   />
+
                 </div>
 
                 <div class="documento-info">
+
                   <strong>
                     {{ documento.nombre }}
                   </strong>
@@ -477,13 +806,16 @@
                   <span>
                     {{ fechaBonita(documento.created_at) }}
                   </span>
+
                 </div>
 
                 <v-tooltip
                     text="Ver documento"
                     location="top"
                 >
+
                   <template #activator="{ props }">
+
                     <v-btn
                         v-bind="props"
                         icon="mdi-eye-outline"
@@ -495,9 +827,13 @@
                         "
                         @click="handleOpenDocument(documento, 'venta')"
                     />
+
                   </template>
+
                 </v-tooltip>
+
               </article>
+
             </div>
 
             <v-alert
@@ -508,7 +844,9 @@
             >
               Esta venta todavía no tiene documentos cargados.
             </v-alert>
+
           </v-expansion-panel-text>
+
         </v-expansion-panel>
 
         <!-- ============================================================
@@ -519,13 +857,17 @@
             value="documentosCliente"
             rounded="xl"
         >
+
           <v-expansion-panel-title>
+
             <div class="panel-title">
+
               <div class="panel-number">
                 4
               </div>
 
               <div class="panel-title-info">
+
                 <strong>
                   Documentos del cliente
                 </strong>
@@ -533,6 +875,7 @@
                 <span>
                   Documentación disponible en el perfil del cliente.
                 </span>
+
               </div>
 
               <v-chip
@@ -543,14 +886,18 @@
               >
                 {{ documentosCliente.length }}
               </v-chip>
+
             </div>
+
           </v-expansion-panel-title>
 
           <v-expansion-panel-text>
+
             <div
                 v-if="documentosCliente.length"
                 class="perfil-documentos-lista"
             >
+
               <article
                   v-for="documento in documentosCliente"
                   :key="documento.id"
@@ -559,12 +906,14 @@
                     desactualizado: !documento.actual
                   }"
               >
+
                 <div
                     class="perfil-doc-icon"
                     :class="{
                       actual: documento.actual
                     }"
                 >
+
                   <v-icon
                       :icon="
                         documento.actual
@@ -573,9 +922,11 @@
                       "
                       size="23"
                   />
+
                 </div>
 
                 <div class="perfil-doc-info">
+
                   <strong>
                     {{ documento.detalle || "Documento" }}
                   </strong>
@@ -587,6 +938,7 @@
                           : "Documento desactualizado"
                     }}
                   </span>
+
                 </div>
 
                 <v-chip
@@ -609,7 +961,9 @@
                     text="Ver documento"
                     location="top"
                 >
+
                   <template #activator="{ props }">
+
                     <v-btn
                         v-bind="props"
                         icon="mdi-eye-outline"
@@ -621,15 +975,20 @@
                         "
                         @click="handleOpenDocument(documento, 'perfil')"
                     />
+
                   </template>
+
                 </v-tooltip>
+
               </article>
+
             </div>
 
             <div
                 v-else
                 class="empty-state compacto"
             >
+
               <v-icon
                   icon="mdi-file-document-remove-outline"
                   size="34"
@@ -638,8 +997,11 @@
               <strong>
                 El cliente no tiene documentos
               </strong>
+
             </div>
+
           </v-expansion-panel-text>
+
         </v-expansion-panel>
 
         <!-- ============================================================
@@ -650,13 +1012,17 @@
             value="resumen"
             rounded="xl"
         >
+
           <v-expansion-panel-title>
+
             <div class="panel-title">
+
               <div class="panel-number">
                 5
               </div>
 
               <div class="panel-title-info">
+
                 <strong>
                   Resumen para facturación
                 </strong>
@@ -664,13 +1030,19 @@
                 <span>
                   Verifica la información antes de continuar.
                 </span>
+
               </div>
+
             </div>
+
           </v-expansion-panel-title>
 
           <v-expansion-panel-text>
+
             <div class="resumen-grid">
+
               <div class="resumen-item">
+
                 <span>
                   Total venta
                 </span>
@@ -678,9 +1050,11 @@
                 <strong class="primary-text">
                   {{ moneda(venta.total) }}
                 </strong>
+
               </div>
 
               <div class="resumen-item">
+
                 <span>
                   Artículos
                 </span>
@@ -688,9 +1062,11 @@
                 <strong>
                   {{ articulos.length }}
                 </strong>
+
               </div>
 
               <div class="resumen-item">
+
                 <span>
                   Regalías
                 </span>
@@ -698,9 +1074,11 @@
                 <strong>
                   {{ regalias.length }}
                 </strong>
+
               </div>
 
               <div class="resumen-item">
+
                 <span>
                   Documentos venta
                 </span>
@@ -708,9 +1086,11 @@
                 <strong>
                   {{ documentosVenta.length }}
                 </strong>
+
               </div>
 
               <div class="resumen-item">
+
                 <span>
                   Documentos cliente
                 </span>
@@ -718,17 +1098,91 @@
                 <strong>
                   {{ documentosCliente.length }}
                 </strong>
+
               </div>
 
               <div class="resumen-item principal">
+
                 <span>
                   Estado
                 </span>
 
                 <strong>
-                  Pendiente de facturar
+                  {{ estadoProcesoTexto }}
                 </strong>
+
               </div>
+
+              <!-- ==================================================
+                   ESTADOS OPERATIVOS
+              =================================================== -->
+
+              <div class="resumen-item">
+
+                <span>
+                  Revisión ventas
+                </span>
+
+                <strong
+                    :class="
+                      ventaRevisada
+                        ? 'estado-completo'
+                        : 'estado-pendiente'
+                    "
+                >
+                  {{
+                    ventaRevisada
+                        ? "Completada"
+                        : "Pendiente"
+                  }}
+                </strong>
+
+              </div>
+
+              <div class="resumen-item">
+
+                <span>
+                  Salida inventario
+                </span>
+
+                <strong
+                    :class="
+                      salidaInventarioRealizada
+                        ? 'estado-completo'
+                        : 'estado-pendiente'
+                    "
+                >
+                  {{
+                    salidaInventarioRealizada
+                        ? "Completada"
+                        : "Pendiente"
+                  }}
+                </strong>
+
+              </div>
+
+              <div class="resumen-item">
+
+                <span>
+                  Facturación
+                </span>
+
+                <strong
+                    :class="
+                      ventaFacturada
+                        ? 'estado-completo'
+                        : 'estado-pendiente'
+                    "
+                >
+                  {{
+                    ventaFacturada
+                        ? "Completada"
+                        : "Pendiente"
+                  }}
+                </strong>
+
+              </div>
+
             </div>
 
             <v-divider class="my-5" />
@@ -739,7 +1193,8 @@
                 variant="tonal"
                 rounded="lg"
             >
-              Uno o más artículos no tienen stock suficiente en esta sucursal.
+              Uno o más artículos no tienen stock suficiente
+              en esta sucursal.
             </v-alert>
 
             <v-alert
@@ -748,17 +1203,27 @@
                 variant="tonal"
                 rounded="lg"
             >
-              Los artículos cuentan con stock suficiente según la información disponible.
+              Los artículos cuentan con stock suficiente
+              según la información disponible.
             </v-alert>
+
           </v-expansion-panel-text>
+
         </v-expansion-panel>
+
       </v-expansion-panels>
+
     </template>
+
+    <!-- ================================================================
+         LOADING
+    ================================================================= -->
 
     <div
         v-else
         class="loading-page"
     >
+
       <v-progress-circular
           indeterminate
           color="primary"
@@ -768,6 +1233,7 @@
       <span>
         Cargando información de la venta...
       </span>
+
     </div>
 
     <!-- ================================================================
@@ -779,11 +1245,14 @@
         fullscreen
         transition="dialog-bottom-transition"
     >
+
       <v-card>
+
         <v-toolbar
             density="comfortable"
             color="primary"
         >
+
           <v-toolbar-title>
             {{
               selectedDocument?.nombre ||
@@ -802,17 +1271,21 @@
               mdi-close
             </v-icon>
           </v-btn>
+
         </v-toolbar>
 
         <v-card-text class="pa-0 viewer-body">
+
           <iframe
               v-if="urlSelected"
               :src="urlSelected"
               class="viewer-frame"
           />
+
         </v-card-text>
 
         <v-card-actions class="pa-3 border-t">
+
           <v-spacer />
 
           <v-btn
@@ -822,369 +1295,1081 @@
           >
             Cerrar
           </v-btn>
+
         </v-card-actions>
+
       </v-card>
+
     </v-dialog>
+
   </div>
 </template>
 
 <script setup lang="ts">
+
 import {
   computed,
   onMounted,
   ref
 } from "vue"
 
-import { useRoute } from "vue-router"
-import { useUiStore } from "~/store/ui"
+import {
+  useRoute
+} from "vue-router"
 
-const { $api } = useNuxtApp()
+import {
+  useUiStore
+} from "~/store/ui"
 
-const route = useRoute()
-const ui = useUiStore()
+const {
+  $api
+} = useNuxtApp()
 
-const slug = String(
-    route.params.slug || ""
+const route =
+    useRoute()
+
+const ui =
+    useUiStore()
+
+/* ================================================================
+   ROUTE
+================================================================ */
+
+const slug =
+    String(
+        route.params.slug ||
+        ""
+    )
+
+/* ================================================================
+   ESTADO GENERAL
+================================================================ */
+
+const datos =
+    ref<any>(null)
+
+const cargando =
+    ref(false)
+
+const paneles =
+    ref([
+      "articulos",
+      "regalias",
+      "documentosVenta",
+      "documentosCliente",
+      "resumen"
+    ])
+
+const dialogViewer =
+    ref(false)
+
+const urlSelected =
+    ref("")
+
+const selectedDocument =
+    ref<any>(null)
+
+const cargandoDocumento =
+    ref<string | null>(null)
+
+const eliminandoRegalia =
+    ref<number | null>(null)
+
+/* ================================================================
+   DATOS
+================================================================ */
+
+const venta =
+    computed(
+        () => {
+
+          return (
+              datos.value?.venta ??
+              null
+          )
+        }
+    )
+
+const articulos =
+    computed(
+        () => {
+
+          return (
+              datos.value?.articulos ??
+              []
+          )
+        }
+    )
+
+const regalias =
+    computed(
+        () => {
+
+          return (
+              datos.value?.regalias ??
+              []
+          )
+        }
+    )
+
+const documentosVenta =
+    computed(
+        () => {
+
+          return (
+              datos.value?.documentos_venta ??
+              []
+          )
+        }
+    )
+
+const documentosCliente =
+    computed(
+        () => {
+
+          return (
+              datos.value?.documentos_cliente ??
+              []
+          )
+        }
+    )
+
+/* ================================================================
+   NUEVOS ESTADOS DE LA VENTA
+================================================================ */
+
+/*
+ * revisado_ventas:
+ *
+ * 0 = pendiente revisión ventas
+ * 1 = revisado por ventas
+ */
+const ventaRevisada =
+    computed(
+        () => {
+
+          return (
+              Number(
+                  venta.value
+                      ?.revisado_ventas ??
+                  0
+              )
+              ===
+              1
+          )
+        }
+    )
+
+/*
+ * is_aceptado:
+ *
+ * 0 = todavía no se hizo salida
+ * 1 = salida inventario realizada
+ */
+const salidaInventarioRealizada =
+    computed(
+        () => {
+
+          return (
+              Number(
+                  venta.value
+                      ?.is_aceptado ??
+                  0
+              )
+              ===
+              1
+          )
+        }
+    )
+
+/*
+ * is_facturado:
+ *
+ * 0 = pendiente
+ * 1 = facturada
+ */
+const ventaFacturada =
+    computed(
+        () => {
+
+          return (
+              Number(
+                  venta.value
+                      ?.is_facturado ??
+                  0
+              )
+              ===
+              1
+          )
+        }
+    )
+
+/* ================================================================
+   BOTONES / PERMISOS
+================================================================ */
+
+/*
+ * SALIDA INVENTARIO:
+ *
+ * revisado_ventas = 1
+ * is_aceptado = 0
+ * is_facturado = 0
+ */
+const puedeHacerSalidaInventario =
+    computed(
+        () => {
+
+          return (
+              Number(
+                  venta.value
+                      ?.revisado_ventas ??
+                  0
+              ) === 1
+              &&
+              Number(
+                  venta.value
+                      ?.is_aceptado ??
+                  0
+              ) === 0
+              &&
+              Number(
+                  venta.value
+                      ?.is_facturado ??
+                  0
+              ) === 0
+          )
+        }
+    )
+
+/*
+ * FACTURAR:
+ *
+ * revisado_ventas = 1
+ * is_aceptado = 1
+ * is_facturado = 0
+ */
+const puedeFacturar =
+    computed(
+        () => {
+
+          return (
+              Number(
+                  venta.value
+                      ?.revisado_ventas ??
+                  0
+              ) === 1
+              &&
+              Number(
+                  venta.value
+                      ?.is_aceptado ??
+                  0
+              ) === 1
+              &&
+              Number(
+                  venta.value
+                      ?.is_facturado ??
+                  0
+              ) === 0
+          )
+        }
+    )
+
+/* ================================================================
+   ESTADO GENERAL
+================================================================ */
+
+const estadoProcesoTexto =
+    computed(
+        () => {
+
+          if (
+              !ventaRevisada.value
+          ) {
+
+            return "Pendiente revisión de ventas"
+          }
+
+          if (
+              !salidaInventarioRealizada.value
+          ) {
+
+            return "Pendiente salida de inventario"
+          }
+
+          if (
+              !ventaFacturada.value
+          ) {
+
+            return "Pendiente de facturar"
+          }
+
+          return "Facturada"
+        }
+    )
+
+const estadoProcesoColor =
+    computed(
+        () => {
+
+          if (
+              !ventaRevisada.value
+          ) {
+
+            return "warning"
+          }
+
+          if (
+              !salidaInventarioRealizada.value
+          ) {
+
+            return "info"
+          }
+
+          if (
+              !ventaFacturada.value
+          ) {
+
+            return "orange"
+          }
+
+          return "success"
+        }
+    )
+
+const estadoProcesoIcon =
+    computed(
+        () => {
+
+          if (
+              !ventaRevisada.value
+          ) {
+
+            return "mdi-file-clock-outline"
+          }
+
+          if (
+              !salidaInventarioRealizada.value
+          ) {
+
+            return "mdi-package-variant-closed-minus"
+          }
+
+          if (
+              !ventaFacturada.value
+          ) {
+
+            return "mdi-receipt-text-clock-outline"
+          }
+
+          return "mdi-check-decagram-outline"
+        }
+    )
+
+/* ================================================================
+   CLIENTE
+================================================================ */
+
+const nombreCliente =
+    computed(
+        () => {
+
+          return [
+                venta.value
+                    ?.cliente
+                    ?.nombres,
+
+                venta.value
+                    ?.cliente
+                    ?.apellidos
+              ]
+                  .filter(
+                      Boolean
+                  )
+                  .join(" ")
+              ||
+              "Cliente"
+        }
+    )
+
+/* ================================================================
+   VENDEDOR
+================================================================ */
+
+const nombreVendedor =
+    computed(
+        () => {
+
+          return [
+                venta.value
+                    ?.vendedor
+                    ?.nombres,
+
+                venta.value
+                    ?.vendedor
+                    ?.apellidos
+              ]
+                  .filter(
+                      Boolean
+                  )
+                  .join(" ")
+              ||
+              "No definido"
+        }
+    )
+
+/* ================================================================
+   STOCK
+================================================================ */
+
+const hayProblemasStock =
+    computed(
+        () => {
+
+          return articulos.value
+              .some(
+                  (
+                      item: any
+                  ) => {
+
+                    return (
+                        Number(
+                            item.stock
+                                ?.disponible ??
+                            0
+                        )
+                        <
+                        Number(
+                            item.cantidad ??
+                            0
+                        )
+                    )
+                  }
+              )
+        }
+    )
+
+/* ================================================================
+   CARGAR VENTA
+================================================================ */
+
+const cargarVenta =
+    async () => {
+
+      if (
+          !slug
+      ) {
+
+        ui.notify(
+            "No se pudo identificar la venta.",
+            "error"
+        )
+
+        return
+      }
+
+      try {
+
+        cargando.value =
+            true
+
+        ui.setLoadGlobal(
+            true
+        )
+
+        const {
+          data
+        } =
+            await $api.get(
+                `facturacion/ventas/${slug}`
+            )
+
+        datos.value =
+            data?.data ??
+            null
+
+        console.log(
+            "VENTA FACTURACION",
+            datos.value
+        )
+
+        console.log(
+            "ESTADOS FACTURACION",
+            {
+              revisado_ventas:
+              datos.value
+                  ?.venta
+                  ?.revisado_ventas,
+
+              is_aceptado:
+              datos.value
+                  ?.venta
+                  ?.is_aceptado,
+
+              is_facturado:
+              datos.value
+                  ?.venta
+                  ?.is_facturado
+            }
+        )
+
+      } catch (
+          error: any
+          ) {
+
+        ui.notify(
+            error
+                ?.response
+                ?.data
+                ?.message
+            ??
+            error
+                ?.message
+            ??
+            "No fue posible cargar la venta.",
+            "error"
+        )
+
+      } finally {
+
+        cargando.value =
+            false
+
+        ui.setLoadGlobal(
+            false
+        )
+      }
+    }
+
+/* ================================================================
+   SALIDA INVENTARIO
+================================================================ */
+
+const abrirSalidaInventario =
+    async () => {
+
+      if (
+          !puedeHacerSalidaInventario.value
+      ) {
+
+        ui.notify(
+            "La venta todavía no está disponible para realizar la salida de inventario.",
+            "warning"
+        )
+
+        return
+      }
+
+      /*
+       * También validamos stock visible
+       * antes de llamar backend.
+       *
+       * El backend DEBE volverlo a validar.
+       */
+      if (
+          hayProblemasStock.value
+      ) {
+
+        ui.notify(
+            "No es posible realizar la salida. Uno o más artículos no cuentan con stock suficiente.",
+            "warning"
+        )
+
+        return
+      }
+
+      /*
+       * AQUÍ conectaremos el controller
+       * de salida de inventario.
+       *
+       * Este proceso deberá:
+       *
+       * 1. bloquear la venta
+       * 2. validar revisado_ventas = 1
+       * 3. validar is_aceptado = 0
+       * 4. validar is_facturado = 0
+       * 5. validar SDC cerrada
+       * 6. validar carrito cerrado
+       * 7. volver a validar stock
+       * 8. procesar artículos
+       * 9. procesar regalías
+       * 10. registrar KARDEX
+       * 11. registrar historial_articulos
+       * 12. descontar stock
+       * 13. is_aceptado = 1
+       *
+       * Todo dentro de DB::transaction().
+       */
+
+      console.log(
+          "REALIZAR SALIDA INVENTARIO",
+          {
+            venta:
+            venta.value,
+
+            articulos:
+            articulos.value,
+
+            regalias:
+            regalias.value
+          }
+      )
+
+      ui.notify(
+          "La venta está lista para realizar la salida de inventario.",
+          "info"
+      )
+    }
+
+/* ================================================================
+   FACTURAR
+================================================================ */
+
+const facturarVenta =
+    async () => {
+
+      if (
+          !puedeFacturar.value
+      ) {
+
+        ui.notify(
+            "La venta todavía no está lista para facturar.",
+            "warning"
+        )
+
+        return
+      }
+
+      console.log(
+          "FACTURAR VENTA",
+          venta.value
+      )
+
+      /*
+       * Aquí conectaremos la operación
+       * de facturación.
+       *
+       * Al finalizar correctamente:
+       *
+       * is_facturado = 1
+       */
+
+      ui.notify(
+          "La venta está lista para facturar.",
+          "info"
+      )
+    }
+
+/* ================================================================
+   DOCUMENTOS
+================================================================ */
+
+const handleOpenDocument =
+    async (
+        doc: any,
+        origen:
+            "venta" |
+            "perfil"
+    ) => {
+
+      const ruta =
+          doc?.url
+
+      if (
+          !ruta
+      ) {
+
+        ui.notify(
+            "El documento no tiene una ruta disponible.",
+            "warning"
+        )
+
+        return
+      }
+
+      const loadingKey =
+          origen ===
+          "venta"
+              ?
+              `venta-${doc.id}-${doc.tipo}`
+              :
+              `perfil-${doc.id}`
+
+      try {
+
+        cargandoDocumento.value =
+            loadingKey
+
+        /*
+         * leerDocumentoS3 ya solicita/genera
+         * la URL temporal del archivo privado.
+         */
+        const url =
+            await ui
+                .leerDocumentoS3(
+                    ruta
+                )
+
+        if (
+            !url
+        ) {
+
+          ui.notify(
+              "No fue posible obtener el documento.",
+              "error"
+          )
+
+          return
+        }
+
+        urlSelected.value =
+            url
+
+        selectedDocument.value = {
+          ...doc,
+
+          nombre:
+              doc.nombre
+              ??
+              doc.detalle
+              ??
+              "Documento"
+        }
+
+        dialogViewer.value =
+            true
+
+      } catch (
+          error: any
+          ) {
+
+        ui.notify(
+            error
+                ?.response
+                ?.data
+                ?.message
+            ??
+            error
+                ?.message
+            ??
+            "No fue posible abrir el documento.",
+            "error"
+        )
+
+      } finally {
+
+        cargandoDocumento.value =
+            null
+      }
+    }
+
+const closeViewer =
+    () => {
+
+      dialogViewer.value =
+          false
+
+      urlSelected.value =
+          ""
+
+      selectedDocument.value =
+          null
+    }
+
+/* ================================================================
+   REGALIAS
+================================================================ */
+
+const eliminarRegalia =
+    async (
+        regalia: any
+    ) => {
+
+      /*
+       * Una vez que ya salió inventario
+       * no permitimos eliminar regalías.
+       */
+      if (
+          salidaInventarioRealizada.value
+      ) {
+
+        ui.notify(
+            "No puedes eliminar regalías después de realizar la salida de inventario.",
+            "warning"
+        )
+
+        return
+      }
+
+      if (
+          !regalia?.id ||
+          !venta.value?.slug
+      ) {
+
+        ui.notify(
+            "No se pudo identificar la regalía.",
+            "error"
+        )
+
+        return
+      }
+
+      try {
+
+        eliminandoRegalia.value =
+            regalia.id
+
+        const {
+          data
+        } =
+            await $api.delete(
+                `facturacion/ventas/${venta.value.slug}/regalias/${regalia.id}`
+            )
+
+        /*
+         * Eliminamos localmente sin volver
+         * a consultar toda la venta.
+         */
+        if (
+            Array.isArray(
+                datos.value
+                    ?.regalias
+            )
+        ) {
+
+          datos.value.regalias =
+              datos.value
+                  .regalias
+                  .filter(
+                      (
+                          item: any
+                      ) => {
+
+                        return (
+                            Number(
+                                item.id
+                            )
+                            !==
+                            Number(
+                                regalia.id
+                            )
+                        )
+                      }
+                  )
+        }
+
+        ui.notify(
+            data?.mensaje
+            ??
+            "La regalía fue eliminada correctamente.",
+            "success"
+        )
+
+      } catch (
+          error: any
+          ) {
+
+        ui.notify(
+            error
+                ?.response
+                ?.data
+                ?.message
+            ??
+            error
+                ?.response
+                ?.data
+                ?.mensaje
+            ??
+            "No fue posible eliminar la regalía.",
+            "error"
+        )
+
+      } finally {
+
+        eliminandoRegalia.value =
+            null
+      }
+    }
+
+/* ================================================================
+   MONEDA
+================================================================ */
+
+const moneda =
+    (
+        valor:
+            number |
+            string |
+            null |
+            undefined
+    ) => {
+
+      return new Intl
+          .NumberFormat(
+              "es-HN",
+              {
+                style:
+                    "currency",
+
+                currency:
+                    "HNL",
+
+                minimumFractionDigits:
+                    2
+              }
+          )
+          .format(
+              Number(
+                  valor ||
+                  0
+              )
+          )
+    }
+
+/* ================================================================
+   FECHA
+================================================================ */
+
+const fechaBonita =
+    (
+        fecha:
+            string |
+            null |
+            undefined
+    ) => {
+
+      if (
+          !fecha
+      ) {
+
+        return "No definida"
+      }
+
+      const date =
+          new Date(
+              fecha
+          )
+
+      if (
+          Number.isNaN(
+              date.getTime()
+          )
+      ) {
+
+        return String(
+            fecha
+        )
+      }
+
+      return new Intl
+          .DateTimeFormat(
+              "es-HN",
+              {
+                day:
+                    "2-digit",
+
+                month:
+                    "short",
+
+                year:
+                    "numeric"
+              }
+          )
+          .format(
+              date
+          )
+    }
+
+/* ================================================================
+   STOCK CLASS
+================================================================ */
+
+const stockClass =
+    (
+        disponible:
+            number |
+            string |
+            null |
+            undefined,
+
+        requerido:
+            number |
+            string |
+            null |
+            undefined
+    ) => {
+
+      const stock =
+          Number(
+              disponible ??
+              0
+          )
+
+      const cantidad =
+          Number(
+              requerido ??
+              0
+          )
+
+      return {
+
+        "stock-error":
+            stock <= 0,
+
+        "stock-warning":
+            stock > 0 &&
+            stock < cantidad,
+
+        "stock-ok":
+            stock >= cantidad
+      }
+    }
+
+/* ================================================================
+   CAMPOS MOTOCICLETA
+================================================================ */
+
+const nombreCampo =
+    (
+        campo: string
+    ) => {
+
+      return campo
+          .replace(
+              /_/g,
+              " "
+          )
+          .replace(
+              /\b\w/g,
+              letra =>
+                  letra.toUpperCase()
+          )
+    }
+
+/* ================================================================
+   MOUNT
+================================================================ */
+
+onMounted(
+    async () => {
+
+      await cargarVenta()
+    }
 )
 
-const datos = ref<any>(null)
-const cargando = ref(false)
-
-const paneles = ref([
-  "articulos",
-  "regalias",
-  "documentosVenta",
-  "documentosCliente",
-  "resumen"
-])
-
-const dialogViewer = ref(false)
-const urlSelected = ref("")
-const selectedDocument = ref<any>(null)
-const cargandoDocumento = ref<string | null>(null)
-const eliminandoRegalia = ref<number | null>(null)
-
-const venta = computed(() => {
-  return datos.value?.venta ?? null
-})
-
-const articulos = computed(() => {
-  return datos.value?.articulos ?? []
-})
-
-const regalias = computed(() => {
-  return datos.value?.regalias ?? []
-})
-
-const documentosVenta = computed(() => {
-  return datos.value?.documentos_venta ?? []
-})
-
-const documentosCliente = computed(() => {
-  return datos.value?.documentos_cliente ?? []
-})
-
-const nombreCliente = computed(() => {
-  return [
-    venta.value?.cliente?.nombres,
-    venta.value?.cliente?.apellidos
-  ]
-      .filter(Boolean)
-      .join(" ") || "Cliente"
-})
-
-const nombreVendedor = computed(() => {
-  return [
-    venta.value?.vendedor?.nombres,
-    venta.value?.vendedor?.apellidos
-  ]
-      .filter(Boolean)
-      .join(" ") || "No definido"
-})
-
-const hayProblemasStock = computed(() => {
-  return articulos.value.some(
-      (item: any) =>
-          Number(
-              item.stock?.disponible ?? 0
-          ) <
-          Number(
-              item.cantidad ?? 0
-          )
-  )
-})
-
-const cargarVenta = async () => {
-  if (!slug) {
-    ui.notify(
-        "No se pudo identificar la venta.",
-        "error"
-    )
-
-    return
-  }
-
-  try {
-    cargando.value = true
-    ui.setLoadGlobal(true)
-
-    const { data } = await $api.get(
-        `facturacion/ventas/${slug}`
-    )
-
-    datos.value =
-        data?.data ?? null
-
-  } catch (error: any) {
-    ui.notify(
-        error?.response?.data?.message ??
-        error?.message ??
-        "No fue posible cargar la venta.",
-        "error"
-    )
-  } finally {
-    cargando.value = false
-    ui.setLoadGlobal(false)
-  }
-}
-
-/*
- * ================================================================
- * DOCUMENTOS
- * ================================================================
- */
-
-const handleOpenDocument = async (
-    doc: any,
-    origen: "venta" | "perfil"
-) => {
-  const ruta = doc?.url
-
-  if (!ruta) {
-    ui.notify(
-        "El documento no tiene una ruta disponible.",
-        "warning"
-    )
-    return
-  }
-
-  const loadingKey =
-      origen === "venta"
-          ? `venta-${doc.id}-${doc.tipo}`
-          : `perfil-${doc.id}`
-
-  try {
-    cargandoDocumento.value =
-        loadingKey
-
-    /*
-     * leerDocumentoS3 ya solicita/genera
-     * la URL temporal del archivo privado.
-     */
-    const url =
-        await ui.leerDocumentoS3(
-            ruta
-        )
-
-    if (!url) {
-      ui.notify(
-          "No fue posible obtener el documento.",
-          "error"
-      )
-      return
-    }
-
-    urlSelected.value = url
-
-    selectedDocument.value = {
-      ...doc,
-
-      nombre:
-          doc.nombre ??
-          doc.detalle ??
-          "Documento"
-    }
-
-    dialogViewer.value = true
-
-  } catch (error: any) {
-    ui.notify(
-        error?.response?.data?.message ??
-        error?.message ??
-        "No fue posible abrir el documento.",
-        "error"
-    )
-  } finally {
-    cargandoDocumento.value = null
-  }
-}
-
-const closeViewer = () => {
-  dialogViewer.value = false
-  urlSelected.value = ""
-  selectedDocument.value = null
-}
-
-/*
- * ================================================================
- * REGALIAS
- * ================================================================
- */
-
-const eliminarRegalia = async (
-    regalia: any
-) => {
-  if (
-      !regalia?.id ||
-      !venta.value?.slug
-  ) {
-    ui.notify(
-        "No se pudo identificar la regalía.",
-        "error"
-    )
-    return
-  }
-
-  try {
-    eliminandoRegalia.value =
-        regalia.id
-
-    const { data } =
-        await $api.delete(
-            `facturacion/ventas/${venta.value.slug}/regalias/${regalia.id}`
-        )
-
-    /*
-     * Eliminamos localmente sin volver
-     * a consultar toda la venta.
-     */
-    if (
-        Array.isArray(
-            datos.value?.regalias
-        )
-    ) {
-      datos.value.regalias =
-          datos.value.regalias.filter(
-              (item: any) =>
-                  Number(item.id) !==
-                  Number(regalia.id)
-          )
-    }
-
-    ui.notify(
-        data?.mensaje ??
-        "La regalía fue eliminada correctamente.",
-        "success"
-    )
-
-  } catch (error: any) {
-    ui.notify(
-        error?.response?.data?.message ??
-        error?.response?.data?.mensaje ??
-        "No fue posible eliminar la regalía.",
-        "error"
-    )
-  } finally {
-    eliminandoRegalia.value = null
-  }
-}
-
-/*
- * ================================================================
- * HELPERS
- * ================================================================
- */
-
-const moneda = (
-    valor: number | string | null | undefined
-) => {
-  return new Intl.NumberFormat(
-      "es-HN",
-      {
-        style: "currency",
-        currency: "HNL",
-        minimumFractionDigits: 2
-      }
-  ).format(
-      Number(valor || 0)
-  )
-}
-
-const fechaBonita = (
-    fecha: string | null | undefined
-) => {
-  if (!fecha) {
-    return "No definida"
-  }
-
-  const date =
-      new Date(fecha)
-
-  if (
-      Number.isNaN(
-          date.getTime()
-      )
-  ) {
-    return String(fecha)
-  }
-
-  return new Intl.DateTimeFormat(
-      "es-HN",
-      {
-        day: "2-digit",
-        month: "short",
-        year: "numeric"
-      }
-  ).format(date)
-}
-
-const stockClass = (
-    disponible: number | string | null | undefined,
-    requerido: number | string | null | undefined
-) => {
-  const stock =
-      Number(disponible ?? 0)
-
-  const cantidad =
-      Number(requerido ?? 0)
-
-  return {
-    "stock-error":
-        stock <= 0,
-
-    "stock-warning":
-        stock > 0 &&
-        stock < cantidad,
-
-    "stock-ok":
-        stock >= cantidad
-  }
-}
-
-const nombreCampo = (
-    campo: string
-) => {
-  return campo
-      .replace(/_/g, " ")
-      .replace(
-          /\b\w/g,
-          letra =>
-              letra.toUpperCase()
-      )
-}
-
-onMounted(async () => {
-  await cargarVenta()
-})
 </script>
 
 <style scoped>
+
 .facturacion-page {
   width: 100%;
   max-width: 1550px;
   margin: 0 auto;
   padding: 28px 30px 60px;
 }
+
+/* ================================================================
+   HERO
+================================================================ */
 
 .venta-hero {
   display: grid;
@@ -1194,6 +2379,7 @@ onMounted(async () => {
   margin-bottom: 22px;
   border: 1px solid rgba(var(--v-theme-primary), 0.06);
   border-radius: 28px;
+
   background: linear-gradient(
       110deg,
       rgba(var(--v-theme-primary), 0.12),
@@ -1253,11 +2439,15 @@ onMounted(async () => {
   color: #56646d;
 }
 
+/* ================================================================
+   HERO RESUMEN
+================================================================ */
+
 .hero-resumen {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 11px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 18px;
   padding-top: 20px;
   border-top: 1px solid rgba(47, 63, 73, 0.08);
 }
@@ -1285,6 +2475,134 @@ onMounted(async () => {
 .primary-text {
   color: rgb(var(--v-theme-primary)) !important;
 }
+
+.estado-completo {
+  color: #168e59 !important;
+}
+
+.estado-pendiente {
+  color: #d98e18 !important;
+}
+
+/* ================================================================
+   PROCESO ACTION
+================================================================ */
+
+.proceso-action {
+  grid-column: 1 / -1;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 20px;
+
+  padding: 18px 20px;
+
+  border: 1px solid rgba(
+      var(--v-theme-primary),
+      0.12
+  );
+
+  border-radius: 18px;
+
+  background: rgba(
+      var(--v-theme-primary),
+      0.035
+  );
+}
+
+.proceso-action-info {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 13px;
+}
+
+.proceso-action-info > div:last-child {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.proceso-action-icon {
+  display: flex;
+  width: 49px;
+  height: 49px;
+  flex: 0 0 49px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 15px;
+}
+
+.proceso-action-icon--inventario {
+  color: rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), 0.1);
+}
+
+.proceso-action-icon--facturar {
+  color: #168e59;
+  background: #ddf7e9;
+}
+
+.proceso-action-kicker {
+  color: rgb(var(--v-theme-primary));
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+}
+
+.proceso-action-info strong {
+  margin-top: 2px;
+  color: #34434d;
+  font-size: 0.88rem;
+  font-weight: 850;
+}
+
+.proceso-action-info small {
+  max-width: 680px;
+  margin-top: 3px;
+  color: #84919a;
+  font-size: 0.7rem;
+  line-height: 1.45;
+}
+
+.proceso-completado {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.proceso-completado-icon {
+  display: flex;
+  width: 49px;
+  height: 49px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 15px;
+  color: #168e59;
+  background: #ddf7e9;
+}
+
+.proceso-completado > div:last-child {
+  display: flex;
+  flex-direction: column;
+}
+
+.proceso-completado strong {
+  color: #2f7152;
+  font-size: 0.86rem;
+}
+
+.proceso-completado span {
+  margin-top: 2px;
+  color: #789487;
+  font-size: 0.7rem;
+}
+
+/* ================================================================
+   PANELS
+================================================================ */
 
 .facturacion-panels {
   display: flex;
@@ -1349,6 +2667,10 @@ onMounted(async () => {
 .panel-chip {
   margin-right: 17px;
 }
+
+/* ================================================================
+   ARTICULOS
+================================================================ */
 
 .articulos-lista {
   display: flex;
@@ -1484,6 +2806,10 @@ onMounted(async () => {
   color: #d94e4e !important;
 }
 
+/* ================================================================
+   MOTO
+================================================================ */
+
 .moto-box {
   padding: 16px;
   margin-top: 16px;
@@ -1541,6 +2867,10 @@ onMounted(async () => {
   font-size: 0.7rem;
 }
 
+/* ================================================================
+   REGALIAS
+================================================================ */
+
 .regalias-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1590,6 +2920,10 @@ onMounted(async () => {
   font-size: 0.65rem;
 }
 
+/* ================================================================
+   DOCUMENTOS VENTA
+================================================================ */
+
 .documentos-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1633,6 +2967,10 @@ onMounted(async () => {
   color: #939ea5;
   font-size: 0.66rem;
 }
+
+/* ================================================================
+   DOCUMENTOS PERFIL
+================================================================ */
 
 .perfil-documentos-lista {
   display: flex;
@@ -1687,6 +3025,10 @@ onMounted(async () => {
   font-size: 0.64rem;
 }
 
+/* ================================================================
+   RESUMEN
+================================================================ */
+
 .resumen-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1718,6 +3060,10 @@ onMounted(async () => {
 .resumen-item.principal {
   background: rgba(var(--v-theme-primary), 0.07);
 }
+
+/* ================================================================
+   EMPTY / LOADING
+================================================================ */
 
 .empty-state {
   display: flex;
@@ -1752,6 +3098,10 @@ onMounted(async () => {
   color: #82919a;
 }
 
+/* ================================================================
+   VIEWER
+================================================================ */
+
 .viewer-body {
   height: calc(100vh - 112px);
   overflow: hidden;
@@ -1766,7 +3116,12 @@ onMounted(async () => {
   background: #fff;
 }
 
+/* ================================================================
+   TABLET
+================================================================ */
+
 @media (max-width: 1100px) {
+
   .hero-resumen {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -1784,7 +3139,12 @@ onMounted(async () => {
   }
 }
 
+/* ================================================================
+   MOBILE / TABLET PEQUEÑA
+================================================================ */
+
 @media (max-width: 760px) {
+
   .facturacion-page {
     padding: 17px 13px 45px;
   }
@@ -1806,6 +3166,19 @@ onMounted(async () => {
 
   .hero-resumen {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .proceso-action {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .proceso-action > .v-btn {
+    width: 100%;
+  }
+
+  .proceso-action-info {
+    align-items: flex-start;
   }
 
   :deep(.facturacion-panels .v-expansion-panel-title) {
@@ -1847,7 +3220,12 @@ onMounted(async () => {
   }
 }
 
+/* ================================================================
+   MOBILE
+================================================================ */
+
 @media (max-width: 500px) {
+
   .hero-icon {
     display: none;
   }
@@ -1868,9 +3246,19 @@ onMounted(async () => {
   .regalia-card {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
+
+  .proceso-action-info {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
 }
 
+/* ================================================================
+   MOBILE PEQUEÑO
+================================================================ */
+
 @media (max-width: 390px) {
+
   .hero-resumen,
   .articulo-datos,
   .moto-grid,
@@ -1878,4 +3266,5 @@ onMounted(async () => {
     grid-template-columns: 1fr;
   }
 }
+
 </style>

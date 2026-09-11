@@ -63,11 +63,31 @@ export const VentasService = ()=>{
         }
     }
 
+    const actualizarContratoVenta = async (cod: string, formData: FormData): Promise<any> => {
+        try {
+            // @ts-ignore
+            const response = await $api.post(
+                `venta/${encodeURIComponent(cod)}/contrato-update`,
+                formData,
+                {
+                    headers: {
+                        "Content-Type": "multipart/form-data"
+                    }
+                }
+            )
+
+            return response.data
+        } catch (error: any) {
+            throw error
+        }
+    }
+
     return{
         getVentas,
         getVentasMora,
         getVentasSearch,
         cerrarPapeleoVenta,
-        getVenta
+        getVenta,
+        actualizarContratoVenta
     }
 }

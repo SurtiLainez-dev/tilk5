@@ -9,10 +9,6 @@
         <div class="header-title text-truncate">
           {{ Task?.titulo || 'Sin selección' }}
         </div>
-
-        <div class="header-meta">
-          <span>{{ Task?.detalle }}</span>
-        </div>
       </div>
     </div>
 
