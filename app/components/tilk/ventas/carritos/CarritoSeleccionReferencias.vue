@@ -12,7 +12,7 @@
     </div>
 
     <v-alert
-        v-if="telefonos.length < 4"
+        v-if="telefonos.length < 2"
         type="warning"
         variant="tonal"
         class="mb-4"
@@ -96,7 +96,7 @@
       <v-btn
           color="primary"
           prepend-icon="mdi-arrow-right-bold"
-          :disabled="seleccionadas.length < 4"
+          :disabled="seleccionadas.length < 2"
           @click="continuar"
       >
         Avanzar a términos y condiciones
@@ -155,7 +155,7 @@ function estaSeleccionado(id: number) {
 }
 
 function continuar() {
-  if (seleccionadas.value.length < 4) {
+  if (seleccionadas.value.length < 2) {
     useUi.notify('Debe seleccionar al menos 4 contactos para continuar.', 'warning')
     return
   }
