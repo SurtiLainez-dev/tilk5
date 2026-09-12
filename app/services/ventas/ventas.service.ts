@@ -82,12 +82,22 @@ export const VentasService = ()=>{
         }
     }
 
+    const procesarSalidaInventario = async (slug: string) => {
+        // @ts-ignore
+        const response = await $api.post(
+            `facturacion/ventas/${encodeURIComponent(slug)}/salida-inventario`
+        )
+
+        return response.data
+    }
+
     return{
         getVentas,
         getVentasMora,
         getVentasSearch,
         cerrarPapeleoVenta,
         getVenta,
-        actualizarContratoVenta
+        actualizarContratoVenta,
+        procesarSalidaInventario
     }
 }

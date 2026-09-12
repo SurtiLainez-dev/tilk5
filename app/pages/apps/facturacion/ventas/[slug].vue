@@ -1328,8 +1328,11 @@ const {
 const route =
     useRoute()
 
+import {VentasService} from "~/services/ventas/ventas.service";
+
 const ui =
     useUiStore()
+const useVentas = VentasService()
 
 /* ================================================================
    ROUTE
@@ -1844,81 +1847,117 @@ const cargarVenta =
    SALIDA INVENTARIO
 ================================================================ */
 
-const abrirSalidaInventario =
-    async () => {
+const abrirSalidaInventario = async () => {
 
-      if (
-          !puedeHacerSalidaInventario.value
-      ) {
+  if (!puedeHacerSalidaInventario.value) {
 
-        ui.notify(
-            "La venta todavía no está disponible para realizar la salida de inventario.",
-            "warning"
+    ui.notify(
+        "La venta todavía no está disponible para realizar la salida de inventario.",
+        "warning"
+    )
+
+    return
+  }
+
+  if (hayProblemasStock.value) {
+
+    ui.notify(
+        "No es posible realizar la salida. Uno o más artículos no cuentan con stock suficiente.",
+        "warning"
+    )
+
+    return
+  }
+
+  if (!venta.value?.slug) {
+
+    ui.notify(
+        "No se pudo identificar la venta.",
+        "error"
+    )
+
+    return
+  }
+
+  try {
+
+    ui.setLoadGlobal(true)
+
+    const response =
+        await useVentas.procesarSalidaInventario(
+            venta.value.slug
         )
 
-        return
-      }
-
-      /*
-       * También validamos stock visible
-       * antes de llamar backend.
-       *
-       * El backend DEBE volverlo a validar.
-       */
-      if (
-          hayProblemasStock.value
-      ) {
-
-        ui.notify(
-            "No es posible realizar la salida. Uno o más artículos no cuentan con stock suficiente.",
-            "warning"
-        )
-
-        return
-      }
-
-      /*
-       * AQUÍ conectaremos el controller
-       * de salida de inventario.
-       *
-       * Este proceso deberá:
-       *
-       * 1. bloquear la venta
-       * 2. validar revisado_ventas = 1
-       * 3. validar is_aceptado = 0
-       * 4. validar is_facturado = 0
-       * 5. validar SDC cerrada
-       * 6. validar carrito cerrado
-       * 7. volver a validar stock
-       * 8. procesar artículos
-       * 9. procesar regalías
-       * 10. registrar KARDEX
-       * 11. registrar historial_articulos
-       * 12. descontar stock
-       * 13. is_aceptado = 1
-       *
-       * Todo dentro de DB::transaction().
-       */
-
-      console.log(
-          "REALIZAR SALIDA INVENTARIO",
-          {
-            venta:
-            venta.value,
-
-            articulos:
-            articulos.value,
-
-            regalias:
-            regalias.value
-          }
-      )
+    if (!response?.status) {
 
       ui.notify(
-          "La venta está lista para realizar la salida de inventario.",
-          "info"
+          response?.mensaje ??
+          "No fue posible realizar la salida de inventario.",
+          "error"
       )
+
+      return
     }
+
+    ui.notify(
+        response?.mensaje ??
+        "Salida de inventario realizada correctamente.",
+        "success"
+    )
+
+    /*
+     * Volvemos a consultar porque el backend
+     * acaba de modificar:
+     *
+     * - stock
+     * - remisiones
+     * - kardex
+     * - historial
+     * - SDC
+     * - carrito
+     * - orden de entrega
+     * - venta.is_aceptado
+     */
+    await cargarVenta()
+
+  } catch (error: any) {
+
+    const mensaje =
+        error
+            ?.response
+            ?.data
+            ?.mensaje
+        ??
+        error
+            ?.response
+            ?.data
+            ?.message
+        ??
+        Object
+            .values(
+                error
+                    ?.response
+                    ?.data
+                    ?.errors ??
+                {}
+            )
+            .flat()
+            .find(Boolean)
+        ??
+        error?.message
+        ??
+        "Ocurrió un error al realizar la salida de inventario."
+
+    ui.notify(
+        String(mensaje),
+        "error"
+    )
+
+  } finally {
+
+    ui.setLoadGlobal(false)
+  }
+}
 
 /* ================================================================
    FACTURAR
