@@ -69,6 +69,10 @@
                 <v-icon>mdi-receipt-text-clock-outline</v-icon>
                 <span>Ventas en cola</span>
               </button>
+              <button @click="goTo('/apps/facturacion/ventas/pendiente_revision')">
+                <v-icon>mdi-receipt-text-clock-outline</v-icon>
+                <span>Ventas Pendiente Revisión</span>
+              </button>
 
 <!--              <button @click="goTo('/apps/contabilidad/cuentas/ajustes')">-->
 <!--                <v-icon>mdi-timer-sand</v-icon>-->

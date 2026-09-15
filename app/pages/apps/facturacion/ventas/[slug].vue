@@ -9,7 +9,6 @@
       <section class="venta-hero">
 
         <div class="hero-main">
-
           <div class="hero-icon">
             <v-icon
                 :icon="estadoProcesoIcon"
@@ -18,7 +17,19 @@
           </div>
 
           <div class="hero-info">
+            <div class="hero-back">
 
+              <v-btn
+                  variant="text"
+                  color="primary"
+                  prepend-icon="mdi-arrow-left"
+                  @click="volverCola"
+              >
+                Volver a colas
+              </v-btn>
+
+            </div>
+            <br>
             <span class="hero-kicker">
               REVISIÓN DE FACTURACIÓN
             </span>
@@ -36,6 +47,7 @@
               <span v-if="venta.cliente?.identidad">
                 · {{ venta.cliente.identidad }}
               </span>
+
 
             </div>
 
@@ -1314,7 +1326,8 @@ import {
 } from "vue"
 
 import {
-  useRoute
+  useRoute,
+  useRouter
 } from "vue-router"
 
 import {
@@ -1350,6 +1363,8 @@ const slug =
 
 const datos =
     ref<any>(null)
+
+const router = useRouter()
 
 const cargando =
     ref(false)
@@ -1403,7 +1418,9 @@ const articulos =
           )
         }
     )
-
+const volverCola = () => {
+  router.push("/apps/facturacion/ventas/cola")
+}
 const regalias =
     computed(
         () => {
@@ -1963,39 +1980,153 @@ const abrirSalidaInventario = async () => {
    FACTURAR
 ================================================================ */
 
-const facturarVenta =
-    async () => {
-
-      if (
-          !puedeFacturar.value
-      ) {
-
+const facturarVenta = async () => {
+      if (!puedeFacturar.value) {
         ui.notify(
             "La venta todavía no está lista para facturar.",
             "warning"
+        )
+        return
+      }
+
+      /*
+       * =============================================================
+       * VALIDAR SLUG
+       * =============================================================
+       */
+      if (!venta.value?.slug) {
+
+        ui.notify(
+            "No se pudo identificar la venta.",
+            "error"
         )
 
         return
       }
 
-      console.log(
-          "FACTURAR VENTA",
-          venta.value
-      )
+      try {
 
-      /*
-       * Aquí conectaremos la operación
-       * de facturación.
-       *
-       * Al finalizar correctamente:
-       *
-       * is_facturado = 1
-       */
+        /*
+         * ===========================================================
+         * LOADING
+         * ===========================================================
+         */
+        ui.setLoadGlobal(
+            true
+        )
 
-      ui.notify(
-          "La venta está lista para facturar.",
-          "info"
-      )
+        /*
+         * ===========================================================
+         * FACTURAR
+         * ===========================================================
+         */
+        const response =
+            await useVentas.facturarVenta(
+                venta.value.slug
+            )
+
+        /*
+         * ===========================================================
+         * VALIDAR RESPUESTA
+         * ===========================================================
+         */
+        if (
+            !response?.status
+        ) {
+
+          ui.notify(
+              response?.mensaje
+              ??
+              "No fue posible facturar la venta.",
+              "error"
+          )
+
+          return
+        }
+
+        /*
+         * ===========================================================
+         * MENSAJE
+         * ===========================================================
+         */
+        ui.notify(
+            response?.mensaje
+            ??
+            "La venta fue facturada correctamente.",
+            "success"
+        )
+
+        /*
+         * ===========================================================
+         * VOLVER A CARGAR VENTA
+         * ===========================================================
+         *
+         * El backend acaba de cambiar:
+         *
+         * venta.estado = 1
+         * venta.is_facturado = 1
+         *
+         * También creó:
+         *
+         * factura_ventas
+         * historial_cajas
+         *
+         * y aumentó contador_actual.
+         */
+        await cargarVenta()
+
+      } catch (
+          error: any
+          ) {
+
+        /*
+         * ===========================================================
+         * ERRORES LARAVEL
+         * ===========================================================
+         */
+        const mensaje =
+            error
+                ?.response
+                ?.data
+                ?.mensaje
+            ??
+            error
+                ?.response
+                ?.data
+                ?.message
+            ??
+            Object
+                .values(
+                    error
+                        ?.response
+                        ?.data
+                        ?.errors
+                    ??
+                    {}
+                )
+                .flat()
+                .find(
+                    Boolean
+                )
+            ??
+            error
+                ?.message
+            ??
+            "Ocurrió un error al facturar la venta."
+
+        ui.notify(
+            String(
+                mensaje
+            ),
+            "error"
+        )
+
+      } finally {
+
+        ui.setLoadGlobal(
+            false
+        )
+      }
     }
 
 /* ================================================================
@@ -3305,5 +3436,16 @@ onMounted(
     grid-template-columns: 1fr;
   }
 }
+.hero-back {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  margin-bottom: -5px;
+}
 
+.hero-back .v-btn {
+  padding-left: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
 </style>

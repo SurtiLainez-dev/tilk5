@@ -91,6 +91,22 @@ export const VentasService = ()=>{
         return response.data
     }
 
+    const facturarVenta = async (slug: string) => {
+        if (!slug) {
+            throw new Error(
+                "No se recibió el identificador de la venta."
+            )
+        }
+
+        const url = `facturacion/ventas/${encodeURIComponent(slug)}/facturar_venta`
+
+        // @ts-ignore
+        const { data } = await $api.post(url)
+
+        return data
+    }
+
+
     return{
         getVentas,
         getVentasMora,
@@ -98,6 +114,7 @@ export const VentasService = ()=>{
         cerrarPapeleoVenta,
         getVenta,
         actualizarContratoVenta,
-        procesarSalidaInventario
+        procesarSalidaInventario,
+        facturarVenta
     }
 }
