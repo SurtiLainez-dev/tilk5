@@ -129,6 +129,35 @@
               />
             </button>
 
+            <!-- EXPEDIENTE COMPLETO -->
+            <button
+                type="button"
+                class="origen-card origen-card--expediente"
+                @click="subirExpedienteCompleto"
+            >
+              <div class="origen-icon origen-icon--expediente">
+                <v-icon
+                    icon="mdi-folder-multiple-outline"
+                    size="35"
+                />
+              </div>
+
+              <div>
+                <strong>
+                  Subir expediente completo
+                </strong>
+
+                <span>
+      Cargar el expediente completo para separar sus documentos por páginas.
+    </span>
+              </div>
+
+              <v-icon
+                  icon="mdi-chevron-right"
+                  size="24"
+              />
+            </button>
+
           </div>
 
           <input
@@ -422,6 +451,8 @@ import {
 import { jsPDF } from "jspdf"
 import { VentasService } from "~/services/ventas/ventas.service"
 import { useUiStore } from "~/store/ui"
+import {useGoInOrNew} from "~/composables/useGoInOrNew"
+import { useTabsStore } from "~/store/tabs.store";
 
 /* ================================================================
    PROPS
@@ -429,9 +460,11 @@ import { useUiStore } from "~/store/ui"
 
 const props = defineProps<{
   modelValue: boolean
-  ventaCod: string
+  ventaCod: string,
+  slug: string
 }>()
-
+const tabs = useTabsStore()
+const useUi = useUiStore()
 /* ================================================================
    EMITS
 ================================================================ */
@@ -538,7 +571,33 @@ const tituloModal = computed(() => {
 /* ================================================================
    WATCH
 ================================================================ */
+/* ================================================================
+   EXPEDIENTE COMPLETO
+================================================================ */
+const {goInOrNew} = useGoInOrNew()
+const subirExpedienteCompleto = async () => {
+  const token = await useUi.solicitarTokenDocumento()
 
+  if (!token) {
+    return
+  }
+
+  const fullPath = `/apps/tilk/ventas/${props.slug}` + `/subir_expediente?token=${token}`
+
+  goInOrNew(
+      null,
+      {appKey: "tilk",
+        path: fullPath,
+        title: `Venta Expediente - ${props.ventaCod}`,
+        icon: "mdi-cart-check",
+        forceNew: true,
+        focus: true,
+        params: {
+          token
+        }
+      }
+  )
+}
 watch(
     () => props.modelValue,
     value => {
@@ -1775,7 +1834,7 @@ onBeforeUnmount(
 
 .origen-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 15px;
 }
 

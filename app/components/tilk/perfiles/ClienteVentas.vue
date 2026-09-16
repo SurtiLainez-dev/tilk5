@@ -136,6 +136,7 @@
       v-model="modalContrato"
       :venta-cod="ventaContratoCod"
       @guardado="contratoGuardado"
+      :slug="slugVenta"
   />
 </template>
 
@@ -160,6 +161,7 @@ type VentaCliente = {
 const modalContrato = ref(false)
 
 const ventaContratoCod = ref("")
+const slugVenta = ref("")
 const props = withDefaults(
     defineProps<{
       ventas?: VentaCliente[]
@@ -218,6 +220,7 @@ const abrirContrato = (
 
   ventaContratoCod.value =
       String(venta.cod)
+  slugVenta.value = String(venta.slug)
 
   modalContrato.value =
       true
