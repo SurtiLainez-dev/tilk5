@@ -37,7 +37,7 @@
         <v-btn
             icon="mdi-close"
             variant="text"
-            :disabled="guardando"
+            :disabled="guardando || generandoContrato"
             @click="cerrar"
         />
       </div>
@@ -60,18 +60,20 @@
             </span>
 
             <h3>
-              ¿Cómo deseas cargar el contrato?
+              ¿Cómo deseas trabajar con el contrato?
             </h3>
 
             <p>
-              Puedes seleccionar un PDF existente o escanear
-              una o varias hojas utilizando la cámara.
+              Puedes subir un PDF, escanear el contrato, cargar el expediente
+              completo o generar el contrato para imprimirlo.
             </p>
           </div>
 
           <div class="origen-grid">
 
-            <!-- PDF LOCAL -->
+            <!-- =================================================
+                 PDF LOCAL
+            ================================================== -->
             <button
                 type="button"
                 class="origen-card"
@@ -100,7 +102,9 @@
               />
             </button>
 
-            <!-- ESCANEAR -->
+            <!-- =================================================
+                 ESCANEAR
+            ================================================== -->
             <button
                 type="button"
                 class="origen-card"
@@ -129,7 +133,9 @@
               />
             </button>
 
-            <!-- EXPEDIENTE COMPLETO -->
+            <!-- =================================================
+                 EXPEDIENTE COMPLETO
+            ================================================== -->
             <button
                 type="button"
                 class="origen-card origen-card--expediente"
@@ -148,8 +154,9 @@
                 </strong>
 
                 <span>
-      Cargar el expediente completo para separar sus documentos por páginas.
-    </span>
+                  Cargar el expediente completo para separar sus documentos
+                  por páginas.
+                </span>
               </div>
 
               <v-icon
@@ -158,8 +165,56 @@
               />
             </button>
 
+            <!-- =================================================
+                 IMPRIMIR CONTRATO
+            ================================================== -->
+            <button
+                type="button"
+                class="origen-card origen-card--imprimir"
+                :disabled="generandoContrato"
+                @click="imprimirContrato"
+            >
+              <div class="origen-icon origen-icon--imprimir">
+
+                <v-progress-circular
+                    v-if="generandoContrato"
+                    indeterminate
+                    size="31"
+                    width="3"
+                />
+
+                <v-icon
+                    v-else
+                    icon="mdi-printer-outline"
+                    size="35"
+                />
+
+              </div>
+
+              <div>
+                <strong>
+                  {{
+                    generandoContrato
+                        ? "Generando contrato..."
+                        : "Imprimir contrato"
+                  }}
+                </strong>
+
+                <span>
+                  Generar el contrato de la venta y abrirlo en una nueva ventana.
+                </span>
+              </div>
+
+              <v-icon
+                  v-if="!generandoContrato"
+                  icon="mdi-open-in-new"
+                  size="22"
+              />
+            </button>
+
           </div>
 
+          <!-- INPUT PDF -->
           <input
               ref="inputPdf"
               type="file"
@@ -168,6 +223,7 @@
               @change="cargarPdfLocal"
           />
 
+          <!-- INPUT CÁMARA -->
           <input
               ref="inputCamara"
               type="file"
@@ -269,7 +325,7 @@
 
               <h3>
                 {{ paginas.length }}
-                {{ paginas.length === 1 ? 'hoja preparada' : 'hojas preparadas' }}
+                {{ paginas.length === 1 ? "hoja preparada" : "hojas preparadas" }}
               </h3>
 
               <p>
@@ -295,6 +351,7 @@
                 class="pagina-card"
             >
               <div class="pagina-preview">
+
                 <img
                     :src="pagina.url"
                     :alt="`Hoja ${index + 1}`"
@@ -303,6 +360,7 @@
                 <div class="pagina-numero">
                   {{ index + 1 }}
                 </div>
+
               </div>
 
               <div class="pagina-footer">
@@ -371,17 +429,19 @@
             </div>
 
             <div class="archivo-listo-info">
+
               <span class="section-kicker">
                 CONTRATO PREPARADO
               </span>
 
               <strong>
-                {{ pdfFile?.name || 'contrato.pdf' }}
+                {{ pdfFile?.name || "contrato.pdf" }}
               </strong>
 
               <small v-if="pdfFile">
                 {{ pesoArchivo(pdfFile.size) }}
               </small>
+
             </div>
 
             <v-chip
@@ -440,6 +500,7 @@
 </template>
 
 <script setup lang="ts">
+
 import {
   computed,
   nextTick,
@@ -449,10 +510,19 @@ import {
 } from "vue"
 
 import { jsPDF } from "jspdf"
+
 import { VentasService } from "~/services/ventas/ventas.service"
+import { DocumentosService } from "~/services/ventas/documentos.service"
+
 import { useUiStore } from "~/store/ui"
-import {useGoInOrNew} from "~/composables/useGoInOrNew"
-import { useTabsStore } from "~/store/tabs.store";
+
+import { useGoInOrNew } from "~/composables/useGoInOrNew"
+
+/* ================================================================
+   NUXT
+================================================================ */
+
+const { $api } = useNuxtApp()
 
 /* ================================================================
    PROPS
@@ -460,11 +530,10 @@ import { useTabsStore } from "~/store/tabs.store";
 
 const props = defineProps<{
   modelValue: boolean
-  ventaCod: string,
+  ventaCod: string
   slug: string
 }>()
-const tabs = useTabsStore()
-const useUi = useUiStore()
+
 /* ================================================================
    EMITS
 ================================================================ */
@@ -480,24 +549,37 @@ const emit = defineEmits<{
 
 const ui = useUiStore()
 
+const useDocumentos = DocumentosService()
+
 const {
   actualizarContratoVenta
 } = VentasService()
+
+const {
+  goInOrNew
+} = useGoInOrNew()
 
 /* ================================================================
    DIALOG
 ================================================================ */
 
 const dialog = computed({
+
   get: () => props.modelValue,
 
   set: (value: boolean) => {
-    emit("update:modelValue", value)
+
+    emit(
+        "update:modelValue",
+        value
+    )
+
   }
+
 })
 
 /* ================================================================
-   ESTADO
+   TIPOS
 ================================================================ */
 
 type Paso =
@@ -513,15 +595,27 @@ type PaginaEscaneada = {
   dataUrl: string
 }
 
-const paso = ref<Paso>("ORIGEN")
+/* ================================================================
+   ESTADO
+================================================================ */
 
-const paginas = ref<PaginaEscaneada[]>([])
+const paso =
+    ref<Paso>("ORIGEN")
 
-const pdfFile = ref<File | null>(null)
+const paginas =
+    ref<PaginaEscaneada[]>([])
 
-const pdfPreviewUrl = ref<string | null>(null)
+const pdfFile =
+    ref<File | null>(null)
 
-const guardando = ref(false)
+const pdfPreviewUrl =
+    ref<string | null>(null)
+
+const guardando =
+    ref(false)
+
+const generandoContrato =
+    ref(false)
 
 /* ================================================================
    INPUTS
@@ -563,43 +657,20 @@ const inicioSeleccion = ref({
 ================================================================ */
 
 const tituloModal = computed(() => {
+
   return pdfFile.value
       ? "Contrato listo para enviar"
       : "Cargar contrato"
+
 })
 
 /* ================================================================
    WATCH
 ================================================================ */
-/* ================================================================
-   EXPEDIENTE COMPLETO
-================================================================ */
-const {goInOrNew} = useGoInOrNew()
-const subirExpedienteCompleto = async () => {
-  const token = await useUi.solicitarTokenDocumento()
 
-  if (!token) {
-    return
-  }
-
-  const fullPath = `/apps/tilk/ventas/${props.slug}` + `/subir_expediente?token=${token}`
-
-  goInOrNew(
-      null,
-      {appKey: "tilk",
-        path: fullPath,
-        title: `Venta Expediente - ${props.ventaCod}`,
-        icon: "mdi-cart-check",
-        forceNew: true,
-        focus: true,
-        params: {
-          token
-        }
-      }
-  )
-}
 watch(
     () => props.modelValue,
+
     value => {
 
       if (!value) {
@@ -610,683 +681,1168 @@ watch(
        * Cada apertura comienza limpia.
        */
       reiniciar()
+
     }
 )
+
+/* ================================================================
+   EXPEDIENTE COMPLETO
+================================================================ */
+
+const subirExpedienteCompleto =
+    async () => {
+
+      try {
+
+        const token =
+            await ui.solicitarTokenDocumento()
+
+        if (!token) {
+
+          ui.notify(
+              "No fue posible generar el token.",
+              "error"
+          )
+
+          return
+        }
+
+        const fullPath =
+            `/apps/tilk/ventas/${props.slug}` +
+            `/subir_expediente?token=${token}`
+
+        goInOrNew(
+            null,
+            {
+              appKey: "tilk",
+
+              path:
+              fullPath,
+
+              title:
+                  `Venta Expediente - ${props.ventaCod}`,
+
+              icon:
+                  "mdi-cart-check",
+
+              forceNew:
+                  true,
+
+              focus:
+                  true,
+
+              params: {
+                token
+              }
+            }
+        )
+
+      } catch (error) {
+
+        console.error(
+            "Error abriendo expediente:",
+            error
+        )
+
+        ui.notify(
+            "No fue posible abrir el expediente.",
+            "error"
+        )
+
+      }
+
+    }
+
+/* ================================================================
+   IMPRIMIR / GENERAR CONTRATO
+================================================================ */
+
+const imprimirContrato =
+    async () => {
+
+      if (!props.slug) {
+
+        ui.notify(
+            "No se pudo identificar la venta.",
+            "error"
+        )
+
+        return
+      }
+
+      /*
+       * Abrimos la ventana INMEDIATAMENTE.
+       *
+       * Esto evita que Chrome / Edge la bloquee
+       * después de los await.
+       */
+      const ventanaPdf =
+          window.open(
+              "",
+              "_blank"
+          )
+
+      if (!ventanaPdf) {
+
+        ui.notify(
+            "El navegador bloqueó la nueva ventana. Permite ventanas emergentes para imprimir el contrato.",
+            "warning"
+        )
+
+        return
+      }
+
+      try {
+
+        generandoContrato.value =
+            true
+
+        ui.setLoadGlobal(
+            true
+        )
+
+        /*
+         * Pantalla temporal.
+         */
+        ventanaPdf.document.open()
+
+        ventanaPdf.document.write(`
+          <!DOCTYPE html>
+
+          <html lang="es">
+
+            <head>
+
+              <meta charset="UTF-8">
+
+              <title>
+                Generando contrato...
+              </title>
+
+              <style>
+
+                * {
+                  box-sizing: border-box;
+                }
+
+                body {
+                  margin: 0;
+                  min-height: 100vh;
+                  display: flex;
+                  align-items: center;
+                  justify-content: center;
+                  font-family: Arial, Helvetica, sans-serif;
+                  background: #f5f8fa;
+                  color: #34434d;
+                }
+
+                .box {
+                  width: 100%;
+                  max-width: 430px;
+                  padding: 40px;
+                  text-align: center;
+                }
+
+                .icon {
+                  display: flex;
+                  width: 70px;
+                  height: 70px;
+                  align-items: center;
+                  justify-content: center;
+                  margin: 0 auto 20px;
+                  border-radius: 20px;
+                  background: #e1f8fc;
+                  color: #00a9d6;
+                  font-size: 32px;
+                }
+
+                h2 {
+                  margin: 0;
+                  font-size: 22px;
+                  font-weight: 800;
+                }
+
+                p {
+                  margin: 9px 0 0;
+                  color: #84939c;
+                  font-size: 14px;
+                  line-height: 1.5;
+                }
+
+                .loader {
+                  width: 34px;
+                  height: 34px;
+                  margin: 25px auto 0;
+                  border: 4px solid #dbe5e9;
+                  border-top-color: #00a9d6;
+                  border-radius: 50%;
+                  animation: spin .8s linear infinite;
+                }
+
+                @keyframes spin {
+
+                  to {
+                    transform: rotate(360deg);
+                  }
+
+                }
+
+              </style>
+
+            </head>
+
+            <body>
+
+              <div class="box">
+
+                <div class="icon">
+                  &#128438;
+                </div>
+
+                <h2>
+                  Generando contrato
+                </h2>
+
+                <p>
+                  Estamos preparando el contrato de la venta
+                  ${props.ventaCod}.
+                </p>
+
+                <div class="loader"></div>
+
+              </div>
+
+            </body>
+
+          </html>
+        `)
+
+        ventanaPdf.document.close()
+
+        /*
+         * 1. SOLICITAR TOKEN.
+         */
+        const token =
+            await ui.solicitarTokenDocumento()
+
+        if (!token) {
+
+          ventanaPdf.close()
+
+          ui.notify(
+              "No fue posible generar el token del documento.",
+              "error"
+          )
+
+          return
+        }
+
+        /*
+         * 2. SOLICITAR URL DEL CONTRATO.
+         *
+         * Este es el mismo flujo que ya utilizas
+         * en generarDocumento().
+         */
+        const data =
+            await useDocumentos.getUrlDocumentoVenta(
+                "contrato",
+                props.slug,
+                token
+            )
+
+        if (!data?.url) {
+
+          throw new Error(
+              "El servidor no devolvió la URL del contrato."
+          )
+
+        }
+
+        /*
+         * 3. DESCARGAR PDF.
+         */
+        const response =
+            await $api.get(
+                data.url,
+                {
+                  responseType:
+                      "blob"
+                }
+            )
+
+        /*
+         * 4. CONSTRUIR BLOB PDF.
+         */
+        const pdfBlob =
+            new Blob(
+                [
+                  response.data
+                ],
+                {
+                  type:
+                      "application/pdf"
+                }
+            )
+
+        /*
+         * 5. CREAR URL TEMPORAL.
+         */
+        const pdfUrl =
+            URL.createObjectURL(
+                pdfBlob
+            )
+
+        /*
+         * 6. MOSTRAR PDF.
+         */
+        ventanaPdf.location.href =
+            pdfUrl
+
+        ui.notify(
+            "Contrato generado correctamente.",
+            "success"
+        )
+
+        /*
+         * Dejamos tiempo suficiente para que
+         * el navegador termine de cargar el PDF.
+         */
+        setTimeout(
+            () => {
+
+              URL.revokeObjectURL(
+                  pdfUrl
+              )
+
+            },
+            60_000
+        )
+
+      } catch (error: any) {
+
+        console.error(
+            "Error generando contrato:",
+            error
+        )
+
+        try {
+
+          if (
+              ventanaPdf &&
+              !ventanaPdf.closed
+          ) {
+
+            ventanaPdf.close()
+
+          }
+
+        } catch (_) {
+          /*
+           * Ignorar error cerrando ventana.
+           */
+        }
+
+        ui.notify(
+            error?.response?.data?.message ??
+            error?.response?.data?.mensaje ??
+            error?.message ??
+            "No fue posible generar el contrato.",
+            "error"
+        )
+
+      } finally {
+
+        generandoContrato.value =
+            false
+
+        ui.setLoadGlobal(
+            false
+        )
+
+      }
+
+    }
 
 /* ================================================================
    PDF LOCAL
 ================================================================ */
 
-const seleccionarPdfLocal = () => {
-  inputPdf.value?.click()
-}
+const seleccionarPdfLocal =
+    () => {
 
-const cargarPdfLocal = (
-    event: Event
-) => {
+      inputPdf.value?.click()
 
-  const input =
-      event.target as HTMLInputElement
+    }
 
-  const file =
-      input.files?.[0] ?? null
+const cargarPdfLocal =
+    (
+        event: Event
+    ) => {
 
-  if (!file) {
-    return
-  }
+      const input =
+          event.target as HTMLInputElement
 
-  /*
-   * Solamente PDF.
-   */
-  if (
-      file.type !== "application/pdf"
-  ) {
+      const file =
+          input.files?.[0] ?? null
 
-    ui.notify(
-        "Solamente se permiten documentos PDF.",
-        "warning"
-    )
+      if (!file) {
+        return
+      }
 
-    input.value = ""
-    return
-  }
+      /*
+       * Solamente PDF.
+       */
+      if (
+          file.type !==
+          "application/pdf"
+      ) {
 
-  /*
-   * Máximo 25 MB.
-   */
-  const maxMb = 25
+        ui.notify(
+            "Solamente se permiten documentos PDF.",
+            "warning"
+        )
 
-  if (
-      file.size >
-      maxMb * 1024 * 1024
-  ) {
+        input.value =
+            ""
 
-    ui.notify(
-        `El contrato no puede superar ${maxMb} MB.`,
-        "warning"
-    )
+        return
+      }
 
-    input.value = ""
-    return
-  }
+      /*
+       * Máximo 25 MB.
+       */
+      const maxMb =
+          25
 
-  asignarPdf(file)
+      if (
+          file.size >
+          maxMb * 1024 * 1024
+      ) {
 
-  input.value = ""
-}
+        ui.notify(
+            `El contrato no puede superar ${maxMb} MB.`,
+            "warning"
+        )
+
+        input.value =
+            ""
+
+        return
+      }
+
+      asignarPdf(
+          file
+      )
+
+      input.value =
+          ""
+
+    }
 
 /* ================================================================
    ASIGNAR PDF
 ================================================================ */
 
-const asignarPdf = (
-    file: File
-) => {
+const asignarPdf =
+    (
+        file: File
+    ) => {
 
-  limpiarPreviewPdf()
+      limpiarPreviewPdf()
 
-  pdfFile.value =
-      file
+      pdfFile.value =
+          file
 
-  pdfPreviewUrl.value =
-      URL.createObjectURL(file)
+      pdfPreviewUrl.value =
+          URL.createObjectURL(
+              file
+          )
 
-  paso.value =
-      "PDF_LISTO"
-}
+      paso.value =
+          "PDF_LISTO"
+
+    }
 
 /* ================================================================
    INICIAR ESCANEO
 ================================================================ */
 
-const iniciarEscaneo = () => {
+const iniciarEscaneo =
+    () => {
 
-  paginas.value =
-      []
+      paginas.value =
+          []
 
-  inputCamara.value?.click()
-}
+      inputCamara.value?.click()
+
+    }
 
 /* ================================================================
    CAPTURAR FOTO
 ================================================================ */
 
-const capturarImagen = async (
-    event: Event
-) => {
+const capturarImagen =
+    async (
+        event: Event
+    ) => {
 
-  const input =
-      event.target as HTMLInputElement
+      const input =
+          event.target as HTMLInputElement
 
-  const file =
-      input.files?.[0] ?? null
+      const file =
+          input.files?.[0] ?? null
 
-  if (!file) {
-    return
-  }
-
-  if (
-      !file.type.startsWith("image/")
-  ) {
-
-    ui.notify(
-        "Debe seleccionar una imagen.",
-        "warning"
-    )
-
-    return
-  }
-
-  const url =
-      URL.createObjectURL(file)
-
-  const img =
-      new Image()
-
-  img.onload =
-      async () => {
-
-        imagenOriginal.value =
-            img
-
-        seleccion.value = {
-          x: 0,
-          y: 0,
-          width: 0,
-          height: 0
-        }
-
-        paso.value =
-            "RECORTAR"
-
-        await nextTick()
-
-        dibujarCanvas()
+      if (!file) {
+        return
       }
 
-  img.onerror =
-      () => {
+      if (
+          !file.type.startsWith(
+              "image/"
+          )
+      ) {
 
         ui.notify(
-            "No fue posible cargar la fotografía.",
-            "error"
+            "Debe seleccionar una imagen.",
+            "warning"
         )
+
+        input.value =
+            ""
+
+        return
       }
 
-  img.src =
-      url
+      const url =
+          URL.createObjectURL(
+              file
+          )
 
-  input.value =
-      ""
-}
+      const img =
+          new Image()
+
+      img.onload =
+          async () => {
+
+            imagenOriginal.value =
+                img
+
+            seleccion.value = {
+              x: 0,
+              y: 0,
+              width: 0,
+              height: 0
+            }
+
+            paso.value =
+                "RECORTAR"
+
+            await nextTick()
+
+            dibujarCanvas()
+
+            /*
+             * Ya que la imagen quedó cargada
+             * podemos liberar el object URL.
+             */
+            URL.revokeObjectURL(
+                url
+            )
+
+          }
+
+      img.onerror =
+          () => {
+
+            URL.revokeObjectURL(
+                url
+            )
+
+            ui.notify(
+                "No fue posible cargar la fotografía.",
+                "error"
+            )
+
+          }
+
+      img.src =
+          url
+
+      input.value =
+          ""
+
+    }
 
 /* ================================================================
    DIBUJAR CANVAS
 ================================================================ */
 
-const dibujarCanvas = () => {
-
-  const canvas =
-      cropCanvas.value
-
-  const image =
-      imagenOriginal.value
-
-  if (
-      !canvas ||
-      !image
-  ) {
-    return
-  }
-
-  const maxWidth =
-      Math.min(
-          900,
-          window.innerWidth - 70
-      )
-
-  const scale =
-      Math.min(
-          1,
-          maxWidth / image.naturalWidth
-      )
-
-  canvas.width =
-      Math.round(
-          image.naturalWidth * scale
-      )
-
-  canvas.height =
-      Math.round(
-          image.naturalHeight * scale
-      )
-
-  const ctx =
-      canvas.getContext("2d")
-
-  if (!ctx) {
-    return
-  }
-
-  ctx.clearRect(
-      0,
-      0,
-      canvas.width,
-      canvas.height
-  )
-
-  ctx.drawImage(
-      image,
-      0,
-      0,
-      canvas.width,
-      canvas.height
-  )
-
-  /*
-   * Dibujar selección.
-   */
-  if (
-      seleccion.value.width > 3 &&
-      seleccion.value.height > 3
-  ) {
-
-    ctx.save()
-
-    ctx.fillStyle =
-        "rgba(0,0,0,.42)"
-
-    ctx.fillRect(
-        0,
-        0,
-        canvas.width,
-        canvas.height
-    )
-
-    ctx.clearRect(
-        seleccion.value.x,
-        seleccion.value.y,
-        seleccion.value.width,
-        seleccion.value.height
-    )
-
-    ctx.drawImage(
-        image,
-
-        seleccion.value.x /
-        canvas.width *
-        image.naturalWidth,
-
-        seleccion.value.y /
-        canvas.height *
-        image.naturalHeight,
-
-        seleccion.value.width /
-        canvas.width *
-        image.naturalWidth,
-
-        seleccion.value.height /
-        canvas.height *
-        image.naturalHeight,
-
-        seleccion.value.x,
-        seleccion.value.y,
-        seleccion.value.width,
-        seleccion.value.height
-    )
-
-    ctx.strokeStyle =
-        "#00afd0"
-
-    ctx.lineWidth =
-        4
-
-    ctx.strokeRect(
-        seleccion.value.x,
-        seleccion.value.y,
-        seleccion.value.width,
-        seleccion.value.height
-    )
-
-    ctx.restore()
-  }
-}
-
-/* ================================================================
-   COORDENADAS POINTER
-================================================================ */
-
-const obtenerPunto = (
-    event: PointerEvent
-) => {
-
-  const canvas =
-      cropCanvas.value
-
-  if (!canvas) {
-    return {
-      x: 0,
-      y: 0
-    }
-  }
-
-  const rect =
-      canvas.getBoundingClientRect()
-
-  return {
-    x:
-        (event.clientX - rect.left) *
-        (canvas.width / rect.width),
-
-    y:
-        (event.clientY - rect.top) *
-        (canvas.height / rect.height)
-  }
-}
-
-/* ================================================================
-   SELECCIÓN
-================================================================ */
-
-const iniciarSeleccion = (
-    event: PointerEvent
-) => {
-
-  const punto =
-      obtenerPunto(event)
-
-  inicioSeleccion.value =
-      punto
-
-  seleccion.value = {
-    x: punto.x,
-    y: punto.y,
-    width: 0,
-    height: 0
-  }
-
-  seleccionando.value =
-      true
-}
-
-const moverSeleccion = (
-    event: PointerEvent
-) => {
-
-  if (
-      !seleccionando.value
-  ) {
-    return
-  }
-
-  const punto =
-      obtenerPunto(event)
-
-  const x =
-      Math.min(
-          inicioSeleccion.value.x,
-          punto.x
-      )
-
-  const y =
-      Math.min(
-          inicioSeleccion.value.y,
-          punto.y
-      )
-
-  const width =
-      Math.abs(
-          punto.x -
-          inicioSeleccion.value.x
-      )
-
-  const height =
-      Math.abs(
-          punto.y -
-          inicioSeleccion.value.y
-      )
-
-  seleccion.value = {
-    x,
-    y,
-    width,
-    height
-  }
-
-  dibujarCanvas()
-}
-
-const terminarSeleccion = () => {
-  seleccionando.value =
-      false
-}
-
-/* ================================================================
-   PROCESAR RECORTE
-================================================================ */
-
-const procesarRecorte = async () => {
-
-  const sourceCanvas =
-      cropCanvas.value
-
-  if (!sourceCanvas) {
-    return
-  }
-
-  let sx = 0
-  let sy = 0
-  let sw = sourceCanvas.width
-  let sh = sourceCanvas.height
-
-  if (
-      seleccion.value.width > 20 &&
-      seleccion.value.height > 20
-  ) {
-
-    sx =
-        Math.round(
-            seleccion.value.x
-        )
-
-    sy =
-        Math.round(
-            seleccion.value.y
-        )
-
-    sw =
-        Math.round(
-            seleccion.value.width
-        )
-
-    sh =
-        Math.round(
-            seleccion.value.height
-        )
-  }
-
-  const output =
-      document.createElement("canvas")
-
-  output.width =
-      sw
-
-  output.height =
-      sh
-
-  const ctx =
-      output.getContext("2d")
-
-  if (!ctx) {
-    return
-  }
-
-  /*
-   * Dibujamos imagen recortada.
-   */
-  ctx.drawImage(
-      sourceCanvas,
-      sx,
-      sy,
-      sw,
-      sh,
-      0,
-      0,
-      sw,
-      sh
-  )
-
-  /*
-   * Aplicamos filtro tipo escáner.
-   */
-  aplicarFiltroDocumento(
-      output
-  )
-
-  const dataUrl =
-      output.toDataURL(
-          "image/jpeg",
-          0.92
-      )
-
-  const blob =
-      await canvasToBlob(
-          output
-      )
-
-  const url =
-      URL.createObjectURL(
-          blob
-      )
-
-  paginas.value.push({
-    id:
-        `${Date.now()}-${Math.random()}`,
-
-    blob,
-    url,
-    dataUrl
-  })
-
-  paso.value =
-      "PAGINAS"
-
-  ui.notify(
-      `Hoja ${paginas.value.length} agregada correctamente.`,
-      "success"
-  )
-}
-
-/* ================================================================
-   FILTRO DOCUMENTO
-
-   Blanco/gris + contraste para simular escaneo.
-================================================================ */
-
-const aplicarFiltroDocumento = (
-    canvas: HTMLCanvasElement
-) => {
-
-  const ctx =
-      canvas.getContext(
-          "2d",
-          {
-            willReadFrequently: true
-          }
-      )
-
-  if (!ctx) {
-    return
-  }
-
-  const imageData =
-      ctx.getImageData(
+const dibujarCanvas =
+    () => {
+
+      const canvas =
+          cropCanvas.value
+
+      const image =
+          imagenOriginal.value
+
+      if (
+          !canvas ||
+          !image
+      ) {
+        return
+      }
+
+      const maxWidth =
+          Math.min(
+              900,
+              window.innerWidth - 70
+          )
+
+      const scale =
+          Math.min(
+              1,
+              maxWidth /
+              image.naturalWidth
+          )
+
+      canvas.width =
+          Math.round(
+              image.naturalWidth *
+              scale
+          )
+
+      canvas.height =
+          Math.round(
+              image.naturalHeight *
+              scale
+          )
+
+      const ctx =
+          canvas.getContext(
+              "2d"
+          )
+
+      if (!ctx) {
+        return
+      }
+
+      ctx.clearRect(
           0,
           0,
           canvas.width,
           canvas.height
       )
 
-  const data =
-      imageData.data
+      ctx.drawImage(
+          image,
+          0,
+          0,
+          canvas.width,
+          canvas.height
+      )
 
-  /*
-   * Contraste.
-   */
-  const contrast =
-      1.25
+      /*
+       * Dibujar selección.
+       */
+      if (
+          seleccion.value.width > 3 &&
+          seleccion.value.height > 3
+      ) {
 
-  for (
-      let i = 0;
-      i < data.length;
-      i += 4
-  ) {
+        ctx.save()
 
-    const r =
-        data[i]
+        ctx.fillStyle =
+            "rgba(0,0,0,.42)"
 
-    const g =
-        data[i + 1]
-
-    const b =
-        data[i + 2]
-
-    /*
-     * Escala de grises.
-     */
-    let gray =
-        (
-            r * 0.299 +
-            g * 0.587 +
-            b * 0.114
-        )
-
-    /*
-     * Aclarar fondo.
-     */
-    gray =
-        gray * 1.10 + 5
-
-    /*
-     * Contraste.
-     */
-    gray =
-        (
-            gray - 128
-        ) *
-        contrast +
-        128
-
-    gray =
-        Math.max(
+        ctx.fillRect(
             0,
-            Math.min(
-                255,
-                gray
-            )
+            0,
+            canvas.width,
+            canvas.height
         )
 
-    data[i] =
-        gray
+        ctx.clearRect(
+            seleccion.value.x,
+            seleccion.value.y,
+            seleccion.value.width,
+            seleccion.value.height
+        )
 
-    data[i + 1] =
-        gray
+        ctx.drawImage(
+            image,
 
-    data[i + 2] =
-        gray
-  }
+            seleccion.value.x /
+            canvas.width *
+            image.naturalWidth,
 
-  ctx.putImageData(
-      imageData,
-      0,
-      0
-  )
-}
+            seleccion.value.y /
+            canvas.height *
+            image.naturalHeight,
+
+            seleccion.value.width /
+            canvas.width *
+            image.naturalWidth,
+
+            seleccion.value.height /
+            canvas.height *
+            image.naturalHeight,
+
+            seleccion.value.x,
+            seleccion.value.y,
+            seleccion.value.width,
+            seleccion.value.height
+        )
+
+        ctx.strokeStyle =
+            "#00afd0"
+
+        ctx.lineWidth =
+            4
+
+        ctx.strokeRect(
+            seleccion.value.x,
+            seleccion.value.y,
+            seleccion.value.width,
+            seleccion.value.height
+        )
+
+        ctx.restore()
+
+      }
+
+    }
+
+/* ================================================================
+   COORDENADAS POINTER
+================================================================ */
+
+const obtenerPunto =
+    (
+        event: PointerEvent
+    ) => {
+
+      const canvas =
+          cropCanvas.value
+
+      if (!canvas) {
+
+        return {
+          x: 0,
+          y: 0
+        }
+
+      }
+
+      const rect =
+          canvas.getBoundingClientRect()
+
+      return {
+
+        x:
+            (
+                event.clientX -
+                rect.left
+            ) *
+            (
+                canvas.width /
+                rect.width
+            ),
+
+        y:
+            (
+                event.clientY -
+                rect.top
+            ) *
+            (
+                canvas.height /
+                rect.height
+            )
+
+      }
+
+    }
+
+/* ================================================================
+   SELECCIÓN
+================================================================ */
+
+const iniciarSeleccion =
+    (
+        event: PointerEvent
+    ) => {
+
+      const punto =
+          obtenerPunto(
+              event
+          )
+
+      inicioSeleccion.value =
+          punto
+
+      seleccion.value = {
+        x: punto.x,
+        y: punto.y,
+        width: 0,
+        height: 0
+      }
+
+      seleccionando.value =
+          true
+
+    }
+
+const moverSeleccion =
+    (
+        event: PointerEvent
+    ) => {
+
+      if (
+          !seleccionando.value
+      ) {
+        return
+      }
+
+      const punto =
+          obtenerPunto(
+              event
+          )
+
+      const x =
+          Math.min(
+              inicioSeleccion.value.x,
+              punto.x
+          )
+
+      const y =
+          Math.min(
+              inicioSeleccion.value.y,
+              punto.y
+          )
+
+      const width =
+          Math.abs(
+              punto.x -
+              inicioSeleccion.value.x
+          )
+
+      const height =
+          Math.abs(
+              punto.y -
+              inicioSeleccion.value.y
+          )
+
+      seleccion.value = {
+        x,
+        y,
+        width,
+        height
+      }
+
+      dibujarCanvas()
+
+    }
+
+const terminarSeleccion =
+    () => {
+
+      seleccionando.value =
+          false
+
+    }
+
+/* ================================================================
+   PROCESAR RECORTE
+================================================================ */
+
+const procesarRecorte =
+    async () => {
+
+      const sourceCanvas =
+          cropCanvas.value
+
+      if (!sourceCanvas) {
+        return
+      }
+
+      let sx =
+          0
+
+      let sy =
+          0
+
+      let sw =
+          sourceCanvas.width
+
+      let sh =
+          sourceCanvas.height
+
+      if (
+          seleccion.value.width > 20 &&
+          seleccion.value.height > 20
+      ) {
+
+        sx =
+            Math.round(
+                seleccion.value.x
+            )
+
+        sy =
+            Math.round(
+                seleccion.value.y
+            )
+
+        sw =
+            Math.round(
+                seleccion.value.width
+            )
+
+        sh =
+            Math.round(
+                seleccion.value.height
+            )
+
+      }
+
+      const output =
+          document.createElement(
+              "canvas"
+          )
+
+      output.width =
+          sw
+
+      output.height =
+          sh
+
+      const ctx =
+          output.getContext(
+              "2d"
+          )
+
+      if (!ctx) {
+        return
+      }
+
+      /*
+       * Dibujamos imagen recortada.
+       */
+      ctx.drawImage(
+          sourceCanvas,
+          sx,
+          sy,
+          sw,
+          sh,
+          0,
+          0,
+          sw,
+          sh
+      )
+
+      /*
+       * Aplicamos filtro tipo escáner.
+       */
+      aplicarFiltroDocumento(
+          output
+      )
+
+      const dataUrl =
+          output.toDataURL(
+              "image/jpeg",
+              0.92
+          )
+
+      const blob =
+          await canvasToBlob(
+              output
+          )
+
+      const url =
+          URL.createObjectURL(
+              blob
+          )
+
+      paginas.value.push({
+
+        id:
+            `${Date.now()}-${Math.random()}`,
+
+        blob,
+
+        url,
+
+        dataUrl
+
+      })
+
+      paso.value =
+          "PAGINAS"
+
+      ui.notify(
+          `Hoja ${paginas.value.length} agregada correctamente.`,
+          "success"
+      )
+
+    }
+
+/* ================================================================
+   FILTRO DOCUMENTO
+================================================================ */
+
+const aplicarFiltroDocumento =
+    (
+        canvas: HTMLCanvasElement
+    ) => {
+
+      const ctx =
+          canvas.getContext(
+              "2d",
+              {
+                willReadFrequently:
+                    true
+              }
+          )
+
+      if (!ctx) {
+        return
+      }
+
+      const imageData =
+          ctx.getImageData(
+              0,
+              0,
+              canvas.width,
+              canvas.height
+          )
+
+      const data =
+          imageData.data
+
+      const contrast =
+          1.25
+
+      for (
+          let i = 0;
+          i < data.length;
+          i += 4
+      ) {
+
+        const r =
+            data[i]
+
+        const g =
+            data[i + 1]
+
+        const b =
+            data[i + 2]
+
+        let gray =
+            (
+                r * 0.299 +
+                g * 0.587 +
+                b * 0.114
+            )
+
+        /*
+         * Aclarar fondo.
+         */
+        gray =
+            gray * 1.10 + 5
+
+        /*
+         * Contraste.
+         */
+        gray =
+            (
+                gray - 128
+            ) *
+            contrast +
+            128
+
+        gray =
+            Math.max(
+                0,
+                Math.min(
+                    255,
+                    gray
+                )
+            )
+
+        data[i] =
+            gray
+
+        data[i + 1] =
+            gray
+
+        data[i + 2] =
+            gray
+
+      }
+
+      ctx.putImageData(
+          imageData,
+          0,
+          0
+      )
+
+    }
 
 /* ================================================================
    CANVAS -> BLOB
 ================================================================ */
 
-const canvasToBlob = (
-    canvas: HTMLCanvasElement
-): Promise<Blob> => {
+const canvasToBlob =
+    (
+        canvas: HTMLCanvasElement
+    ): Promise<Blob> => {
 
-  return new Promise(
-      (
-          resolve,
-          reject
-      ) => {
+      return new Promise(
+          (
+              resolve,
+              reject
+          ) => {
 
-        canvas.toBlob(
-            blob => {
+            canvas.toBlob(
+                blob => {
 
-              if (!blob) {
-                reject(
-                    new Error(
-                        "No se pudo generar la imagen."
+                  if (!blob) {
+
+                    reject(
+                        new Error(
+                            "No se pudo generar la imagen."
+                        )
                     )
-                )
 
-                return
-              }
+                    return
 
-              resolve(blob)
-            },
+                  }
 
-            "image/jpeg",
-            0.92
-        )
-      }
-  )
-}
+                  resolve(
+                      blob
+                  )
+
+                },
+
+                "image/jpeg",
+
+                0.92
+            )
+
+          }
+      )
+
+    }
 
 /* ================================================================
    OTRA HOJA
 ================================================================ */
 
-const agregarOtraHoja = () => {
-  inputCamara.value?.click()
-}
+const agregarOtraHoja =
+    () => {
+
+      inputCamara.value?.click()
+
+    }
 
 const tomarOtraFotoSinGuardar =
     () => {
@@ -1295,39 +1851,46 @@ const tomarOtraFotoSinGuardar =
           "PAGINAS"
 
       inputCamara.value?.click()
+
     }
 
 /* ================================================================
    ELIMINAR HOJA
 ================================================================ */
 
-const eliminarPagina = (
-    index: number
-) => {
+const eliminarPagina =
+    (
+        index: number
+    ) => {
 
-  const pagina =
-      paginas.value[index]
+      const pagina =
+          paginas.value[index]
 
-  if (
-      pagina?.url
-  ) {
-    URL.revokeObjectURL(
-        pagina.url
-    )
-  }
+      if (
+          pagina?.url
+      ) {
 
-  paginas.value.splice(
-      index,
-      1
-  )
+        URL.revokeObjectURL(
+            pagina.url
+        )
 
-  if (
-      paginas.value.length === 0
-  ) {
-    paso.value =
-        "ORIGEN"
-  }
-}
+      }
+
+      paginas.value.splice(
+          index,
+          1
+      )
+
+      if (
+          paginas.value.length === 0
+      ) {
+
+        paso.value =
+            "ORIGEN"
+
+      }
+
+    }
 
 /* ================================================================
    CONVERTIR A PDF
@@ -1346,6 +1909,7 @@ const convertirPaginasAPdf =
         )
 
         return
+
       }
 
       try {
@@ -1354,10 +1918,6 @@ const convertirPaginasAPdf =
             true
         )
 
-        /*
-         * Creamos inicialmente el PDF
-         * tomando orientación de la primera página.
-         */
         let pdf:
             jsPDF | null =
             null
@@ -1368,20 +1928,19 @@ const convertirPaginasAPdf =
                 index
             ) => {
 
-              const img =
-                  new Image()
-
-              img.src =
-                  pagina.dataUrl
-
               /*
-               * dataURL ya tiene dimensiones,
-               * pero para PDF usamos tamaño A4
-               * conservando orientación.
+               * Obtener dimensiones reales de la imagen
+               * directamente desde jsPDF.
                */
+              const propiedadesImagen =
+                  new jsPDF()
+                      .getImageProperties(
+                          pagina.dataUrl
+                      )
+
               const orientation =
-                  img.width >
-                  img.height
+                  propiedadesImagen.width >
+                  propiedadesImagen.height
                       ? "landscape"
                       : "portrait"
 
@@ -1392,8 +1951,10 @@ const convertirPaginasAPdf =
                 pdf =
                     new jsPDF({
                       orientation,
-                      unit: "mm",
-                      format: "a4"
+                      unit:
+                          "mm",
+                      format:
+                          "a4"
                     })
 
               } else {
@@ -1402,6 +1963,7 @@ const convertirPaginasAPdf =
                     "a4",
                     orientation
                 )
+
               }
 
               const pageWidth =
@@ -1414,10 +1976,6 @@ const convertirPaginasAPdf =
                       .pageSize
                       .getHeight()
 
-              /*
-               * Dejamos margen pequeño,
-               * como documento escaneado.
-               */
               const margin =
                   5
 
@@ -1429,11 +1987,7 @@ const convertirPaginasAPdf =
                   pageHeight -
                   margin * 2
 
-              /*
-               * jsPDF obtiene proporción
-               * automáticamente con getImageProperties.
-               */
-              const props =
+              const propsImagen =
                   pdf!.getImageProperties(
                       pagina.dataUrl
                   )
@@ -1441,18 +1995,18 @@ const convertirPaginasAPdf =
               const ratio =
                   Math.min(
                       availableWidth /
-                      props.width,
+                      propsImagen.width,
 
                       availableHeight /
-                      props.height
+                      propsImagen.height
                   )
 
               const width =
-                  props.width *
+                  propsImagen.width *
                   ratio
 
               const height =
-                  props.height *
+                  propsImagen.height *
                   ratio
 
               const x =
@@ -1477,13 +2031,16 @@ const convertirPaginasAPdf =
                   undefined,
                   "FAST"
               )
+
             }
         )
 
         if (!pdf) {
+
           throw new Error(
               "No fue posible crear el PDF."
           )
+
         }
 
         const blob =
@@ -1496,7 +2053,9 @@ const convertirPaginasAPdf =
 
         const file =
             new File(
-                [blob],
+                [
+                  blob
+                ],
                 nombre,
                 {
                   type:
@@ -1513,11 +2072,10 @@ const convertirPaginasAPdf =
             "success"
         )
 
-      } catch (
-          error: any
-          ) {
+      } catch (error: any) {
 
         console.error(
+            "Error convirtiendo PDF:",
             error
         )
 
@@ -1532,7 +2090,9 @@ const convertirPaginasAPdf =
         ui.setLoadGlobal(
             false
         )
+
       }
+
     }
 
 /* ================================================================
@@ -1552,6 +2112,7 @@ const guardarContrato =
         )
 
         return
+
       }
 
       if (
@@ -1564,6 +2125,7 @@ const guardarContrato =
         )
 
         return
+
       }
 
       const formData =
@@ -1605,9 +2167,7 @@ const guardarContrato =
         dialog.value =
             false
 
-      } catch (
-          error: any
-          ) {
+      } catch (error: any) {
 
         console.error(
             "Error guardando contrato:",
@@ -1629,43 +2189,51 @@ const guardarContrato =
         ui.setLoadGlobal(
             false
         )
+
       }
+
     }
 
 /* ================================================================
    PESO
 ================================================================ */
 
-const pesoArchivo = (
-    bytes: number
-) => {
+const pesoArchivo =
+    (
+        bytes: number
+    ) => {
 
-  if (
-      bytes < 1024
-  ) {
-    return `${bytes} B`
-  }
+      if (
+          bytes < 1024
+      ) {
 
-  if (
-      bytes <
-      1024 * 1024
-  ) {
+        return `${bytes} B`
 
-    return `${
-        (
-            bytes / 1024
-        ).toFixed(1)
-    } KB`
-  }
+      }
 
-  return `${
-      (
-          bytes /
-          1024 /
-          1024
-      ).toFixed(1)
-  } MB`
-}
+      if (
+          bytes <
+          1024 * 1024
+      ) {
+
+        return `${
+            (
+                bytes /
+                1024
+            ).toFixed(1)
+        } KB`
+
+      }
+
+      return `${
+          (
+              bytes /
+              1024 /
+              1024
+          ).toFixed(1)
+      } MB`
+
+    }
 
 /* ================================================================
    LIMPIEZA
@@ -1684,7 +2252,9 @@ const limpiarPreviewPdf =
 
         pdfPreviewUrl.value =
             null
+
       }
+
     }
 
 const limpiarPaginas =
@@ -1700,48 +2270,56 @@ const limpiarPaginas =
               URL.revokeObjectURL(
                   pagina.url
               )
+
             }
+
           }
       )
 
       paginas.value =
           []
+
     }
 
-const reiniciar = () => {
+const reiniciar =
+    () => {
 
-  limpiarPreviewPdf()
+      limpiarPreviewPdf()
 
-  limpiarPaginas()
+      limpiarPaginas()
 
-  pdfFile.value =
-      null
+      pdfFile.value =
+          null
 
-  imagenOriginal.value =
-      null
+      imagenOriginal.value =
+          null
 
-  seleccion.value = {
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0
-  }
+      seleccion.value = {
+        x: 0,
+        y: 0,
+        width: 0,
+        height: 0
+      }
 
-  paso.value =
-      "ORIGEN"
-}
+      paso.value =
+          "ORIGEN"
 
-const cerrar = () => {
+    }
 
-  if (
-      guardando.value
-  ) {
-    return
-  }
+const cerrar =
+    () => {
 
-  dialog.value =
-      false
-}
+      if (
+          guardando.value ||
+          generandoContrato.value
+      ) {
+        return
+      }
+
+      dialog.value =
+          false
+
+    }
 
 /* ================================================================
    UNMOUNT
@@ -1753,15 +2331,21 @@ onBeforeUnmount(
       limpiarPreviewPdf()
 
       limpiarPaginas()
+
     }
 )
 
 </script>
 
 <style scoped>
+
 .contrato-modal {
   overflow: hidden;
 }
+
+/* ================================================================
+   HEADER
+================================================================ */
 
 .contrato-header {
   display: flex;
@@ -1809,6 +2393,10 @@ onBeforeUnmount(
   color: #8a969e;
 }
 
+/* ================================================================
+   CONTENT
+================================================================ */
+
 .contrato-content {
   padding: 25px;
 }
@@ -1832,9 +2420,13 @@ onBeforeUnmount(
   font-size: 0.8rem;
 }
 
+/* ================================================================
+   OPCIONES
+================================================================ */
+
 .origen-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 15px;
 }
 
@@ -1850,19 +2442,28 @@ onBeforeUnmount(
   background: #fff;
   text-align: left;
   cursor: pointer;
-  transition: .18s ease;
+  transition:
+      border-color .18s ease,
+      background .18s ease,
+      box-shadow .18s ease;
 }
 
-.origen-card:hover {
+.origen-card:hover:not(:disabled) {
   border-color: rgba(var(--v-theme-primary), .35);
   background: rgba(var(--v-theme-primary), .025);
-  transform: translateY(-1px);
+  box-shadow: 0 7px 20px rgba(35, 50, 60, .06);
+}
+
+.origen-card:disabled {
+  cursor: wait;
+  opacity: .72;
 }
 
 .origen-icon {
   display: flex;
   width: 62px;
   height: 62px;
+  flex: 0 0 62px;
   align-items: center;
   justify-content: center;
   border-radius: 17px;
@@ -1873,6 +2474,25 @@ onBeforeUnmount(
 .origen-icon--pdf {
   color: #c43e3e;
   background: #fdeaea;
+}
+
+.origen-icon--expediente {
+  color: rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), .09);
+}
+
+.origen-icon--imprimir {
+  color: #168e59;
+  background: #e4f7ed;
+}
+
+.origen-card--imprimir {
+  border-color: rgba(22, 142, 89, .17);
+}
+
+.origen-card--imprimir:hover:not(:disabled) {
+  border-color: rgba(22, 142, 89, .38);
+  background: rgba(22, 142, 89, .025);
 }
 
 .origen-card > div:nth-child(2) {
@@ -1892,6 +2512,10 @@ onBeforeUnmount(
   font-size: .74rem;
   line-height: 1.45;
 }
+
+/* ================================================================
+   SCANNER
+================================================================ */
 
 .scanner-toolbar {
   display: flex;
@@ -1927,6 +2551,10 @@ onBeforeUnmount(
   align-items: center;
   margin-top: 16px;
 }
+
+/* ================================================================
+   PÁGINAS
+================================================================ */
 
 .paginas-grid {
   display: grid;
@@ -1995,6 +2623,10 @@ onBeforeUnmount(
   font-size: .67rem;
 }
 
+/* ================================================================
+   CONVERTIR
+================================================================ */
+
 .convertir-box {
   display: flex;
   align-items: center;
@@ -2022,6 +2654,10 @@ onBeforeUnmount(
   color: #85939b;
   font-size: .72rem;
 }
+
+/* ================================================================
+   PDF LISTO
+================================================================ */
 
 .archivo-listo {
   display: flex;
@@ -2089,13 +2725,23 @@ onBeforeUnmount(
   margin-top: 18px;
 }
 
+/* ================================================================
+   TABLET / MOBILE
+================================================================ */
+
 @media (max-width: 760px) {
+
   .contrato-content {
     padding: 18px 14px;
   }
 
   .origen-grid {
     grid-template-columns: 1fr;
+  }
+
+  .origen-card {
+    min-height: 108px;
+    padding: 16px;
   }
 
   .paginas-grid {
@@ -2123,9 +2769,15 @@ onBeforeUnmount(
   .pdf-preview-container {
     height: 58vh;
   }
+
 }
 
+/* ================================================================
+   MOBILE PEQUEÑO
+================================================================ */
+
 @media (max-width: 520px) {
+
   .contrato-header {
     padding: 15px;
   }
@@ -2134,6 +2786,33 @@ onBeforeUnmount(
     width: 44px;
     height: 44px;
     flex-basis: 44px;
+  }
+
+  .contrato-header-info strong {
+    font-size: .98rem;
+  }
+
+  .origen-card {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 12px;
+    min-height: 98px;
+    padding: 14px;
+    border-radius: 17px;
+  }
+
+  .origen-icon {
+    width: 52px;
+    height: 52px;
+    flex-basis: 52px;
+    border-radius: 15px;
+  }
+
+  .origen-card strong {
+    font-size: .84rem;
+  }
+
+  .origen-card span {
+    font-size: .68rem;
   }
 
   .paginas-grid {
@@ -2174,5 +2853,7 @@ onBeforeUnmount(
   .archivo-listo .v-chip {
     margin-left: 62px;
   }
+
 }
+
 </style>
