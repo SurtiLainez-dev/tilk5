@@ -1,5 +1,6 @@
 <template>
   <div class="plan-form">
+    <!-- ENCABEZADO -->
     <div class="form-header">
       <div>
         <h3>{{ plan.nombre }}</h3>
@@ -11,10 +12,11 @@
       </v-chip>
     </div>
 
+    <!-- INFORMACIÓN GENERAL -->
     <div class="info-grid">
       <div>
         <span>Precio del plan</span>
-        <strong>L {{ money(precioFinal) }}</strong>
+        <strong>L {{ money(totalCredito) }}</strong>
       </div>
 
       <div>
@@ -35,6 +37,7 @@
 
     <v-divider class="my-5" />
 
+    <!-- CONFIGURACIÓN -->
     <v-row>
       <v-col cols="12" md="6">
         <v-text-field
@@ -60,15 +63,30 @@
       </v-col>
     </v-row>
 
+    <!-- RESULTADO -->
     <div class="result-card">
       <div>
         <span>Periodo</span>
-        <strong>{{ form.periodo_pago }}</strong>
+        <strong>{{ periodoTexto }}</strong>
       </div>
 
       <div>
-        <span>Cantidad de cuotas</span>
+        <span>Total de pagos</span>
         <strong>{{ cantidadCuotas }}</strong>
+      </div>
+
+      <div class="prima-result">
+        <span>Primer pago / Prima</span>
+        <strong>L {{ money(primaCliente) }}</strong>
+
+        <small>
+          La prima corresponde al primer pago.
+        </small>
+      </div>
+
+      <div>
+        <span>Pagos restantes</span>
+        <strong>{{ cuotasRestantes }}</strong>
       </div>
 
       <div>
@@ -77,11 +95,28 @@
       </div>
 
       <div>
+        <span>Saldo después de prima</span>
+        <strong>L {{ money(saldoFinanciar) }}</strong>
+      </div>
+
+      <div class="total-result">
         <span>Total crédito</span>
         <strong>L {{ money(totalCredito) }}</strong>
       </div>
     </div>
 
+    <!-- ACLARACIÓN -->
+    <v-alert
+        type="info"
+        variant="tonal"
+        class="mt-5"
+        density="comfortable"
+    >
+      <strong>El primer pago se registra como prima.</strong>
+      Los pagos restantes completan el precio total del plan, sin intereses.
+    </v-alert>
+
+    <!-- COMENTARIO DEL PLAN -->
     <v-card
         v-if="plan.comentario"
         class="comentario-card mt-5"
@@ -98,10 +133,7 @@
       />
     </v-card>
 
-    <v-alert type="info" variant="tonal" class="mt-5">
-      Este plan no aplica interés. El precio final se divide entre las cuotas según el periodo seleccionado.
-    </v-alert>
-
+    <!-- BOTÓN -->
     <v-btn
         color="primary"
         size="large"
@@ -117,7 +149,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, watch } from "vue"
 
 const props = defineProps<{
   item: any
@@ -125,235 +157,637 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'seleccionar', data: any): void
+  (e: "seleccionar", data: any): void
 }>()
 
+/*
+|--------------------------------------------------------------------------
+| PERIODOS
+|--------------------------------------------------------------------------
+*/
+
 const periodos = [
-  { title: 'Mensual', value: 'MENSUAL' },
-  { title: 'Quincenal', value: 'QUINCENAL' },
-  { title: 'Semanal', value: 'SEMANAL' },
+  {
+    title: "Mensual",
+    value: "MENSUAL",
+  },
+  {
+    title: "Quincenal",
+    value: "QUINCENAL",
+  },
+  {
+    title: "Semanal",
+    value: "SEMANAL",
+  },
 ]
+
+/*
+|--------------------------------------------------------------------------
+| FORM
+|--------------------------------------------------------------------------
+*/
 
 const form = reactive({
   plazo_meses: 1,
-  periodo_pago: 'MENSUAL',
+  periodo_pago: "MENSUAL",
 })
 
 const errors = reactive({
-  plazo_meses: '',
+  plazo_meses: "",
 })
 
+/*
+|--------------------------------------------------------------------------
+| ARTÍCULO
+|--------------------------------------------------------------------------
+*/
+
 const nombreArticulo = computed(() => {
-  return props.item && props.item.articulo
-      ? props.item.articulo.nombre_articulo
-      : 'Artículo'
+  return props.item?.articulo?.nombre_articulo || "Artículo"
 })
 
 const cantidad = computed(() => {
-  return Number(props.item && props.item.cantidad ? props.item.cantidad : 1)
+  const valor = Number(props.item?.cantidad || 1)
+
+  return valor > 0 ? valor : 1
 })
 
-const precioFinal = computed(() => {
-  return Number(props.plan && props.plan.precio_final ? props.plan.precio_final : 0)
-})
+/*
+|--------------------------------------------------------------------------
+| PLAN
+|--------------------------------------------------------------------------
+*/
 
-const plazoMaximo = computed(() => {
-  return Number(props.plan && props.plan.plazo_meses ? props.plan.plazo_meses : 1)
-})
-
-const cuotaMensualBase = computed(() => {
-  if (plazoMaximo.value <= 0) return 0
-  return redondear(precioFinal.value / plazoMaximo.value)
-})
-
-const cantidadCuotas = computed(() => {
-  const meses = Number(form.plazo_meses || 0)
-
-  if (form.periodo_pago === 'SEMANAL') return meses * 4
-  if (form.periodo_pago === 'QUINCENAL') return meses * 2
-
-  return meses
-})
-
-const cuotaPeriodo = computed(() => {
-  if (cantidadCuotas.value <= 0) return 0
-  return redondear(precioFinal.value / cantidadCuotas.value)
+const precioUnitario = computed(() => {
+  return Number(props.plan?.precio_final || 0)
 })
 
 const totalCredito = computed(() => {
-  return redondear(precioFinal.value * cantidad.value)
+  return redondear(
+      precioUnitario.value * cantidad.value
+  )
 })
+
+const plazoMaximo = computed(() => {
+  const valor = Number(props.plan?.plazo_meses || 1)
+
+  return valor > 0 ? valor : 1
+})
+
+/*
+|--------------------------------------------------------------------------
+| CANTIDAD DE PAGOS
+|--------------------------------------------------------------------------
+|
+| IMPORTANTE:
+|
+| La cantidad de pagos INCLUYE LA PRIMA.
+|
+| Ejemplo:
+|
+| 5 meses mensual
+|
+| Pago 1 = PRIMA
+| Pago 2 = cuota
+| Pago 3 = cuota
+| Pago 4 = cuota
+| Pago 5 = cuota
+|
+*/
+
+const cantidadCuotas = computed(() => {
+  const meses = Number(form.plazo_meses || 1)
+
+  if (form.periodo_pago === "SEMANAL") {
+    return Math.max(1, meses * 4)
+  }
+
+  if (form.periodo_pago === "QUINCENAL") {
+    return Math.max(1, meses * 2)
+  }
+
+  return Math.max(1, meses)
+})
+
+/*
+|--------------------------------------------------------------------------
+| CUOTA DEL PERIODO
+|--------------------------------------------------------------------------
+|
+| Como es un plan SIN INTERÉS:
+|
+| total / cantidad de pagos
+|
+*/
+
+const cuotaPeriodo = computed(() => {
+  if (cantidadCuotas.value <= 0) {
+    return 0
+  }
+
+  return redondear(
+      totalCredito.value / cantidadCuotas.value
+  )
+})
+
+/*
+|--------------------------------------------------------------------------
+| PRIMA
+|--------------------------------------------------------------------------
+|
+| LA PRIMA SIEMPRE ES EL PRIMER PAGO.
+|
+| Por eso:
+|
+| prima = cuota del periodo
+|
+*/
+
+const primaCliente = computed(() => {
+  return cuotaPeriodo.value
+})
+
+/*
+|--------------------------------------------------------------------------
+| CUOTAS RESTANTES
+|--------------------------------------------------------------------------
+*/
+
+const cuotasRestantes = computed(() => {
+  return Math.max(
+      cantidadCuotas.value - 1,
+      0
+  )
+})
+
+/*
+|--------------------------------------------------------------------------
+| SALDO A FINANCIAR
+|--------------------------------------------------------------------------
+|
+| Después del primer pago/prima.
+|
+*/
+
+const saldoFinanciar = computed(() => {
+  return redondear(
+      Math.max(
+          totalCredito.value - primaCliente.value,
+          0
+      )
+  )
+})
+
+/*
+|--------------------------------------------------------------------------
+| CUOTA MENSUAL BASE
+|--------------------------------------------------------------------------
+|
+| Solo informativa.
+|
+*/
+
+const cuotaMensualBase = computed(() => {
+  if (plazoMaximo.value <= 0) {
+    return 0
+  }
+
+  return redondear(
+      totalCredito.value / plazoMaximo.value
+  )
+})
+
+/*
+|--------------------------------------------------------------------------
+| TEXTO PERIODO
+|--------------------------------------------------------------------------
+*/
+
+const periodoTexto = computed(() => {
+  if (form.periodo_pago === "SEMANAL") {
+    return "SEMANAL"
+  }
+
+  if (form.periodo_pago === "QUINCENAL") {
+    return "QUINCENAL"
+  }
+
+  return "MENSUAL"
+})
+
+/*
+|--------------------------------------------------------------------------
+| CARGAR PLAN
+|--------------------------------------------------------------------------
+*/
 
 watch(
     () => props.plan,
     () => {
       form.plazo_meses = plazoMaximo.value
-      form.periodo_pago = 'MENSUAL'
+      form.periodo_pago = "MENSUAL"
+
       limpiarErrores()
     },
-    { immediate: true }
+    {
+      immediate: true,
+    }
 )
+
+/*
+|--------------------------------------------------------------------------
+| VALIDAR PLAZO
+|--------------------------------------------------------------------------
+*/
 
 watch(
     () => form.plazo_meses,
     () => {
-      if (Number(form.plazo_meses || 0) > plazoMaximo.value) {
-        form.plazo_meses = plazoMaximo.value
+      let meses = Number(form.plazo_meses || 1)
+
+      if (meses > plazoMaximo.value) {
+        meses = plazoMaximo.value
       }
 
-      if (Number(form.plazo_meses || 0) < 1) {
-        form.plazo_meses = 1
+      if (meses < 1) {
+        meses = 1
       }
+
+      form.plazo_meses = meses
+
+      limpiarErrores()
     }
 )
 
+/*
+|--------------------------------------------------------------------------
+| SELECCIONAR PLAN
+|--------------------------------------------------------------------------
+*/
+
 function seleccionarDatos() {
-  emit('seleccionar', {
+  if (!validar()) {
+    return
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | IMPORTANTE
+  |--------------------------------------------------------------------------
+  |
+  | prima_cliente YA NO VA EN 0.
+  |
+  | El primer pago del plan se convierte en prima.
+  |
+  */
+
+  const data = {
+    /*
+    |--------------------------------------------------------------------------
+    | ARTÍCULO
+    |--------------------------------------------------------------------------
+    */
+
     cuerpo_carrito_compra_id: props.item.id,
+
     articulo_id: props.item.articulo_id,
 
     nombre_articulo: nombreArticulo.value,
-    codigo_sistema: props.item.articulo ? props.item.articulo.codigo_sistema : null,
+
+    codigo_sistema:
+        props.item?.articulo?.codigo_sistema || null,
+
     cantidad: cantidad.value,
 
+    /*
+    |--------------------------------------------------------------------------
+    | PLAN
+    |--------------------------------------------------------------------------
+    */
+
     nombre_plan: props.plan.nombre,
+
     id_plan: props.plan.id,
 
-    prima_sugerida: 0,
-    prima_cliente: 0,
-    saldo_financiar: precioFinal.value,
+    /*
+    |--------------------------------------------------------------------------
+    | PRIMA
+    |--------------------------------------------------------------------------
+    */
 
-    plazo_meses: Number(form.plazo_meses || 1),
-    cant_meses: Number(form.plazo_meses || 1),
-    periodo_pago: form.periodo_pago,
+    prima_sugerida: primaCliente.value,
 
-    cantidad_cuotas: cantidadCuotas.value,
-    cuota: cuotaPeriodo.value,
+    prima_cliente: primaCliente.value,
+
+    /*
+    |--------------------------------------------------------------------------
+    | CRÉDITO
+    |--------------------------------------------------------------------------
+    */
+
+    saldo_financiar: saldoFinanciar.value,
+
     total_credito: totalCredito.value,
 
+    /*
+    |--------------------------------------------------------------------------
+    | PLAZO
+    |--------------------------------------------------------------------------
+    */
+
+    plazo_meses: Number(
+        form.plazo_meses || 1
+    ),
+
+    cant_meses: Number(
+        form.plazo_meses || 1
+    ),
+
+    periodo_pago: form.periodo_pago,
+
+    /*
+    |--------------------------------------------------------------------------
+    | PAGOS
+    |--------------------------------------------------------------------------
+    |
+    | cantidad_cuotas INCLUYE la prima.
+    |
+    */
+
+    cantidad_cuotas:
+    cantidadCuotas.value,
+
+    cuotas_restantes:
+    cuotasRestantes.value,
+
+    cuota:
+    cuotaPeriodo.value,
+
+    /*
+    |--------------------------------------------------------------------------
+    | IDENTIFICACIÓN DEL TIPO DE PLAN
+    |--------------------------------------------------------------------------
+    */
+
     tipo_venta: props.plan.tipo_venta,
+
     tipo_calculo: props.plan.tipo_calculo,
 
+    /*
+    |--------------------------------------------------------------------------
+    | BANDERAS
+    |--------------------------------------------------------------------------
+    |
+    | Estas dos permiten que el padre sepa explícitamente
+    | cómo interpretar este plan.
+    |
+    */
+
+    primer_pago_es_prima: true,
+
+    prima_incluida_en_cuotas: true,
+
+    /*
+    |--------------------------------------------------------------------------
+    | PLAN COMPLETO
+    |--------------------------------------------------------------------------
+    */
+
     plan: props.plan,
-  })
+  }
+
+  emit("seleccionar", data)
 }
 
+/*
+|--------------------------------------------------------------------------
+| VALIDAR
+|--------------------------------------------------------------------------
+*/
+
 function validar() {
+  limpiarErrores()
+
   let ok = true
 
-  if (Number(form.plazo_meses || 0) <= 0) {
-    errors.plazo_meses = 'El plazo debe ser mayor a 0.'
+  const meses = Number(
+      form.plazo_meses || 0
+  )
+
+  if (meses <= 0) {
+    errors.plazo_meses =
+        "El plazo debe ser mayor a 0."
+
     ok = false
   }
 
-  if (Number(form.plazo_meses || 0) > plazoMaximo.value) {
-    errors.plazo_meses = 'No puede superar el plazo máximo del plan.'
+  if (meses > plazoMaximo.value) {
+    errors.plazo_meses =
+        "No puede superar el plazo máximo del plan."
+
     ok = false
   }
 
   return ok
 }
 
+/*
+|--------------------------------------------------------------------------
+| LIMPIAR ERRORES
+|--------------------------------------------------------------------------
+*/
+
 function limpiarErrores() {
-  errors.plazo_meses = ''
+  errors.plazo_meses = ""
 }
+
+/*
+|--------------------------------------------------------------------------
+| MONEY
+|--------------------------------------------------------------------------
+*/
 
 function money(value: any) {
-  return Number(value || 0).toLocaleString('es-HN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
+  return Number(value || 0).toLocaleString(
+      "es-HN",
+      {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }
+  )
 }
 
+/*
+|--------------------------------------------------------------------------
+| REDONDEAR
+|--------------------------------------------------------------------------
+*/
+
 function redondear(value: any) {
-  return Math.round(Number(value || 0) * 100) / 100
+  return (
+      Math.round(
+          (Number(value || 0) + Number.EPSILON) * 100
+      ) / 100
+  )
 }
 </script>
 
 <style scoped>
 .plan-form {
-  background: rgb(var(--v-theme-surface));
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 22px;
   padding: 18px;
+  padding-bottom: 90px;
+  border: 1px solid
+  rgba(
+      var(--v-border-color),
+      var(--v-border-opacity)
+  );
+  border-radius: 22px;
+  background: rgb(var(--v-theme-surface));
 }
+
+/* HEADER */
 
 .form-header {
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
   gap: 14px;
   margin-bottom: 18px;
 }
 
 .form-header h3 {
   margin: 0;
+  color: rgba(
+      var(--v-theme-on-surface),
+      0.9
+  );
   font-size: 21px;
   font-weight: 900;
 }
 
 .form-header p {
   margin: 5px 0 0;
-  color: rgba(var(--v-theme-on-surface), 0.55);
+  color: rgba(
+      var(--v-theme-on-surface),
+      0.55
+  );
 }
+
+/* INFO */
 
 .info-grid,
 .result-card {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
-.info-grid div,
-.result-card div {
+.info-grid > div,
+.result-card > div {
+  min-width: 0;
   padding: 14px;
   border-radius: 16px;
-  background: rgba(var(--v-theme-surface-variant), 0.35);
+  background: rgba(
+      var(--v-theme-surface-variant),
+      0.35
+  );
 }
 
 .info-grid span,
 .result-card span {
   display: block;
+  color: rgba(
+      var(--v-theme-on-surface),
+      0.55
+  );
   font-size: 12px;
-  color: rgba(var(--v-theme-on-surface), 0.55);
 }
 
 .info-grid strong,
 .result-card strong {
   display: block;
   margin-top: 5px;
+  color: rgba(
+      var(--v-theme-on-surface),
+      0.9
+  );
   font-size: 18px;
   font-weight: 900;
 }
 
-@media (max-width: 600px) {
-  .form-header {
-    flex-direction: column;
-  }
+/* PRIMA */
 
-  .info-grid,
-  .result-card {
-    grid-template-columns: 1fr;
-  }
+.prima-result {
+  border: 1px solid
+  rgba(
+      var(--v-theme-primary),
+      0.18
+  );
+
+  background: rgba(
+      var(--v-theme-primary),
+      0.08
+  ) !important;
 }
+
+.prima-result strong {
+  color: rgb(
+      var(--v-theme-primary)
+  );
+}
+
+.prima-result small {
+  display: block;
+  margin-top: 4px;
+  color: rgba(
+      var(--v-theme-on-surface),
+      0.55
+  );
+  font-size: 11px;
+}
+
+/* TOTAL */
+
+.total-result {
+  border: 1px solid
+  rgba(
+      var(--v-theme-primary),
+      0.12
+  );
+}
+
+/* COMENTARIO */
+
 .comentario-card {
   padding: 18px;
+  border: 1px solid
+  rgba(
+      var(--v-border-color),
+      var(--v-border-opacity)
+  );
   border-radius: 18px;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  background: rgba(var(--v-theme-surface-variant), 0.25);
+  background: rgba(
+      var(--v-theme-surface-variant),
+      0.25
+  );
 }
 
 .comentario-title {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-bottom: 14px;
   font-size: 18px;
   font-weight: 900;
-  margin-bottom: 14px;
 }
 
 .comentario-html {
+  color: rgba(
+      var(--v-theme-on-surface),
+      0.85
+  );
   line-height: 1.7;
-  color: rgba(var(--v-theme-on-surface), 0.85);
 }
 
 .comentario-html :deep(h1),
@@ -386,16 +820,46 @@ function redondear(value: any) {
 
 .comentario-html :deep(table) {
   width: 100%;
-  border-collapse: collapse;
   margin-top: 10px;
+  border-collapse: collapse;
 }
 
 .comentario-html :deep(td),
 .comentario-html :deep(th) {
-  border: 1px solid #ddd;
   padding: 8px;
+  border: 1px solid #ddd;
 }
-.plan-form {
-  padding-bottom: 90px;
+
+/* MÓVIL */
+
+@media (max-width: 600px) {
+  .plan-form {
+    padding: 14px;
+    padding-bottom: 90px;
+    border-radius: 18px;
+  }
+
+  .form-header {
+    flex-direction: column;
+  }
+
+  .form-header h3 {
+    font-size: 18px;
+  }
+
+  .info-grid,
+  .result-card {
+    grid-template-columns: 1fr;
+  }
+
+  .info-grid > div,
+  .result-card > div {
+    padding: 13px;
+  }
+
+  .info-grid strong,
+  .result-card strong {
+    font-size: 16px;
+  }
 }
 </style>
