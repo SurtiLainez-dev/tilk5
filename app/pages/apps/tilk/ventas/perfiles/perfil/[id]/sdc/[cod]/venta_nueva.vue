@@ -1473,11 +1473,7 @@
       <!-- ==============================================================
            MODAL FOTO DE SERIE
       =============================================================== -->
-      <v-dialog
-          v-model="dialogFotoSerie"
-          max-width="520"
-          persistent
-      >
+      <v-dialog v-model="dialogFotoSerie" max-width="520" persistent>
         <v-card
             rounded="xl"
             class="foto-serie-dialog"
@@ -3074,307 +3070,86 @@ const generarVenta =
     async () => {
       validarFechas()
 
-      if (
-          !puedeGenerar.value
-      ) {
-        ui.notify(
-            "Completa y valida toda la información antes de generar la venta.",
-            "warning"
-        )
-
+      if (!puedeGenerar.value) {
+        ui.notify("Completa y valida toda la información antes de generar la venta.", "warning")
         return
       }
 
       try {
-        ui.setLoadGlobal(
-            true
-        )
+        ui.setLoadGlobal(true)
 
-        const formData =
-            new FormData()
+        const formData = new FormData()
 
-        formData.append(
-            "token",
-            token
-        )
+        formData.append("token", token)
 
-        formData.append(
-            "tipo_venta",
-            "2"
-        )
+        formData.append("tipo_venta", "2")
 
-        formData.append(
-            "sucursal_id",
-            String(
-                datos.value
-                    .solicitud
-                    .sucursal_id
-            )
-        )
+        formData.append("sucursal_id", String(datos.value.solicitud.sucursal_id))
 
-        formData.append(
-            "cliente_id",
-            String(
-                datos.value
-                    .cliente
-                    .id
-            )
-        )
+        formData.append("cliente_id", String(datos.value.cliente.id))
 
-        articulos.value.forEach(
-            (
-                articulo,
-                index
-            ) => {
-              formData.append(
-                  `articulos[${index}][detalle_id]`,
-                  String(
-                      articulo.detalle_id
-                  )
-              )
-
-              formData.append(
-                  `articulos[${index}][articulo_id]`,
-                  String(
-                      articulo.articulo_id
-                  )
-              )
-
-              formData.append(
-                  `articulos[${index}][cantidad]`,
-                  String(
-                      articulo.cantidad ||
-                      1
-                  )
-              )
-
-              /*
-               * =====================================================
-               * REMISION ARTICULO ID
-               * =====================================================
-               */
-              if (
-                  articulo
-                      .remision_articulo_id
-              ) {
-                formData.append(
-                    `articulos[${index}][remision_articulo_id]`,
-                    String(
-                        articulo
-                            .remision_articulo_id
-                    )
-                )
+        articulos.value.forEach((articulo, index) => {
+              formData.append(`articulos[${index}][detalle_id]`, String(articulo.detalle_id))
+              formData.append(`articulos[${index}][articulo_id]`, String(articulo.articulo_id))
+              formData.append(`articulos[${index}][cantidad]`, String(articulo.cantidad || 1))
+              if (articulo.remision_articulo_id) {
+                formData.append(`articulos[${index}][remision_articulo_id]`, String(articulo.remision_articulo_id))
               }
-
-              /*
-               * =====================================================
-               * MOTOCICLETA ID
-               * =====================================================
-               */
-              if (
-                  articulo
-                      .motocicleta_id
-              ) {
-                formData.append(
-                    `articulos[${index}][motocicleta_id]`,
-                    String(
-                        articulo
-                            .motocicleta_id
-                    )
-                )
+              if (articulo.motocicleta_id) {
+                formData.append(`articulos[${index}][motocicleta_id]`, String(articulo.motocicleta_id))
               }
-
-              formData.append(
-                  `articulos[${index}][serie_fabricante]`,
-                  String(
-                      articulo
-                          .captura
-                          ?.serie_fabricante
-                      ||
-                      ""
-                  )
-              )
-
-              formData.append(
-                  `articulos[${index}][color]`,
-                  String(
-                      articulo
-                          .captura
-                          ?.color
-                      ||
-                      ""
-                  )
-              )
-
-              if (
-                  Number(
-                      articulo
-                          .is_motocicleta
-                  ) ===
-                  1
-              ) {
-                formData.append(
-                    `articulos[${index}][chasis]`,
-                    String(
-                        articulo
-                            .captura
-                            ?.chasis
-                        ||
-                        ""
-                    )
-                )
-
-                formData.append(
-                    `articulos[${index}][motor]`,
-                    String(
-                        articulo
-                            .captura
-                            ?.motor
-                        ||
-                        ""
-                    )
-                )
+              formData.append(`articulos[${index}][serie_fabricante]`, String(articulo.captura?.serie_fabricante || ""))
+              formData.append(`articulos[${index}][color]`, String(articulo.captura?.color || ""))
+              if (Number(articulo.is_motocicleta) === 1) {
+                formData.append(`articulos[${index}][chasis]`, String(articulo.captura?.chasis || ""))
+                formData.append(`articulos[${index}][motor]`, String(articulo.captura?.motor || ""))
               }
-
-              if (
-                  articulo
-                      .inventario_seleccionado
-                      ?.id
-              ) {
-                formData.append(
-                    `articulos[${index}][inventario_id]`,
-                    String(
-                        articulo
-                            .inventario_seleccionado
-                            .id
-                    )
-                )
+              if (articulo.inventario_seleccionado?.id) {
+                formData.append(`articulos[${index}][inventario_id]`, String(articulo.inventario_seleccionado.id))
               }
-
-              if (
-                  articulo
-                      .foto_serie
-                      ?.archivo
-                  instanceof
-                  File
-              ) {
-                formData.append(
-                    `articulos[${index}][foto_serie]`,
-                    articulo
-                        .foto_serie
-                        .archivo
-                )
+              if (articulo.foto_serie?.archivo instanceof File) {
+                formData.append(`articulos[${index}][foto_serie]`, articulo.foto_serie.archivo)
               }
             }
         )
 
-        cuotas.value.forEach(
-            (
-                pago,
-                index
-            ) => {
-              formData.append(
-                  `pagos[${index}][numero_pago]`,
-                  String(
-                      pago.numero_pago
-                      ||
-                      index + 1
-                  )
-              )
-
-              formData.append(
-                  `pagos[${index}][fecha_pago]`,
-                  String(
-                      pago.fecha_pago
-                      ||
-                      ""
-                  )
-              )
+        cuotas.value.forEach((pago, index) => {
+              formData.append(`pagos[${index}][numero_pago]`, String(pago.numero_pago || index + 1))
+              formData.append(`pagos[${index}][fecha_pago]`, String(pago.fecha_pago || ""))
             }
         )
 
-        const response =
-            await generarVentaSdc(
-                sdcCod,
-                clienteSlug,
-                formData
-            )
+        const response = await generarVentaSdc(sdcCod, clienteSlug, formData)
 
-        if (
-            !response?.estado
-        ) {
-          ui.notify(
-              response?.mensaje
-              ||
-              "No fue posible generar la venta.",
-              "error"
-          )
-
+        if (!response?.estado) {
+          ui.notify(response?.mensaje || "No fue posible generar la venta.", "error")
           return
         }
 
-        ui.notify(
-            response?.mensaje
-            ||
-            "La venta fue generada correctamente.",
-            "success"
-        )
+        ui.notify(response?.mensaje || "La venta fue generada correctamente.", "success")
 
-        const tabActual =
-            tabs.activeId
+        const tabActual = tabs.activeId
 
-        if (
-            tabActual
-        ) {
-          tabs.closeTab(
-              tabActual
-          )
+        if (tabActual) {
+          tabs.closeTab(tabActual)
         } else {
-          await navigateTo(
-              "/apps/tilk/ventas/perfiles"
-          )
+          await navigateTo("/apps/tilk/ventas/perfiles")
         }
 
-      } catch (
-          error: any
-          ) {
-        const response =
-            error
-                ?.response
-                ?.data
+      } catch (error: any) {
+        const response = error?.response?.data
 
-        let mensaje =
-            response?.mensaje
-            ||
-            response?.message
-            ||
-            "Ocurrió un error al generar la venta."
+        let mensaje = response?.mensaje || response?.message || "Ocurrió un error al generar la venta."
 
-        if (
-            response?.errors
-        ) {
-          const primerError =
-              Object
-                  .values(
-                      response.errors
-                  )
-                  .flat()
-                  .find(Boolean)
+        if (response?.errors) {
+          const primerError = Object.values(response.errors).flat().find(Boolean)
 
-          if (
-              primerError
-          ) {
-            mensaje =
-                String(
-                    primerError
-                )
+          if (primerError) {
+            mensaje = String(primerError)
           }
         }
 
-        ui.notify(
-            mensaje,
-            "error"
-        )
+        ui.notify(mensaje, "error")
 
       } finally {
         ui.setLoadGlobal(

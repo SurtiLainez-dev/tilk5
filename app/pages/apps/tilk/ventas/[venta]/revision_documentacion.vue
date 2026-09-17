@@ -1304,29 +1304,10 @@ const cerrarVenta = async () => {
 
   const formData = new FormData()
 
-  formData.append(
-      "venta",
-      String(venta.value.slug)
-  )
-
-  formData.append(
-      "token",
-      token
-  )
-
-  formData.append(
-      "acepta_contrato_pendiente",
-      contratoCargado.value
-          ? "0"
-          : "1"
-  )
-
-  formData.append(
-      "observacion",
-      contratoCargado.value
-          ? ""
-          : observacionCierre.value.trim()
-  )
+  formData.append("venta", String(venta.value.slug))
+  formData.append("token", token)
+  formData.append("acepta_contrato_pendiente", contratoCargado.value ? "0" : "1")
+  formData.append("observacion", contratoCargado.value ? "" : observacionCierre.value.trim())
 
   /*
    * Documentos.
