@@ -8,6 +8,7 @@
     <DireccionesSide :tab-id="activeTab.id" v-if="activeTab?.appKey === 'direcciones'" />
     <SacSide :tab-id="activeTab.id" v-if="activeTab?.appKey === 'sac'"/>
     <SideGenerico :tab-id="activeTab.id" v-if="activeTab?.appKey === 'facturacion'"/>
+    <SideOnline :tab-id="activeTab.id" v-if="activeTab?.appKey === 'blog'"/>
     <!--    <TKApp :tab-id="activeTab.id" v-if="activeTab?.appKey === 'tk'"/>-->
 
     <v-main class="main-layout">
@@ -84,6 +85,8 @@ import TKSides from "~/components/layouts/Sides/TKSides.vue";
 import SacSide from "~/components/layouts/Sides/SacSide.vue";
 import FacturacionApp from "~/pages/apps/facturacion.vue"
 import SideGenerico from "@app/components/layouts/Sides/SideGenerico.vue";
+import OnlineSurtilainez from "~/pages/apps/online_surtilainez.vue";
+import SideOnline from "~/components/layouts/Sides/SideOnline.vue";
 
 
 const ventasStore = useVentasStore();
@@ -113,6 +116,7 @@ const resolverComponent = (appKey: string) => {
     case "direcciones": return DireccionesApp;
     case "tk": return TKApp;
     case "facturacion": return FacturacionApp
+    case "blog": return OnlineSurtilainez
     default: return WelcomeApp;
   }
 };
@@ -172,6 +176,7 @@ watch(
                                     t.appKey === "sac" ? "/apps/sac" :
                                         t.appKey === "notificaciones" ? "/apps/notificaciones":
                                             t.appKey === "facturacion" ? "/apps/facturacion":
+                                                t.appKey === "blog" ? "/apps/online_surtilainez":
                                     "/inicio";
 
         tabsStore.setTabPath(t.id, init);
