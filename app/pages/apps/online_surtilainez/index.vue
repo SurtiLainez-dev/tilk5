@@ -163,4 +163,5 @@ const irA = (ruta: string)=>{
       0 6px 18px
       rgba(0, 0, 0, .07);
 }
+
 </style>
