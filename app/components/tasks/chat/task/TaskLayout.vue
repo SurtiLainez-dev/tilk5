@@ -45,16 +45,11 @@
           <v-icon size="20">mdi-comment-multiple</v-icon><span>Comentarios</span>
         </button>
 
-        <button
-            v-if="mostrarResolucion"
-            type="button"
-            class="task-nav-btn"
-            :class="{ active: vistaProject === VistaProjectEnum.edit }"
-            @click="setVistaProject(VistaProjectEnum.edit)"
-        >
+        <button v-if="mostrarResolucion" type="button" class="task-nav-btn" :class="{ active: vistaProject === VistaProjectEnum.edit }" @click="setVistaProject(VistaProjectEnum.edit)">
           <v-icon size="20">mdi-clipboard-edit</v-icon>
           <span>Resolución</span>
         </button>
+
 
         <button v-if="Task?.relacion_tabla && Task?.relacion_id" type="button" class="task-nav-btn" :class="{ active: vistaProject === VistaProjectEnum.proceso }" @click="setVistaProject(VistaProjectEnum.proceso)">
           <v-icon size="20">mdi-tools</v-icon><span>Proceso</span>
@@ -113,13 +108,14 @@ const saveProjectComment = async (payload: {
 
 const mostrarResolucion = computed(() => {
   const task: any = Task.value || {}
-  console.log("userId"+userId)
-  console.log("tak_auditor:"+task.auditor_id)
+
   const esResponsable =
       Number(TaskAssined.value) === Number(userId)
 
+  const esAuditor =
+      Number(task.auditor_id) === Number(userId)
 
-  return esResponsable
+  return esResponsable || esAuditor
 })
 </script>
 
