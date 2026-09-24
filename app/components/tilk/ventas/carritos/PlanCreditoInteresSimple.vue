@@ -19,15 +19,6 @@
           {{ nombreArticulo }}
         </div>
       </div>
-
-<!--      <v-chip-->
-<!--          color="orange"-->
-<!--          variant="tonal"-->
-<!--          size="small"-->
-<!--          class="font-weight-bold"-->
-<!--      >-->
-<!--        Cambiar de Plan-->
-<!--      </v-chip>-->
     </div>
 
     <!-- ============================================================
@@ -35,6 +26,7 @@
     ============================================================ -->
 
     <div class="plan-facts">
+
       <div class="fact-item">
         <span>Precio final</span>
 
@@ -59,7 +51,8 @@
         <span>Plazo máximo</span>
 
         <strong>
-          {{ plazoMaximo }} meses
+          {{ plazoMaximo }}
+          {{ plazoMaximo === 1 ? 'mes' : 'meses' }}
         </strong>
       </div>
 
@@ -72,6 +65,7 @@
           --
         </strong>
       </div>
+
     </div>
 
     <v-divider class="my-5" />
@@ -91,6 +85,7 @@
     <v-row class="mt-2" dense>
 
       <!-- PRIMA -->
+
       <v-col
           cols="12"
           md="4"
@@ -110,6 +105,7 @@
       </v-col>
 
       <!-- PLAZO -->
+
       <v-col
           cols="12"
           sm="6"
@@ -125,13 +121,14 @@
             density="comfortable"
             :error-messages="errors.plazo_meses"
             persistent-hint
-            :hint="`Selecciona entre 2 y ${plazoMaximo} meses.`"
+            :hint="`Selecciona entre 1 y ${plazoMaximo} ${plazoMaximo === 1 ? 'mes' : 'meses'}.`"
             prepend-inner-icon="mdi-calendar-range"
             @update:model-value="alCambiarPlazo"
         />
       </v-col>
 
       <!-- PERIODO -->
+
       <v-col
           cols="12"
           sm="6"
@@ -173,6 +170,7 @@
     <div class="payment-summary">
 
       <div class="payment-main">
+
         <div class="payment-label">
           Cuota {{ nombrePeriodo }}
         </div>
@@ -184,14 +182,19 @@
         <div class="payment-caption">
           {{ cantidadCuotas }}
           {{ cantidadCuotas === 1 ? 'pago' : 'pagos' }}
-          durante {{ form.plazo_meses }} meses
+          durante
+          {{ form.plazo_meses }}
+          {{ Number(form.plazo_meses) === 1 ? 'mes' : 'meses' }}
         </div>
+
       </div>
 
       <div class="payment-side">
 
         <div class="payment-side-row">
-          <span>Cuota mensual base</span>
+          <span>
+            Cuota mensual base
+          </span>
 
           <strong>
             L {{ money(cuotaMensualBase) }}
@@ -199,7 +202,9 @@
         </div>
 
         <div class="payment-side-row">
-          <span>Prima del cliente</span>
+          <span>
+            Prima del cliente
+          </span>
 
           <strong>
             L {{ money(form.prima_cliente) }}
@@ -207,7 +212,9 @@
         </div>
 
         <div class="payment-side-row">
-          <span>Frecuencia</span>
+          <span>
+            Frecuencia
+          </span>
 
           <strong>
             {{ form.periodo_pago }}
@@ -226,8 +233,13 @@
 
       <div class="detail-row">
         <div>
-          <span>Saldo a financiar</span>
-          <small>Precio final menos prima</small>
+          <span>
+            Saldo a financiar
+          </span>
+
+          <small>
+            Precio final menos prima
+          </small>
         </div>
 
         <strong>
@@ -235,10 +247,12 @@
         </strong>
       </div>
 
-
       <div class="detail-row">
         <div>
-          <span>Total del financiamiento</span>
+          <span>
+            Total del financiamiento
+          </span>
+
           <small>
             Prima + capital financiado + interés
           </small>
@@ -259,6 +273,7 @@
         v-if="plan.comentario"
         class="comentario-card mt-5"
     >
+
       <div class="comentario-title">
         <v-icon
             icon="mdi-information-outline"
@@ -272,6 +287,7 @@
           class="comentario-html"
           v-html="plan.comentario"
       />
+
     </div>
 
     <!-- ============================================================
@@ -311,6 +327,7 @@
 </template>
 
 <script setup lang="ts">
+
 import {
   computed,
   reactive,
@@ -374,7 +391,7 @@ const periodos = [
 
 const form = reactive({
   prima_cliente: 0,
-  plazo_meses: 2,
+  plazo_meses: 1,
   periodo_pago: 'MENSUAL',
 })
 
@@ -398,9 +415,12 @@ const nombreArticulo = computed(() => {
 })
 
 const cantidad = computed(() => {
-  return Number(
-      props.item?.cantidad
-      ?? 1
+  return Math.max(
+      Number(
+          props.item?.cantidad
+          ?? 1
+      ),
+      1
   )
 })
 
@@ -425,38 +445,57 @@ const tasaInteresAnual = computed(() => {
   )
 })
 
+/*
+|--------------------------------------------------------------------------
+| PLAZO MÁXIMO
+|--------------------------------------------------------------------------
+|
+| Ahora permitimos desde 1 mes.
+|
+*/
+
 const plazoMaximo = computed(() => {
-  const maximo =
-      Number(
-          props.plan?.plazo_meses
-          ?? 2
-      )
+
+  const maximo = Number(
+      props.plan?.plazo_meses
+      ?? 1
+  )
 
   return Math.max(
-      2,
+      1,
       Math.floor(maximo)
   )
 })
 
 /*
 |--------------------------------------------------------------------------
-| PLAZOS
+| PLAZOS DISPONIBLES
 |--------------------------------------------------------------------------
+|
+| Antes comenzaba en 2.
+| Ahora comienza en 1.
+|
 */
 
 const plazosDisponibles = computed(() => {
+
   const opciones: {
     title: string
     value: number
   }[] = []
 
   for (
-      let mes = 2;
+      let mes = 1;
       mes <= plazoMaximo.value;
       mes++
   ) {
+
     opciones.push({
-      title: `${mes} meses`,
+      title:
+          mes === 1
+              ? '1 mes'
+              : `${mes} meses`,
+
       value: mes,
     })
   }
@@ -472,6 +511,7 @@ const plazosDisponibles = computed(() => {
 
 const tipoTasa =
     computed<TipoTasaFinanciamiento>(() => {
+
       const value =
           String(
               props.plan?.tipo_tasa
@@ -491,14 +531,23 @@ const tipoTasa =
 
 /*
 |--------------------------------------------------------------------------
-| SALDO
+| SALDO A FINANCIAR
 |--------------------------------------------------------------------------
+|
+| Precio final - prima del cliente.
+|
+| Ejemplo:
+|
+| 4,490.01 - 999.93 = 3,490.08
+|
 */
 
 const saldoFinanciar = computed(() => {
+
   return Math.max(
       round(
-          precioFinal.value -
+          precioFinal.value
+          -
           Number(
               form.prima_cliente
               || 0
@@ -513,20 +562,18 @@ const saldoFinanciar = computed(() => {
 | FINANCIAMIENTO BASE
 |--------------------------------------------------------------------------
 |
-| MUY IMPORTANTE:
-|
 | El financiamiento SIEMPRE se calcula como mensual.
 |
-| La frecuencia SEMANAL o QUINCENAL NO vuelve
-| a calcular tasa ni interés.
+| SEMANAL y QUINCENAL únicamente distribuyen
+| la cuota mensual.
 |
-|--------------------------------------------------------------------------
 */
 
 const resultadoFinanciamiento =
     computed(() => {
 
       return calcularCuota({
+
         precioFinal:
             Number(
                 precioFinal.value
@@ -563,6 +610,7 @@ const resultadoFinanciamiento =
 */
 
 const cuotaMensualBase = computed(() => {
+
   return round(
       resultadoFinanciamiento.value
           ?.cuota
@@ -584,10 +632,10 @@ const cuotaMensualBase = computed(() => {
 | SEMANAL:
 | cuota mensual / 4
 |
-|--------------------------------------------------------------------------
 */
 
 const factorPeriodo = computed(() => {
+
   if (
       form.periodo_pago ===
       'SEMANAL'
@@ -612,6 +660,7 @@ const factorPeriodo = computed(() => {
 */
 
 const nombrePeriodo = computed(() => {
+
   if (
       form.periodo_pago ===
       'SEMANAL'
@@ -631,11 +680,12 @@ const nombrePeriodo = computed(() => {
 
 /*
 |--------------------------------------------------------------------------
-| CANTIDAD CUOTAS
+| CANTIDAD DE CUOTAS
 |--------------------------------------------------------------------------
 */
 
 const cantidadCuotas = computed(() => {
+
   const meses =
       Number(
           form.plazo_meses
@@ -649,7 +699,8 @@ const cantidadCuotas = computed(() => {
   }
 
   return (
-      meses *
+      meses
+      *
       factorPeriodo.value
   )
 })
@@ -659,18 +710,21 @@ const cantidadCuotas = computed(() => {
 | CUOTA POR PERIODO
 |--------------------------------------------------------------------------
 |
-| NO recalculamos financiamiento.
+| NO recalculamos el financiamiento.
 |
-| Únicamente dividimos:
+| Mensual:
+| cuota mensual
 |
-| mensual    = cuota mensual
-| quincenal  = cuota mensual / 2
-| semanal    = cuota mensual / 4
+| Quincenal:
+| cuota mensual / 2
 |
-|--------------------------------------------------------------------------
+| Semanal:
+| cuota mensual / 4
+|
 */
 
 const cuotaPeriodo = computed(() => {
+
   if (
       factorPeriodo.value <= 0
   ) {
@@ -678,7 +732,8 @@ const cuotaPeriodo = computed(() => {
   }
 
   return round(
-      cuotaMensualBase.value /
+      cuotaMensualBase.value
+      /
       factorPeriodo.value
   )
 })
@@ -687,19 +742,10 @@ const cuotaPeriodo = computed(() => {
 |--------------------------------------------------------------------------
 | INTERÉS TOTAL
 |--------------------------------------------------------------------------
-|
-| Siempre viene del cálculo MENSUAL BASE.
-|
-| Por lo tanto NO cambia por escoger:
-|
-| mensual
-| quincenal
-| semanal
-|
-|--------------------------------------------------------------------------
 */
 
 const interesTotal = computed(() => {
+
   return round(
       resultadoFinanciamiento.value
           ?.totalInteres
@@ -712,12 +758,29 @@ const interesTotal = computed(() => {
 | TOTAL DEL FINANCIAMIENTO
 |--------------------------------------------------------------------------
 |
-| También se conserva del cálculo base.
+| MUY IMPORTANTE:
 |
-|--------------------------------------------------------------------------
+| El helper calcularCuota() YA devuelve el total correspondiente
+| al plan seleccionado.
+|
+| NO multiplicamos por cantidad del carrito.
+|
+| Antes:
+|
+| totalCreditoUnidad * cantidad
+|
+| Eso provocaba:
+|
+| 9,701.76 * 2 = 19,403.52
+|
+| Ahora:
+|
+| totalCredito = totalAPagar
+|
 */
 
 const totalCreditoUnidad = computed(() => {
+
   return round(
       resultadoFinanciamiento.value
           ?.totalAPagar
@@ -726,27 +789,18 @@ const totalCreditoUnidad = computed(() => {
 })
 
 const totalCredito = computed(() => {
-  return round(
-      totalCreditoUnidad.value *
-      cantidad.value
-  )
+
+  return totalCreditoUnidad.value
 })
 
 /*
 |--------------------------------------------------------------------------
 | CAPITAL POR CUOTA
 |--------------------------------------------------------------------------
-|
-| Como quieres distribuir capital e interés
-| de forma pareja:
-|
-| capital por cuota =
-| saldo a financiar / cantidad cuotas
-|
-|--------------------------------------------------------------------------
 */
 
 const capitalPorCuota = computed(() => {
+
   if (
       cantidadCuotas.value <= 0
   ) {
@@ -754,7 +808,8 @@ const capitalPorCuota = computed(() => {
   }
 
   return round(
-      saldoFinanciar.value /
+      saldoFinanciar.value
+      /
       cantidadCuotas.value
   )
 })
@@ -763,14 +818,10 @@ const capitalPorCuota = computed(() => {
 |--------------------------------------------------------------------------
 | INTERÉS POR CUOTA
 |--------------------------------------------------------------------------
-|
-| interés por cuota =
-| interés total / cantidad cuotas
-|
-|--------------------------------------------------------------------------
 */
 
 const interesPorCuota = computed(() => {
+
   if (
       cantidadCuotas.value <= 0
   ) {
@@ -778,7 +829,8 @@ const interesPorCuota = computed(() => {
   }
 
   return round(
-      interesTotal.value /
+      interesTotal.value
+      /
       cantidadCuotas.value
   )
 })
@@ -790,6 +842,7 @@ const interesPorCuota = computed(() => {
 */
 
 const hintPrima = computed(() => {
+
   if (
       cuotaMensualBase.value <= 0
   ) {
@@ -840,6 +893,7 @@ const mensajeValidacion =
 
 const formValido =
     computed(() => {
+
       return validar(false)
     })
 
@@ -895,6 +949,9 @@ watch(
 |--------------------------------------------------------------------------
 | CAMBIO PLAZO
 |--------------------------------------------------------------------------
+|
+| Mínimo permitido: 1 mes.
+|
 */
 
 function alCambiarPlazo(
@@ -909,6 +966,7 @@ function alCambiarPlazo(
   if (
       !Number.isInteger(plazo)
   ) {
+
     form.plazo_meses =
         plazoMaximo.value
 
@@ -918,10 +976,10 @@ function alCambiarPlazo(
   }
 
   if (
-      plazo < 2
+      plazo < 1
   ) {
-    form.plazo_meses =
-        2
+
+    form.plazo_meses = 1
 
     validar()
 
@@ -932,6 +990,7 @@ function alCambiarPlazo(
       plazo >
       plazoMaximo.value
   ) {
+
     form.plazo_meses =
         plazoMaximo.value
 
@@ -963,6 +1022,7 @@ function normalizarCampos() {
   if (
       prima < 0
   ) {
+
     form.prima_cliente =
         0
   }
@@ -971,6 +1031,7 @@ function normalizarCampos() {
       prima >=
       precioFinal.value
   ) {
+
     form.prima_cliente =
         Math.max(
             precioFinal.value - 1,
@@ -988,15 +1049,20 @@ function normalizarCampos() {
       plazo >
       plazoMaximo.value
   ) {
+
     form.plazo_meses =
         plazoMaximo.value
   }
 
+  /*
+   * Ahora mínimo = 1.
+   */
   if (
-      plazo < 2
+      plazo < 1
   ) {
+
     form.plazo_meses =
-        2
+        1
   }
 }
 
@@ -1019,6 +1085,7 @@ function seleccionarDatos() {
   emit(
       'seleccionar',
       {
+
         cuerpo_carrito_compra_id:
         props.item.id,
 
@@ -1033,6 +1100,13 @@ function seleccionarDatos() {
                 ?.codigo_sistema
             ?? null,
 
+        /*
+         * Se conserva cantidad para el carrito.
+         *
+         * IMPORTANTE:
+         * cantidad NO se utiliza para multiplicar
+         * totalCredito.
+         */
         cantidad:
         cantidad.value,
 
@@ -1054,16 +1128,19 @@ function seleccionarDatos() {
         saldo_financiar:
         saldoFinanciar.value,
 
+        /*
+         * Ahora fallback = 1.
+         */
         plazo_meses:
             Number(
                 form.plazo_meses
-                || 2
+                || 1
             ),
 
         cant_meses:
             Number(
                 form.plazo_meses
-                || 2
+                || 1
             ),
 
         periodo_pago:
@@ -1073,9 +1150,9 @@ function seleccionarDatos() {
         cantidadCuotas.value,
 
         /*
-         * Se mantiene el nombre "cuota"
-         * porque el resto de tu sistema
-         * ya utiliza ese campo.
+         * Se mantiene "cuota"
+         * porque tu sistema ya utiliza
+         * este campo.
          */
         cuota:
         cuotaPeriodo.value,
@@ -1086,6 +1163,10 @@ function seleccionarDatos() {
         tasa_interes_anual:
         tasaInteresAnual.value,
 
+        /*
+         * Ya NO está multiplicado
+         * por cantidad.
+         */
         total_credito:
         totalCredito.value,
 
@@ -1098,11 +1179,6 @@ function seleccionarDatos() {
         tipo_tasa:
         tipoTasa.value,
 
-        /*
-         * Información adicional útil
-         * para generar el detalle
-         * de cuotas posteriormente.
-         */
         cuota_mensual_base:
         cuotaMensualBase.value,
 
@@ -1152,18 +1228,8 @@ function validar(
       )
 
   /*
-   * MUY IMPORTANTE:
-   *
-   * Ya NO validamos contra cuotaPeriodo.
-   *
-   * Siempre validamos contra:
-   *
-   * cuotaMensualBase
-   *
-   * aunque seleccione:
-   *
-   * QUINCENAL
-   * SEMANAL
+   * Siempre validamos la prima contra
+   * la cuota mensual base.
    */
   const cuotaBase =
       Number(
@@ -1178,9 +1244,11 @@ function validar(
   if (
       !plazo
   ) {
+
     if (
         updateErrors
     ) {
+
       errors.plazo_meses =
           'Debes seleccionar un plazo.'
     }
@@ -1189,16 +1257,19 @@ function validar(
   }
 
   /*
-   * ENTERO
+   * PLAZO ENTERO
    */
 
   if (
-      plazo &&
+      plazo
+      &&
       !Number.isInteger(plazo)
   ) {
+
     if (
         updateErrors
     ) {
+
       errors.plazo_meses =
           'El plazo debe ser un número entero.'
     }
@@ -1207,17 +1278,21 @@ function validar(
   }
 
   /*
-   * MÍNIMO
+   * MÍNIMO:
+   *
+   * Ahora permitimos 1 mes.
    */
 
   if (
-      plazo < 2
+      plazo < 1
   ) {
+
     if (
         updateErrors
     ) {
+
       errors.plazo_meses =
-          'El plazo mínimo es de 2 meses.'
+          'El plazo mínimo es de 1 mes.'
     }
 
     ok = false
@@ -1231,11 +1306,17 @@ function validar(
       plazo >
       plazoMaximo.value
   ) {
+
     if (
         updateErrors
     ) {
+
       errors.plazo_meses =
-          `El plazo máximo permitido es de ${plazoMaximo.value} meses.`
+          `El plazo máximo permitido es de ${plazoMaximo.value} ${
+              plazoMaximo.value === 1
+                  ? 'mes'
+                  : 'meses'
+          }.`
     }
 
     ok = false
@@ -1256,9 +1337,11 @@ function validar(
   if (
       !plazoExiste
   ) {
+
     if (
         updateErrors
     ) {
+
       errors.plazo_meses =
           'El plazo seleccionado no está disponible.'
     }
@@ -1274,9 +1357,11 @@ function validar(
       prima <
       primaSugerida.value
   ) {
+
     if (
         updateErrors
     ) {
+
       errors.prima_cliente =
           `La prima no puede ser menor a la prima sugerida de L ${money(
               primaSugerida.value
@@ -1288,17 +1373,18 @@ function validar(
 
   /*
    * PRIMA >= CUOTA MENSUAL BASE
-   *
-   * ESTA ES LA NUEVA REGLA.
    */
 
   if (
-      cuotaBase > 0 &&
+      cuotaBase > 0
+      &&
       prima < cuotaBase
   ) {
+
     if (
         updateErrors
     ) {
+
       errors.prima_cliente =
           `La prima debe ser igual o mayor a la cuota mensual base de L ${money(
               cuotaBase
@@ -1309,16 +1395,18 @@ function validar(
   }
 
   /*
-   * PRIMA < PRECIO
+   * PRIMA < PRECIO FINAL
    */
 
   if (
       prima >=
       precioFinal.value
   ) {
+
     if (
         updateErrors
     ) {
+
       errors.prima_cliente =
           'La prima no puede ser igual o mayor al precio final.'
     }
@@ -1327,13 +1415,14 @@ function validar(
   }
 
   /*
-   * HELPER
+   * VALIDACIÓN DEL HELPER
    */
 
   if (
       resultadoFinanciamiento
           .value?.ok === false
   ) {
+
     ok = false
   }
 
@@ -1382,6 +1471,7 @@ function money(
 function moneyPercent(
     value: any
 ) {
+
   return Number(
       value || 0
   ).toLocaleString(
@@ -1395,9 +1485,11 @@ function moneyPercent(
       }
   )
 }
+
 </script>
 
 <style scoped>
+
 /*
 |--------------------------------------------------------------------------
 | CONTENEDOR
@@ -1407,12 +1499,8 @@ function moneyPercent(
 .plan-form {
   width: 100%;
   min-width: 0;
-
-  padding:
-      20px;
-
-  padding-bottom:
-      90px;
+  padding: 20px;
+  padding-bottom: 90px;
 
   background:
       rgb(
@@ -1829,170 +1917,12 @@ function moneyPercent(
 
 /*
 |--------------------------------------------------------------------------
-| DISTRIBUCIÓN
-|--------------------------------------------------------------------------
-*/
-
-.distribution-wrap {
-  margin-top: 24px;
-
-  padding:
-      16px;
-
-  border:
-      1px solid
-      rgba(
-          var(--v-border-color),
-          var(--v-border-opacity)
-      );
-
-  border-radius: 12px;
-
-  background:
-      rgba(
-          var(--v-theme-surface-variant),
-          .07
-      );
-}
-
-.distribution-head {
-  display: flex;
-
-  align-items: flex-start;
-
-  justify-content: space-between;
-
-  gap: 15px;
-}
-
-.distribution-title {
-  font-size: 14px;
-  font-weight: 900;
-}
-
-.distribution-subtitle {
-  margin-top: 2px;
-
-  font-size: 10px;
-
-  color:
-      rgba(
-          var(--v-theme-on-surface),
-          .5
-      );
-}
-
-.distribution-grid {
-  display: grid;
-
-  grid-template-columns:
-      repeat(
-          3,
-          minmax(
-              0,
-              1fr
-          )
-      );
-
-  gap: 0;
-
-  margin-top: 15px;
-}
-
-.distribution-item {
-  min-width: 0;
-
-  padding:
-      4px
-      18px;
-
-  border-right:
-      1px solid
-      rgba(
-          var(--v-border-color),
-          var(--v-border-opacity)
-      );
-}
-
-.distribution-item:first-child {
-  padding-left: 0;
-}
-
-.distribution-item:last-child {
-  padding-right: 0;
-
-  border-right: 0;
-}
-
-.distribution-item span {
-  display: block;
-
-  font-size: 10px;
-
-  color:
-      rgba(
-          var(--v-theme-on-surface),
-          .5
-      );
-}
-
-.distribution-item strong {
-  display: block;
-
-  margin-top: 5px;
-
-  font-size: 16px;
-
-  font-weight: 900;
-
-  overflow-wrap: anywhere;
-}
-
-.distribution-item.highlight strong {
-  color:
-      rgb(
-          var(--v-theme-primary)
-      );
-}
-
-.equivalence-row {
-  display: flex;
-
-  align-items: flex-start;
-
-  gap: 8px;
-
-  margin-top: 15px;
-
-  padding-top: 12px;
-
-  border-top:
-      1px dashed
-      rgba(
-          var(--v-border-color),
-          var(--v-border-opacity)
-      );
-
-  font-size: 10px;
-
-  line-height: 1.45;
-
-  color:
-      rgba(
-          var(--v-theme-on-surface),
-          .6
-      );
-}
-
-/*
-|--------------------------------------------------------------------------
 | COMENTARIO
 |--------------------------------------------------------------------------
 */
 
 .comentario-card {
-  padding:
-      16px;
+  padding: 16px;
 
   border:
       1px solid
@@ -2064,11 +1994,9 @@ max-width: 1024px
 ) {
 
   .plan-form {
-    padding:
-        18px;
+    padding: 18px;
 
-    padding-bottom:
-        80px;
+    padding-bottom: 80px;
   }
 
   .plan-facts {
@@ -2106,11 +2034,9 @@ max-width: 600px
 ) {
 
   .plan-form {
-    padding:
-        15px;
+    padding: 15px;
 
-    padding-bottom:
-        70px;
+    padding-bottom: 70px;
   }
 
   .plan-head {
@@ -2187,51 +2113,6 @@ max-width: 600px
   .detail-row strong.total-value {
     font-size: 16px;
   }
-
-  .distribution-wrap {
-    padding: 14px;
-  }
-
-  .distribution-grid {
-    grid-template-columns: 1fr;
-
-    gap: 10px;
-  }
-
-  .distribution-item {
-    display: flex;
-
-    align-items: center;
-
-    justify-content: space-between;
-
-    gap: 12px;
-
-    padding:
-        8px
-        0;
-
-    border-right: 0;
-
-    border-bottom:
-        1px dashed
-        rgba(
-            var(--v-border-color),
-            var(--v-border-opacity)
-        );
-  }
-
-  .distribution-item:last-child {
-    border-bottom: 0;
-  }
-
-  .distribution-item strong {
-    margin-top: 0;
-
-    text-align: right;
-
-    font-size: 14px;
-  }
 }
 
 /*
@@ -2255,9 +2136,6 @@ max-width: 390px
   .payment-side-row {
     align-items: flex-start;
   }
-
-  .distribution-head {
-    align-items: center;
-  }
 }
+
 </style>
