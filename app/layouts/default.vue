@@ -9,6 +9,7 @@
     <SacSide :tab-id="activeTab.id" v-if="activeTab?.appKey === 'sac'"/>
     <SideGenerico :tab-id="activeTab.id" v-if="activeTab?.appKey === 'facturacion'"/>
     <SideOnline :tab-id="activeTab.id" v-if="activeTab?.appKey === 'blog'"/>
+    <LogisticaSide :tab-id="activeTab.id" v-if="activeTab?.appKey === 'logistica_admin'"/>
     <!--    <TKApp :tab-id="activeTab.id" v-if="activeTab?.appKey === 'tk'"/>-->
 
     <v-main class="main-layout">
@@ -87,7 +88,9 @@ import FacturacionApp from "~/pages/apps/facturacion.vue"
 import SideGenerico from "@app/components/layouts/Sides/SideGenerico.vue";
 import OnlineSurtilainez from "~/pages/apps/online_surtilainez.vue";
 import SideOnline from "~/components/layouts/Sides/SideOnline.vue";
-
+import LogisticaSide from "~/components/layouts/Sides/LogisticaSide.vue";
+import Logistica_admin from "~/pages/apps/logistica_admin.vue";
+import LogisticaApp from "~/pages/apps/logistica_user"
 
 const ventasStore = useVentasStore();
 
@@ -116,7 +119,9 @@ const resolverComponent = (appKey: string) => {
     case "direcciones": return DireccionesApp;
     case "tk": return TKApp;
     case "facturacion": return FacturacionApp
-    case "blog": return OnlineSurtilainez
+    case "blog": return OnlineSurtilainez;
+    case "logistica_admin": return  Logistica_admin;
+    case "logistica": return LogisticaApp;
     default: return WelcomeApp;
   }
 };
@@ -177,6 +182,9 @@ watch(
                                         t.appKey === "notificaciones" ? "/apps/notificaciones":
                                             t.appKey === "facturacion" ? "/apps/facturacion":
                                                 t.appKey === "blog" ? "/apps/online_surtilainez":
+                                                    t.appKey === "logistica_admin" ? "/apps/logistica_admin":
+                                                        t.appKey === "logistica" ? "/apps/logistica_user":
+                                                            t.appKey === "logistica_driver" ? "apps/logistica_driver":
                                     "/inicio";
 
         tabsStore.setTabPath(t.id, init);

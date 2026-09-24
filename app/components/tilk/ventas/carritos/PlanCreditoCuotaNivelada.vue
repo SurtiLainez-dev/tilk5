@@ -385,19 +385,57 @@ const cuotaOriginalMensual = computed(() => {
 })
 
 /* =========================================================
-   TOTAL CRÉDITO FIJO
+   NÚMERO DE CUOTAS ORIGINAL DEL PLAN
+
+   IMPORTANTE:
+   Esto representa las cuotas utilizadas para construir
+   el TOTAL FIJO del crédito.
+
+   NO usamos "cantidad" del carrito para calcular el total.
 ========================================================= */
 
-const totalCreditoUnitario = computed(() => {
+const numeroCuotasPlan = computed(() => {
+  return Math.max(
+      Number(
+          props.plan?.num_cuotas
+          ??
+          props.plan?.cantidad_cuotas
+          ??
+          props.plan?.plazo_meses
+          ??
+          1
+      ),
+      1
+  )
+})
+
+/* =========================================================
+   TOTAL CRÉDITO FIJO
+
+   PRIORIDAD:
+   1. total_credito enviado por backend
+   2. total_credito_plan enviado por backend
+   3. reconstrucción:
+      prima + (cuota mensual × número de cuotas)
+
+   IMPORTANTE:
+   NO multiplicar por item.cantidad.
+========================================================= */
+
+const totalCredito = computed(() => {
 
   const totalBackend =
       props.plan?.total_credito
-      ?? props.plan?.total_credito_plan
-      ?? null
+      ??
+      props.plan?.total_credito_plan
+      ??
+      null
 
   if (
-      totalBackend !== null &&
-      totalBackend !== undefined &&
+      totalBackend !== null
+      &&
+      totalBackend !== undefined
+      &&
       Number(totalBackend) > 0
   ) {
     return redondear(
@@ -411,21 +449,25 @@ const totalCreditoUnitario = computed(() => {
       (
           cuotaOriginalMensual.value
           *
-          plazoMaximo.value
+          numeroCuotasPlan.value
       )
   )
 })
 
-const totalCredito = computed(() => {
-  return redondear(
-      totalCreditoUnitario.value
-      *
-      cantidad.value
-  )
+/*
+ * Se conserva esta propiedad porque ya la estás enviando
+ * cuando seleccionas el plan.
+ *
+ * En este flujo representa el mismo total fijo del plan.
+ */
+const totalCreditoUnitario = computed(() => {
+  return totalCredito.value
 })
 
 /* =========================================================
    MONTO INTERNO PARA CALCULAR CUOTAS
+
+   Total crédito fijo - prima elegida por el cliente.
 ========================================================= */
 
 const montoParaCuotas = computed(() => {
@@ -444,6 +486,14 @@ const montoParaCuotas = computed(() => {
 
 /* =========================================================
    CUOTA BASE MENSUAL
+
+   Ejemplo:
+   Total crédito = 5,500
+   Prima = 1,500
+   Saldo = 4,000
+   Meses = 2
+
+   Cuota mensual = 2,000
 ========================================================= */
 
 const cuotaBaseMensual = computed(() => {
@@ -886,8 +936,6 @@ function redondear(value: any) {
   border-radius: 16px;
 }
 
-/* TOTAL */
-
 .summary-main {
   padding: 20px;
   border-bottom: 1px solid rgba(var(--v-border-color), 0.1);
@@ -913,8 +961,6 @@ function redondear(value: any) {
   font-size: 11px;
   color: rgba(var(--v-theme-on-surface), 0.45);
 }
-
-/* DATOS */
 
 .summary-details {
   display: grid;
@@ -977,8 +1023,6 @@ function redondear(value: any) {
   border-radius: 16px;
 }
 
-/* CUOTA DESTACADA */
-
 .payment-main {
   padding: 20px;
   border-bottom: 1px solid rgba(var(--v-border-color), 0.1);
@@ -1005,8 +1049,6 @@ function redondear(value: any) {
   font-size: 12px;
   color: rgba(var(--v-theme-on-surface), 0.5);
 }
-
-/* DETALLES */
 
 .payment-details {
   display: grid;

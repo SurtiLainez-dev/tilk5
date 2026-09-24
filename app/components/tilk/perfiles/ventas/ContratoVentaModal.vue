@@ -759,23 +759,14 @@ const subirExpedienteCompleto =
 
 const imprimirContrato =
     async () => {
-
       if (!props.slug) {
-
         ui.notify(
             "No se pudo identificar la venta.",
             "error"
         )
-
         return
       }
 
-      /*
-       * Abrimos la ventana INMEDIATAMENTE.
-       *
-       * Esto evita que Chrome / Edge la bloquee
-       * después de los await.
-       */
       const ventanaPdf =
           window.open(
               "",
@@ -783,29 +774,17 @@ const imprimirContrato =
           )
 
       if (!ventanaPdf) {
-
         ui.notify(
             "El navegador bloqueó la nueva ventana. Permite ventanas emergentes para imprimir el contrato.",
             "warning"
         )
-
         return
       }
 
       try {
-
-        generandoContrato.value =
-            true
-
-        ui.setLoadGlobal(
-            true
-        )
-
-        /*
-         * Pantalla temporal.
-         */
+        generandoContrato.value = true
+        ui.setLoadGlobal(true)
         ventanaPdf.document.open()
-
         ventanaPdf.document.write(`
           <!DOCTYPE html>
 
@@ -916,14 +895,10 @@ const imprimirContrato =
 
           </html>
         `)
-
         ventanaPdf.document.close()
 
-        /*
-         * 1. SOLICITAR TOKEN.
-         */
-        const token =
-            await ui.solicitarTokenDocumento()
+
+        const token = await ui.solicitarTokenDocumento()
 
         if (!token) {
 
@@ -943,8 +918,7 @@ const imprimirContrato =
          * Este es el mismo flujo que ya utilizas
          * en generarDocumento().
          */
-        const data =
-            await useDocumentos.getUrlDocumentoVenta(
+        const data = await useDocumentos.getUrlDocumentoVenta(
                 "contrato",
                 props.slug,
                 token
