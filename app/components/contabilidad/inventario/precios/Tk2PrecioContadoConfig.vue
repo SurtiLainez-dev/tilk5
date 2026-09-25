@@ -27,21 +27,41 @@
         <span>Costo</span>
         <strong>L {{ money(form.precio_costo) }}</strong>
       </div>
+      <div>
+        <span>Impuesto del costo</span>
+        <strong>
+          L {{
+            money(
+                Number(form.precio_costo || 0) * 0.15
+            )
+          }}
+        </strong>
+      </div>
 
+      <div>
+        <span>Costo Total</span>
+        <strong>
+          L {{
+            money(
+                Number(form.precio_costo || 0) * 1.15
+            )
+          }}
+        </strong>
+      </div>
+      <div>
+        <span>Precio contado Con ISV</span>
+        <strong>L {{ money(form.precio_contado) }}</strong>
+      </div>
       <div>
         <span>Ganancia</span>
         <strong>L {{ money(form.ganancia) }}</strong>
       </div>
 
       <div>
-        <span>Impuesto</span>
+        <span>Impuesto del Precio de Contado</span>
         <strong>L {{ money(montoImpuesto) }}</strong>
       </div>
 
-      <div>
-        <span>Precio contado</span>
-        <strong>L {{ money(form.precio_contado) }}</strong>
-      </div>
     </div>
 
     <!-- ========================================================= -->
