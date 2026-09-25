@@ -12,7 +12,7 @@
           class="volver-btn"
           @click="volverFacturacion"
       >
-        Volver a Facturación
+        Volver a Auditoria
       </v-btn>
     </div>
 
@@ -30,7 +30,7 @@
 
         <div class="hero-info">
           <span class="hero-kicker">
-            FACTURACIÓN
+            FACTURACIÓN/AUDITORIA
           </span>
 
           <h1>Revisión de documentos</h1>
@@ -454,7 +454,7 @@ const volverFacturacion =
     async () => {
 
       await router.push(
-          "/apps/facturacion/"
+          "/apps/auditoria/"
       )
     }
 
@@ -481,7 +481,7 @@ const abrirVenta =
       }
 
       await router.push(
-          `/apps/facturacion/ventas/${encodeURIComponent(venta.slug)}`
+          `/apps/auditoria/venta/${encodeURIComponent(venta.slug)}/revision_doc`
       )
     }
 

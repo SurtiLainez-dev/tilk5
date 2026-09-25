@@ -480,30 +480,47 @@
 
           </div>
 
-          <v-btn
-              v-if="bloqueoPorPrecalificacion"
-              color="warning"
-              size="large"
-              prepend-icon="mdi-file-sign"
-              :disabled="!puedeAvanzar || guardandoPlanes"
-              class="footer-action"
-              @click="crearPrecalificacion"
-          >
-            Requiere precalificación
-          </v-btn>
+          <div class="footer-actions">
 
-          <v-btn
-              v-else
-              color="primary"
-              size="large"
-              prepend-icon="mdi-arrow-right"
-              :disabled="!puedeAvanzar || guardandoPlanes"
-              :loading="guardandoPlanes"
-              class="footer-action"
-              @click="siguientePaso"
-          >
-            Siguiente
-          </v-btn>
+            <v-btn
+                v-if="puedeImprimirCotizacion"
+                color="secondary"
+                variant="tonal"
+                size="large"
+                prepend-icon="mdi-printer-outline"
+                :disabled="guardandoPlanes"
+                class="footer-action"
+                @click="imprimirCotizacion"
+            >
+              Imprimir
+            </v-btn>
+
+            <v-btn
+                v-if="bloqueoPorPrecalificacion"
+                color="warning"
+                size="large"
+                prepend-icon="mdi-file-sign"
+                :disabled="!puedeAvanzar || guardandoPlanes"
+                class="footer-action"
+                @click="crearPrecalificacion"
+            >
+              Requiere precalificación
+            </v-btn>
+
+            <v-btn
+                v-else
+                color="primary"
+                size="large"
+                prepend-icon="mdi-arrow-right"
+                :disabled="!puedeAvanzar || guardandoPlanes"
+                :loading="guardandoPlanes"
+                class="footer-action"
+                @click="siguientePaso"
+            >
+              Siguiente
+            </v-btn>
+
+          </div>
         </footer>
 
       </v-card-text>
@@ -725,6 +742,132 @@
     </v-card>
   </v-dialog>
 
+  <!-- =========================================================
+      COTIZACIÓN
+ ========================================================= -->
+  <v-dialog
+      v-model="dialogCotizacion"
+      width="520"
+      max-width="calc(100vw - 32px)"
+      content-class="cotizacion-dialog-content"
+      persistent
+  >
+    <v-card class="cotizacion-modal">
+
+      <div class="cotizacion-modal-header">
+
+        <div class="cotizacion-modal-heading">
+        <span class="cotizacion-modal-kicker">
+          COTIZACIÓN
+        </span>
+
+          <strong>
+            Datos del prospecto
+          </strong>
+
+          <small>
+            Estos datos aparecerán en el documento.
+          </small>
+        </div>
+
+        <v-btn
+            icon="mdi-close"
+            variant="text"
+            size="small"
+            @click="cerrarDialogCotizacion"
+        />
+
+      </div>
+
+      <v-divider />
+
+      <div class="cotizacion-modal-body">
+
+        <v-text-field
+            v-model="cotizacionForm.nombre"
+            label="Nombre del prospecto"
+            prepend-inner-icon="mdi-account-outline"
+            variant="outlined"
+            density="comfortable"
+            hide-details="auto"
+            autofocus
+            :rules="[
+            v =>
+              !!String(v || '').trim()
+              || 'El nombre es obligatorio'
+          ]"
+            @keyup.enter="confirmarCotizacion"
+        />
+
+        <v-text-field
+            v-model="cotizacionForm.direccion"
+            label="Dirección"
+            placeholder="Opcional"
+            prepend-inner-icon="mdi-map-marker-outline"
+            variant="outlined"
+            density="comfortable"
+            hide-details="auto"
+            @keyup.enter="confirmarCotizacion"
+        />
+
+        <div class="cotizacion-carrito">
+
+          <div class="cotizacion-carrito-icon">
+            <v-icon
+                icon="mdi-cart-outline"
+                size="19"
+            />
+          </div>
+
+          <div class="cotizacion-carrito-data">
+            <span>Carrito</span>
+
+            <strong>
+              {{
+                detalleLocal?.carrito?.nombre
+                || 'Carrito de compra'
+              }}
+            </strong>
+
+            <small>
+              {{ detalleLocal?.carrito?.slug }}
+            </small>
+          </div>
+
+        </div>
+
+      </div>
+
+      <v-divider />
+
+      <div class="cotizacion-modal-actions">
+
+        <v-btn
+            variant="text"
+            @click="cerrarDialogCotizacion"
+        >
+          Cancelar
+        </v-btn>
+
+        <v-btn
+            color="primary"
+            variant="flat"
+            prepend-icon="mdi-printer-outline"
+            :disabled="
+            !String(
+              cotizacionForm.nombre || ''
+            ).trim()
+          "
+            @click="confirmarCotizacion"
+        >
+          Generar cotización
+        </v-btn>
+
+      </div>
+
+    </v-card>
+  </v-dialog>
+
   <!-- ============================================================
        FIRMA
   ============================================================ -->
@@ -748,7 +891,9 @@ import { useRouter } from 'vue-router'
 import type {
   ClienteType,
 } from '@apptypes/api/cliente/ClienteType'
-
+import {
+  useCotizacionCarrito,
+} from '~/composables/useCotizacionCarrito'
 import CarritoPlanesArticulo
   from '~/components/tilk/ventas/carritos/CarritoPlanesArticulo.vue'
 
@@ -780,7 +925,16 @@ type FirmaResultado = {
   firma_base64: string
   firmado_en: string
 }
+const {
+  generarCotizacion,
+} = useCotizacionCarrito()
 
+const dialogCotizacion = ref(false)
+
+const cotizacionForm = ref({
+  nombre: '',
+  direccion: '',
+})
 type PagoCuota = {
   key: string
   fecha_original: string
@@ -812,7 +966,13 @@ const props = defineProps<{
   slugCliente: string
   perfil: ClienteType
 }>()
+const mobileCotizacion = computed(() => {
+  if (!import.meta.client) {
+    return false
+  }
 
+  return window.innerWidth <= 600
+})
 const emit = defineEmits<{
   (
       e: 'update:modelValue',
@@ -1323,7 +1483,290 @@ const bloqueoPorPrecalificacion =
           true
       )
     })
+function obtenerNombreCliente() {
+  const perfil =
+      props.perfil as any
 
+  if (perfil?.nombre) {
+    return String(
+        perfil.nombre
+    ).trim()
+  }
+
+  return [
+    perfil?.nombres,
+    perfil?.apellidos,
+  ]
+      .filter(Boolean)
+      .join(' ')
+      .trim()
+}
+
+function imprimirCotizacion() {
+  if (!puedeImprimirCotizacion.value) {
+    useUi.notify(
+        'Debes seleccionar un plan para todos los artículos antes de imprimir la cotización.',
+        'warning'
+    )
+
+    return
+  }
+
+  const carrito =
+      detalleLocal.value?.carrito
+
+  if (!carrito) {
+    useUi.notify(
+        'No se encontró la información del carrito.',
+        'error'
+    )
+
+    return
+  }
+
+  cotizacionForm.value = {
+    nombre:
+        obtenerNombreCliente(),
+
+    direccion: '',
+  }
+
+  dialogCotizacion.value = true
+}
+
+function cerrarDialogCotizacion() {
+  dialogCotizacion.value = false
+}
+
+function confirmarCotizacion() {
+  const nombre =
+      String(
+          cotizacionForm.value.nombre
+          || ''
+      ).trim()
+
+  const direccion =
+      String(
+          cotizacionForm.value.direccion
+          || ''
+      ).trim()
+
+  if (!nombre) {
+    useUi.notify(
+        'Debes ingresar el nombre del prospecto.',
+        'warning'
+    )
+
+    return
+  }
+
+  const carrito =
+      detalleLocal.value?.carrito
+
+  if (!carrito?.slug) {
+    useUi.notify(
+        'El carrito no tiene un slug válido.',
+        'error'
+    )
+
+    return
+  }
+
+  /*
+   * ==========================================================
+   * ITEMS ORIGINALES DEL CARRITO
+   * ==========================================================
+   *
+   * Aquí está la información que usa la pantalla para mostrar:
+   *
+   * Contado
+   * L 4,490.01
+   *
+   * NO dependemos del precio_contado que tenga guardado
+   * planesSeleccionados.
+   */
+  const items =
+      Array.isArray(
+          detalleLocal.value?.items
+      )
+          ? detalleLocal.value.items
+          : []
+
+  if (!items.length) {
+    useUi.notify(
+        'El carrito no tiene artículos.',
+        'warning'
+    )
+
+    return
+  }
+
+  /*
+   * ==========================================================
+   * CONSTRUIR PLANES PARA LA COTIZACIÓN
+   * ==========================================================
+   */
+  const planesCotizacion =
+      planesSeleccionados.value.map(
+          (plan: any) => {
+
+            const lineaId =
+                Number(
+                    plan
+                        .cuerpo_carrito_compra_id
+                )
+
+            /*
+             * Encontramos la línea original
+             * del carrito.
+             */
+            const item =
+                items.find(
+                    (itemCarrito: any) => {
+                      return (
+                          Number(
+                              itemCarrito.id
+                          ) ===
+                          lineaId
+                      )
+                    }
+                )
+
+            /*
+             * IMPORTANTE:
+             *
+             * Esta es EXACTAMENTE la misma función
+             * que utiliza tu template para mostrar
+             * el precio de contado del artículo.
+             */
+            const precioContado =
+                item
+                    ? redondear(
+                        precioContadoItem(
+                            item
+                        )
+                    )
+                    : redondear(
+                        Number(
+                            plan.precio_contado
+                            ?? 0
+                        )
+                    )
+
+            /*
+             * La cantidad de la cotización la dejamos
+             * en 1 como habíamos definido.
+             *
+             * Esto NO afecta el precio de contado.
+             */
+            const cantidad = 1
+
+            return {
+              ...plan,
+
+              cantidad,
+
+              precio_contado:
+              precioContado,
+
+              total_precio_contado:
+              precioContado,
+            }
+          }
+      )
+
+  /*
+   * ==========================================================
+   * VALIDAR PRECIO DE CONTADO
+   * ==========================================================
+   *
+   * No permitimos imprimir L 0.00 silenciosamente.
+   */
+  const sinPrecioContado =
+      planesCotizacion.find(
+          (plan: any) => {
+            return (
+                Number(
+                    plan.precio_contado
+                    ?? 0
+                ) <= 0
+            )
+          }
+      )
+
+  if (sinPrecioContado) {
+    console.error(
+        'No se encontró precio de contado:',
+        {
+          plan:
+          sinPrecioContado,
+
+          items:
+          detalleLocal.value?.items,
+        }
+    )
+
+    useUi.notify(
+        `No se pudo obtener el precio de contado de ${
+            sinPrecioContado
+                ?.nombre_articulo
+            ?? 'uno de los artículos'
+        }.`,
+        'error'
+    )
+
+    return
+  }
+
+  try {
+    generarCotizacion({
+      prospecto: {
+        nombre,
+
+        direccion:
+            direccion
+                ? direccion
+                : null,
+      },
+
+      carrito: {
+        nombre:
+            carrito.nombre
+            ?? 'Carrito de compra',
+
+        slug:
+        carrito.slug,
+      },
+
+      planes:
+      planesCotizacion,
+
+      total_prima:
+          redondear(
+              totalPrima.value
+          ),
+
+      total_credito:
+          redondear(
+              totalCredito.value
+          ),
+    })
+
+    dialogCotizacion.value = false
+
+  } catch (error: any) {
+    console.error(
+        'Error al generar cotización:',
+        error
+    )
+
+    useUi.notify(
+        error?.message
+        ?? 'No se pudo generar la cotización.',
+        'error'
+    )
+  }
+}
 const tipoAlertaCredito = computed(
     () => {
       if (
@@ -1353,7 +1796,17 @@ const tipoAlertaCredito = computed(
 const esTodoContado = computed(
     () => planesTodosContado.value
 )
+const puedeImprimirCotizacion =
+    computed(() => {
 
+      return (
+          totalArticulos.value > 0 &&
+          planesSeleccionados.value.length > 0 &&
+          planesSeleccionados.value.length ===
+          totalArticulos.value &&
+          !carritoMixtoInvalido.value
+      )
+    })
 const puedeAvanzar = computed(() => {
   return (
       totalArticulos.value > 0 &&
@@ -3071,18 +3524,6 @@ function obtenerMensajeError(
 |--------------------------------------------------------------------------
 | BODY
 |--------------------------------------------------------------------------
-|
-| IMPORTANTE:
-|
-| Ya no usamos:
-|
-| padding-bottom: 120px
-| padding-bottom: 170px
-| padding-bottom: 210px
-|
-| El footer ocupa su espacio real.
-|
-|--------------------------------------------------------------------------
 */
 
 .detail-body {
@@ -3876,11 +4317,6 @@ function obtenerMensajeError(
 |--------------------------------------------------------------------------
 | FOOTER
 |--------------------------------------------------------------------------
-|
-| Ya NO es absolute.
-| Por eso desaparece el enorme vacío inferior.
-|
-|--------------------------------------------------------------------------
 */
 
 .footer-carrito {
@@ -3931,6 +4367,8 @@ function obtenerMensajeError(
   align-items: stretch;
 
   gap: 0;
+
+  min-width: 0;
 }
 
 .footer-stat {
@@ -3965,16 +4403,44 @@ function obtenerMensajeError(
   font-size: 14px;
 
   font-weight: 900;
+
+  white-space: nowrap;
 }
 
 .footer-divider {
   width: 1px;
+
+  flex: 0 0 1px;
 
   background:
       rgba(
           var(--v-border-color),
           var(--v-border-opacity)
       );
+}
+
+/*
+|--------------------------------------------------------------------------
+| ACCIONES DEL FOOTER
+|--------------------------------------------------------------------------
+|
+| Aquí viven:
+|
+| Imprimir
+| Siguiente / Requiere precalificación
+|
+|--------------------------------------------------------------------------
+*/
+
+.footer-actions {
+  flex: 0 0 auto;
+
+  display: flex;
+
+  align-items: center;
+  justify-content: flex-end;
+
+  gap: 9px;
 }
 
 .footer-action {
@@ -3987,6 +4453,16 @@ function obtenerMensajeError(
   font-weight: 850;
 
   letter-spacing: .02em;
+}
+
+/*
+|--------------------------------------------------------------------------
+| BOTÓN IMPRIMIR
+|--------------------------------------------------------------------------
+*/
+
+.footer-actions .v-btn {
+  white-space: nowrap;
 }
 
 /*
@@ -4070,10 +4546,41 @@ max-width: 960px
     padding-left: 42px;
   }
 
+  /*
+  |--------------------------------------------------------------------------
+  | FOOTER TABLET
+  |--------------------------------------------------------------------------
+  */
+
   .footer-carrito {
     padding:
         11px
         22px;
+
+    gap: 12px;
+  }
+
+  .footer-stat {
+    min-width: 76px;
+
+    padding:
+        0
+        10px;
+  }
+
+  .footer-stat strong {
+    font-size: 13px;
+  }
+
+  .footer-actions {
+    gap: 7px;
+  }
+
+  .footer-action {
+    min-width: 125px;
+
+    padding-left: 12px;
+    padding-right: 12px;
   }
 }
 
@@ -4281,13 +4788,10 @@ max-width: 960px
   |--------------------------------------------------------------------------
   | FOOTER MOBILE
   |--------------------------------------------------------------------------
-  |
-  | Sigue ocupando su espacio real.
-  |
   */
 
   .footer-carrito {
-    min-height: 116px;
+    min-height: 0;
 
     padding:
         10px
@@ -4298,10 +4802,12 @@ max-width: 960px
 
     align-items: stretch;
 
-    gap: 9px;
+    gap: 10px;
   }
 
   .footer-info {
+    width: 100%;
+
     justify-content: space-between;
   }
 
@@ -4331,7 +4837,50 @@ max-width: 960px
     font-size: 12px;
   }
 
+  /*
+  |--------------------------------------------------------------------------
+  | BOTONES FOOTER MOBILE
+  |--------------------------------------------------------------------------
+  |
+  | Cuando existen los dos:
+  |
+  | [ Imprimir ] [ Siguiente ]
+  |
+  | ocupan exactamente la mitad cada uno.
+  |
+  |--------------------------------------------------------------------------
+  */
+
+  .footer-actions {
+    width: 100%;
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(
+                0,
+                1fr
+            )
+        );
+
+    gap: 8px;
+  }
+
   .footer-action {
+    width: 100%;
+
+    min-width: 0;
+
+    margin: 0;
+  }
+
+  /*
+   * Si por alguna razón solamente queda un botón,
+   * puede ocupar correctamente su columna.
+   */
+  .footer-actions .v-btn {
     width: 100%;
 
     min-width: 0;
@@ -4357,6 +4906,27 @@ max-width: 960px
 
   .footer-stat strong {
     font-size: 11px;
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | BOTONES
+  |--------------------------------------------------------------------------
+  |
+  | En teléfonos muy angostos seguimos dejando ambos botones
+  | lado a lado, pero más compactos.
+  |
+  |--------------------------------------------------------------------------
+  */
+
+  .footer-actions {
+    gap: 6px;
+  }
+
+  .footer-action {
+    font-size: 11px;
+
+    letter-spacing: 0;
   }
 }
 
@@ -4589,6 +5159,12 @@ max-width: 960px
       20px;
 }
 
+/*
+|--------------------------------------------------------------------------
+| MODALES SECUNDARIOS MOBILE
+|--------------------------------------------------------------------------
+*/
+
 @media (max-width: 600px) {
 
   .cuotas-header {
@@ -4618,6 +5194,309 @@ max-width: 960px
 
   .cuota-money {
     text-align: left;
+  }
+}
+/* ============================================================
+   COTIZACIÓN - DIALOG COMPACTO
+============================================================ */
+
+:deep(.cotizacion-dialog-content) {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+
+
+/* CARD */
+
+.cotizacion-modal {
+  width: 100% !important;
+
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+
+  display: block !important;
+
+  border-radius: 14px !important;
+
+  overflow: hidden;
+}
+
+
+/* ============================================================
+   HEADER
+============================================================ */
+
+.cotizacion-modal-header {
+  display: flex;
+
+  align-items: flex-start;
+  justify-content: space-between;
+
+  gap: 12px;
+
+  padding:
+      16px
+      18px
+      13px;
+}
+
+.cotizacion-modal-heading {
+  min-width: 0;
+}
+
+.cotizacion-modal-kicker {
+  display: block;
+
+  margin-bottom: 3px;
+
+  font-size: 9px;
+  line-height: 1;
+
+  font-weight: 850;
+
+  letter-spacing: .08em;
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+}
+
+.cotizacion-modal-heading strong {
+  display: block;
+
+  font-size: 18px;
+  line-height: 1.2;
+
+  font-weight: 850;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .88
+      );
+}
+
+.cotizacion-modal-heading small {
+  display: block;
+
+  margin-top: 4px;
+
+  font-size: 10px;
+  line-height: 1.3;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .48
+      );
+}
+
+
+/* ============================================================
+   BODY
+============================================================ */
+
+.cotizacion-modal-body {
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 12px;
+
+  padding:
+      16px
+      18px;
+}
+
+
+/* ============================================================
+   CARRITO
+============================================================ */
+
+.cotizacion-carrito {
+  display: flex;
+
+  align-items: center;
+
+  gap: 10px;
+
+  padding:
+      9px
+      11px;
+
+  min-height: 56px;
+
+  border-radius: 9px;
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .055
+      );
+}
+
+.cotizacion-carrito-icon {
+  flex:
+      0
+      0
+      32px;
+
+  width: 32px;
+  height: 32px;
+
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 8px;
+
+  background:
+      rgba(
+          var(--v-theme-primary),
+          .10
+      );
+
+  color:
+      rgb(
+          var(--v-theme-primary)
+      );
+}
+
+.cotizacion-carrito-data {
+  min-width: 0;
+
+  flex: 1;
+}
+
+.cotizacion-carrito-data span {
+  display: block;
+
+  font-size: 8px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .45
+      );
+}
+
+.cotizacion-carrito-data strong {
+  display: block;
+
+  margin-top: 1px;
+
+  font-size: 11px;
+  line-height: 1.25;
+
+  font-weight: 850;
+}
+
+.cotizacion-carrito-data small {
+  display: block;
+
+  margin-top: 3px;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+
+  white-space: nowrap;
+
+  font-size: 8px;
+
+  color:
+      rgba(
+          var(--v-theme-on-surface),
+          .42
+      );
+}
+
+
+/* ============================================================
+   BOTONES
+============================================================ */
+
+.cotizacion-modal-actions {
+  display: flex;
+
+  align-items: center;
+  justify-content: flex-end;
+
+  gap: 6px;
+
+  padding:
+      10px
+      14px;
+}
+
+
+/* ============================================================
+   MÓVIL
+============================================================ */
+
+@media (max-width: 600px) {
+
+  :deep(.cotizacion-dialog-content) {
+    width: 100% !important;
+
+    max-width: 100% !important;
+
+    height: 100dvh !important;
+
+    max-height: 100dvh !important;
+
+    margin: 0 !important;
+  }
+
+  .cotizacion-modal {
+    width: 100% !important;
+
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    max-height: 100dvh !important;
+
+    display: flex !important;
+
+    flex-direction: column;
+
+    border-radius: 0 !important;
+  }
+
+  .cotizacion-modal-header {
+    flex: 0 0 auto;
+
+    padding:
+        18px
+        16px
+        14px;
+  }
+
+  .cotizacion-modal-body {
+    flex: 1;
+
+    overflow-y: auto;
+
+    padding:
+        18px
+        16px;
+
+    gap: 14px;
+  }
+
+  .cotizacion-modal-actions {
+    flex: 0 0 auto;
+
+    padding:
+        10px
+        12px
+        calc(
+            10px +
+            env(safe-area-inset-bottom)
+        );
   }
 }
 </style>

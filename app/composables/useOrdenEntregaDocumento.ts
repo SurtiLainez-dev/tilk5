@@ -1,3 +1,4 @@
+// @ts-ignore
 import { ref } from "vue"
 import { useUiStore } from "~/store/ui"
 import { DocumentosService } from "~/services/ventas/documentos.service"

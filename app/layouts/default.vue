@@ -91,6 +91,7 @@ import SideOnline from "~/components/layouts/Sides/SideOnline.vue";
 import LogisticaSide from "~/components/layouts/Sides/LogisticaSide.vue";
 import Logistica_admin from "~/pages/apps/logistica_admin.vue";
 import LogisticaApp from "~/pages/apps/logistica_user"
+import AuditoriaApp from  "~/pages/apps/auditoria"
 
 const ventasStore = useVentasStore();
 
@@ -122,6 +123,7 @@ const resolverComponent = (appKey: string) => {
     case "blog": return OnlineSurtilainez;
     case "logistica_admin": return  Logistica_admin;
     case "logistica": return LogisticaApp;
+    case "auditoria": return AuditoriaApp;
     default: return WelcomeApp;
   }
 };
@@ -185,6 +187,7 @@ watch(
                                                     t.appKey === "logistica_admin" ? "/apps/logistica_admin":
                                                         t.appKey === "logistica" ? "/apps/logistica_user":
                                                             t.appKey === "logistica_driver" ? "apps/logistica_driver":
+                                                                t.appKey === "auditoria" ? "apps/auditoria":
                                     "/inicio";
 
         tabsStore.setTabPath(t.id, init);
