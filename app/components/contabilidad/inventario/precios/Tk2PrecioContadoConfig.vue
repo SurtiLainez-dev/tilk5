@@ -18,6 +18,10 @@
 
     <v-divider class="my-4" />
 
+    <!-- ========================================================= -->
+    <!-- RESUMEN -->
+    <!-- ========================================================= -->
+
     <div class="summary-grid">
       <div>
         <span>Costo</span>
@@ -40,7 +44,14 @@
       </div>
     </div>
 
+    <!-- ========================================================= -->
+    <!-- FORMULARIO -->
+    <!-- ========================================================= -->
+
     <v-row>
+
+      <!-- ÚLTIMO COSTO -->
+
       <v-col cols="12" md="6" lg="4">
         <div class="ultimo-box">
           <div>
@@ -57,6 +68,8 @@
         </div>
       </v-col>
 
+      <!-- PRECIO COSTO -->
+
       <v-col cols="12" md="6" lg="4">
         <v-text-field
             v-model.number="form.precio_costo"
@@ -68,6 +81,8 @@
             :error-messages="errors.precio_costo"
         />
       </v-col>
+
+      <!-- IMPUESTO -->
 
       <v-col cols="12" md="6" lg="4">
         <v-select
@@ -84,6 +99,8 @@
         />
       </v-col>
 
+      <!-- GASTOS ADMINISTRATIVOS -->
+
       <v-col cols="12" md="6" lg="4">
         <v-text-field
             v-model.number="form.costos_administrativos"
@@ -98,6 +115,8 @@
         />
       </v-col>
 
+      <!-- PORCENTAJE GANANCIA -->
+
       <v-col cols="12" md="6" lg="4">
         <v-text-field
             v-model.number="form.procentaje_ganancia"
@@ -106,11 +125,14 @@
             suffix="%"
             variant="outlined"
             density="comfortable"
-            hint="Calcula automáticamente la ganancia y el precio contado."
+            hint="Puedes definir el porcentaje y el sistema calculará la ganancia y precio final."
             persistent-hint
             :error-messages="errors.procentaje_ganancia"
+            @update:model-value="onPorcentajeInput"
         />
       </v-col>
+
+      <!-- GANANCIA -->
 
       <v-col cols="12" md="6" lg="4">
         <v-text-field
@@ -120,10 +142,14 @@
             prefix="L"
             variant="outlined"
             density="comfortable"
+            hint="Puedes definir directamente la ganancia."
+            persistent-hint
             :error-messages="errors.ganancia"
-            @update:model-value="calcularDesdeGanancia"
+            @update:model-value="onGananciaInput"
         />
       </v-col>
+
+      <!-- PRECIO GRAVADO -->
 
       <v-col cols="12" md="6" lg="4">
         <v-text-field
@@ -139,6 +165,8 @@
         />
       </v-col>
 
+      <!-- PRECIO CONTADO MANUAL -->
+
       <v-col cols="12" md="6" lg="4">
         <v-text-field
             v-model.number="form.precio_contado"
@@ -147,12 +175,14 @@
             prefix="L"
             variant="outlined"
             density="comfortable"
-            readonly
-            hint="Precio gravado + impuesto + gastos administrativos."
+            hint="Puedes ingresar directamente el precio final. Se recalcularán ganancia, porcentaje e impuesto."
             persistent-hint
             :error-messages="errors.precio_contado"
+            @update:model-value="onPrecioContadoInput"
         />
       </v-col>
+
+      <!-- PRECIO ONLINE -->
 
       <v-col cols="12" md="6" lg="4">
         <v-text-field
@@ -167,6 +197,8 @@
         />
       </v-col>
 
+      <!-- PORCENTAJE DESCUENTO -->
+
       <v-col cols="12" md="6" lg="4">
         <v-text-field
             v-model.number="form.procentaje_descuento"
@@ -179,6 +211,8 @@
         />
       </v-col>
 
+      <!-- MÁXIMO DESCUENTO -->
+
       <v-col cols="12" md="6" lg="4">
         <v-text-field
             v-model.number="form.maximo_descuento"
@@ -187,9 +221,11 @@
             prefix="L"
             variant="outlined"
             density="comfortable"
+            readonly
             :error-messages="errors.maximo_descuento"
         />
       </v-col>
+
     </v-row>
   </v-card>
 </template>
@@ -197,6 +233,12 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import type { Tk2PrecioType } from '@apptypes/api/inventario/ArticuloType'
+
+/*
+|--------------------------------------------------------------------------
+| PROPS
+|--------------------------------------------------------------------------
+*/
 
 const props = defineProps<{
   articulo: any
@@ -206,11 +248,61 @@ const props = defineProps<{
   loading?: boolean
 }>()
 
+/*
+|--------------------------------------------------------------------------
+| EMITS
+|--------------------------------------------------------------------------
+*/
+
 const emit = defineEmits<{
   guardar: [data: any]
 }>()
 
+/*
+|--------------------------------------------------------------------------
+| ESTADO
+|--------------------------------------------------------------------------
+*/
+
 const usarUltimoCosto = ref(false)
+
+/*
+|--------------------------------------------------------------------------
+| MODO DE CÁLCULO
+|--------------------------------------------------------------------------
+|
+| PORCENTAJE
+|   El porcentaje de ganancia manda.
+|
+| GANANCIA
+|   El valor monetario de la ganancia manda.
+|
+| CONTADO
+|   El precio contado final manda.
+|
+*/
+
+type ModoCalculo = 'PORCENTAJE' | 'GANANCIA' | 'CONTADO'
+
+const modoCalculo = ref<ModoCalculo>('PORCENTAJE')
+
+/*
+|--------------------------------------------------------------------------
+| BLOQUEO INTERNO
+|--------------------------------------------------------------------------
+|
+| Evita que los watchers ejecuten cálculos mientras estamos cargando
+| información inicial o modificando varios campos internamente.
+|
+*/
+
+const calculando = ref(false)
+
+/*
+|--------------------------------------------------------------------------
+| FORMULARIO
+|--------------------------------------------------------------------------
+*/
 
 const form = reactive({
   id: null as number | null,
@@ -225,14 +317,22 @@ const form = reactive({
 
   procentaje_ganancia: 0,
   ganancia: 0,
+
   precio_contado: 0,
-  precio_online: 0,
+
+  precio_online: null as number | null,
 
   procentaje_descuento: 0,
   maximo_descuento: 0,
 
   estado: true,
 })
+
+/*
+|--------------------------------------------------------------------------
+| ERRORES
+|--------------------------------------------------------------------------
+*/
 
 const errors = reactive({
   precio_costo: '',
@@ -244,13 +344,38 @@ const errors = reactive({
   maximo_descuento: '',
 })
 
-const impuestos = computed(() => props.impuestos || [])
+/*
+|--------------------------------------------------------------------------
+| IMPUESTOS
+|--------------------------------------------------------------------------
+*/
+
+const impuestos = computed(() => {
+  return props.impuestos || []
+})
 
 const impuestoSeleccionado = computed(() => {
   return impuestos.value.find(
-      (item: any) => Number(item.id) === Number(form.impuesto_id)
+      (item: any) =>
+          Number(item.id) === Number(form.impuesto_id)
   ) || null
 })
+
+/*
+|--------------------------------------------------------------------------
+| PORCENTAJE DEL IMPUESTO
+|--------------------------------------------------------------------------
+|
+| IMPORTANTE:
+|
+| En tu estructura actual el impuesto parece venir como decimal.
+|
+| Ejemplo:
+|
+| 15% = 0.15
+| 18% = 0.18
+|
+*/
 
 const porcentajeImpuesto = computed(() => {
   const impuesto = impuestoSeleccionado.value
@@ -263,185 +388,695 @@ const porcentajeImpuesto = computed(() => {
   )
 })
 
+/*
+|--------------------------------------------------------------------------
+| MONTO DEL IMPUESTO
+|--------------------------------------------------------------------------
+*/
+
 const montoImpuesto = computed(() => {
   return redondear(
-      Number(form.precio_gravado || 0) * Number(porcentajeImpuesto.value || 0)
+      Number(form.precio_gravado || 0) *
+      Number(porcentajeImpuesto.value || 0)
   )
 })
+
+/*
+|--------------------------------------------------------------------------
+| CARGAR PRECIO
+|--------------------------------------------------------------------------
+*/
 
 watch(
     () => props.precio,
     () => resetForm(),
-    { immediate: true, deep: true }
+    {
+      immediate: true,
+      deep: true,
+    }
 )
+
+/*
+|--------------------------------------------------------------------------
+| USAR ÚLTIMO COSTO
+|--------------------------------------------------------------------------
+*/
 
 watch(usarUltimoCosto, (value) => {
-  if (value) {
-    form.precio_costo = Number(props.ultimoPrecioCosto || 0)
-    calcularDesdePorcentaje()
-  }
+  if (!value) return
+
+  form.precio_costo = Number(
+      props.ultimoPrecioCosto || 0
+  )
+
+  recalcularSegunModo()
 })
 
-watch(
-    () => [
-      form.precio_costo,
-      form.costos_administrativos,
-      form.procentaje_ganancia,
-      form.impuesto_id,
-    ],
-    () => calcularDesdePorcentaje(),
-    { deep: true }
-)
+/*
+|--------------------------------------------------------------------------
+| CAMBIOS EN COSTO
+|--------------------------------------------------------------------------
+|
+| Si cambia el costo, respetamos el último método utilizado.
+|
+| Si el usuario había escrito precio contado:
+| mantenemos precio contado.
+|
+| Si había escrito porcentaje:
+| mantenemos porcentaje.
+|
+| Si había escrito ganancia:
+| mantenemos ganancia.
+|
+*/
 
 watch(
-    () => [
-      form.procentaje_descuento,
-      form.precio_contado,
-    ],
-    () => calcularDescuentoMaximo(),
-    { deep: true }
+    () => form.precio_costo,
+    () => {
+      if (calculando.value) return
+
+      recalcularSegunModo()
+    }
 )
+
+/*
+|--------------------------------------------------------------------------
+| CAMBIO EN GASTOS ADMINISTRATIVOS
+|--------------------------------------------------------------------------
+*/
+
+watch(
+    () => form.costos_administrativos,
+    () => {
+      if (calculando.value) return
+
+      recalcularSegunModo()
+    }
+)
+
+/*
+|--------------------------------------------------------------------------
+| CAMBIO DE IMPUESTO
+|--------------------------------------------------------------------------
+*/
+
+watch(
+    () => form.impuesto_id,
+    () => {
+      if (calculando.value) return
+
+      recalcularSegunModo()
+    }
+)
+
+/*
+|--------------------------------------------------------------------------
+| DESCUENTO
+|--------------------------------------------------------------------------
+*/
+
+watch(
+    () => form.procentaje_descuento,
+    () => {
+      if (calculando.value) return
+
+      calcularDescuentoMaximo()
+    }
+)
+
+/*
+|--------------------------------------------------------------------------
+| RESET
+|--------------------------------------------------------------------------
+*/
 
 function resetForm() {
+  calculando.value = true
+
   Object.assign(form, {
     id: props.precio?.id || null,
-    articulo_id: props.articulo?.id || null,
-    user_id: props.precio?.user_id || null,
-    impuesto_id: props.precio?.impuesto_id || null,
 
-    precio_costo: Number(props.precio?.precio_costo || 0),
-    costos_administrativos: Number(props.precio?.costos_administrativos || 0),
+    articulo_id:
+        props.articulo?.id || null,
 
-    precio_gravado: Number(props.precio?.precio_gravado || 0),
+    user_id:
+        props.precio?.user_id || null,
 
-    procentaje_ganancia: Number(props.precio?.procentaje_ganancia || 0),
-    ganancia: Number(props.precio?.ganancia || 0),
-    precio_contado: Number(props.precio?.precio_contado || 0),
+    impuesto_id:
+        props.precio?.impuesto_id || null,
 
-    precio_online: props.precio?.precio_online
-        ? Number(props.precio.precio_online)
-        : null,
+    precio_costo:
+        Number(
+            props.precio?.precio_costo || 0
+        ),
 
-    procentaje_descuento: Number(props.precio?.procentaje_descuento || 0),
-    maximo_descuento: Number(props.precio?.maximo_descuento || 0),
+    costos_administrativos:
+        Number(
+            props.precio?.costos_administrativos || 0
+        ),
 
-    estado: props.precio?.estado ?? true,
+    precio_gravado:
+        Number(
+            props.precio?.precio_gravado || 0
+        ),
+
+    procentaje_ganancia:
+        Number(
+            props.precio?.procentaje_ganancia || 0
+        ),
+
+    ganancia:
+        Number(
+            props.precio?.ganancia || 0
+        ),
+
+    precio_contado:
+        Number(
+            props.precio?.precio_contado || 0
+        ),
+
+    precio_online:
+        props.precio?.precio_online !== null &&
+        props.precio?.precio_online !== undefined
+            ? Number(props.precio.precio_online)
+            : null,
+
+    procentaje_descuento:
+        Number(
+            props.precio?.procentaje_descuento || 0
+        ),
+
+    maximo_descuento:
+        Number(
+            props.precio?.maximo_descuento || 0
+        ),
+
+    estado:
+        props.precio?.estado ?? true,
   })
 
   usarUltimoCosto.value = false
+
+  /*
+   * Al cargar un registro existente dejamos porcentaje
+   * como modo inicial.
+   *
+   * Esto mantiene el comportamiento que ya tenías.
+   */
+
+  modoCalculo.value = 'PORCENTAJE'
+
+  calculando.value = false
+
+  /*
+   * Si existe información guardada, no necesitamos
+   * destruir el precio contado recibido.
+   *
+   * Solo recalculamos descuento.
+   */
+
+  calcularDescuentoMaximo()
+}
+
+/*
+|--------------------------------------------------------------------------
+| INPUT PORCENTAJE
+|--------------------------------------------------------------------------
+*/
+
+function onPorcentajeInput() {
+  if (calculando.value) return
+
+  modoCalculo.value = 'PORCENTAJE'
+
   calcularDesdePorcentaje()
 }
 
+/*
+|--------------------------------------------------------------------------
+| INPUT GANANCIA
+|--------------------------------------------------------------------------
+*/
+
+function onGananciaInput() {
+  if (calculando.value) return
+
+  modoCalculo.value = 'GANANCIA'
+
+  calcularDesdeGanancia()
+}
+
+/*
+|--------------------------------------------------------------------------
+| INPUT PRECIO CONTADO
+|--------------------------------------------------------------------------
+*/
+
+function onPrecioContadoInput() {
+  if (calculando.value) return
+
+  modoCalculo.value = 'CONTADO'
+
+  calcularDesdePrecioContado()
+}
+
+/*
+|--------------------------------------------------------------------------
+| RECALCULAR SEGÚN EL ÚLTIMO CAMPO UTILIZADO
+|--------------------------------------------------------------------------
+*/
+
+function recalcularSegunModo() {
+  if (calculando.value) return
+
+  switch (modoCalculo.value) {
+
+    case 'CONTADO':
+      calcularDesdePrecioContado()
+      break
+
+    case 'GANANCIA':
+      calcularDesdeGanancia()
+      break
+
+    case 'PORCENTAJE':
+    default:
+      calcularDesdePorcentaje()
+      break
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| CALCULAR DESDE PORCENTAJE
+|--------------------------------------------------------------------------
+|
+| Ejemplo:
+|
+| costo = 1,000
+| porcentaje ganancia = 20%
+|
+| ganancia = 200
+| precio gravado = 1,200
+|
+| impuesto 15%:
+| 1,200 × 0.15 = 180
+|
+| contado:
+| 1,200 + 180 + gastos
+|
+*/
+
 function calcularDesdePorcentaje() {
+  if (calculando.value) return
+
+  calculando.value = true
+
   limpiarErrores()
   normalizarMinimos()
 
-  const costo = Number(form.precio_costo || 0)
-  const gastos = Number(form.costos_administrativos || 0)
-  const porcentaje = Number(form.procentaje_ganancia || 0)
+  const costo =
+      Number(form.precio_costo || 0)
 
-  form.ganancia = redondear(costo * (porcentaje / 100))
+  const gastos =
+      Number(form.costos_administrativos || 0)
+
+  const porcentaje =
+      Number(form.procentaje_ganancia || 0)
+
+  const impuesto =
+      Number(porcentajeImpuesto.value || 0)
+
+  /*
+   * Ganancia
+   */
+
+  form.ganancia = redondear(
+      costo * (porcentaje / 100)
+  )
+
+  /*
+   * Precio gravado
+   */
 
   form.precio_gravado = redondear(
       costo + form.ganancia
   )
 
+  /*
+   * Monto impuesto
+   */
+
+  const impuestoCalculado = redondear(
+      form.precio_gravado * impuesto
+  )
+
+  /*
+   * Precio contado
+   */
+
   form.precio_contado = redondear(
-      form.precio_gravado + montoImpuesto.value + gastos
+      form.precio_gravado +
+      impuestoCalculado +
+      gastos
   )
 
   calcularDescuentoMaximo()
+
+  calculando.value = false
 }
 
+/*
+|--------------------------------------------------------------------------
+| CALCULAR DESDE GANANCIA
+|--------------------------------------------------------------------------
+|
+| Aquí el usuario decide exactamente cuánto quiere ganar.
+|
+*/
+
 function calcularDesdeGanancia() {
+  if (calculando.value) return
+
+  calculando.value = true
+
   limpiarErrores()
   normalizarMinimos()
 
-  const costo = Number(form.precio_costo || 0)
-  const gastos = Number(form.costos_administrativos || 0)
-  const ganancia = Number(form.ganancia || 0)
+  const costo =
+      Number(form.precio_costo || 0)
 
-  form.procentaje_ganancia = costo > 0
-      ? redondear((ganancia / costo) * 100)
-      : 0
+  const gastos =
+      Number(form.costos_administrativos || 0)
+
+  const ganancia =
+      Number(form.ganancia || 0)
+
+  const impuesto =
+      Number(porcentajeImpuesto.value || 0)
+
+  /*
+   * Porcentaje de ganancia
+   */
+
+  form.procentaje_ganancia =
+      costo > 0
+          ? redondear(
+              (ganancia / costo) * 100
+          )
+          : 0
+
+  /*
+   * Precio gravado
+   */
 
   form.precio_gravado = redondear(
       costo + ganancia
   )
 
+  /*
+   * Impuesto
+   */
+
+  const impuestoCalculado = redondear(
+      form.precio_gravado * impuesto
+  )
+
+  /*
+   * Precio contado
+   */
+
   form.precio_contado = redondear(
-      form.precio_gravado + montoImpuesto.value + gastos
+      form.precio_gravado +
+      impuestoCalculado +
+      gastos
   )
 
   calcularDescuentoMaximo()
+
+  calculando.value = false
 }
 
-function calcularDescuentoMaximo() {
+/*
+|--------------------------------------------------------------------------
+| CALCULAR DESDE PRECIO CONTADO
+|--------------------------------------------------------------------------
+|
+| ESTA ES LA NUEVA FUNCIÓN IMPORTANTE.
+|
+| El usuario escribe directamente:
+|
+| Precio contado = L 2,000
+|
+| Entonces calculamos hacia atrás.
+|
+| Fórmula:
+|
+| precioSinGastos =
+| precioContado - gastos
+|
+| precioGravado =
+| precioSinGastos / (1 + impuesto)
+|
+| ganancia =
+| precioGravado - costo
+|
+| porcentajeGanancia =
+| ganancia / costo × 100
+|
+*/
+
+function calcularDesdePrecioContado() {
+  if (calculando.value) return
+
+  calculando.value = true
+
+  limpiarErrores()
   normalizarMinimos()
 
-  const porcentaje = Number(form.procentaje_descuento || 0)
-  const contado = Number(form.precio_contado || 0)
+  const costo =
+      Number(form.precio_costo || 0)
+
+  const gastos =
+      Number(form.costos_administrativos || 0)
+
+  const contado =
+      Number(form.precio_contado || 0)
+
+  const impuesto =
+      Number(porcentajeImpuesto.value || 0)
+
+  /*
+   * Primero quitamos gastos administrativos.
+   *
+   * Los gastos administrativos NO forman parte
+   * del precio gravado.
+   */
+
+  const precioSinGastos = Math.max(
+      contado - gastos,
+      0
+  )
+
+  /*
+   * Quitamos el impuesto incluido en el precio final.
+   *
+   * Ejemplo:
+   *
+   * 2000 / 1.15
+   */
+
+  const divisor = 1 + impuesto
+
+  const precioGravado =
+      divisor > 0
+          ? precioSinGastos / divisor
+          : precioSinGastos
+
+  form.precio_gravado =
+      redondear(precioGravado)
+
+  /*
+   * Ganancia
+   */
+
+  form.ganancia = redondear(
+      form.precio_gravado - costo
+  )
+
+  /*
+   * Permitimos detectar un precio inválido.
+   *
+   * No convertimos silenciosamente la ganancia
+   * negativa a cero porque necesitamos que validar()
+   * pueda informar el problema.
+   */
+
+  /*
+   * Porcentaje
+   */
+
+  form.procentaje_ganancia =
+      costo > 0
+          ? redondear(
+              (form.ganancia / costo) * 100
+          )
+          : 0
+
+  /*
+   * Descuento
+   */
+
+  calcularDescuentoMaximo()
+
+  calculando.value = false
+}
+
+/*
+|--------------------------------------------------------------------------
+| DESCUENTO MÁXIMO
+|--------------------------------------------------------------------------
+*/
+
+function calcularDescuentoMaximo() {
+  const porcentaje =
+      Math.max(
+          Number(form.procentaje_descuento || 0),
+          0
+      )
+
+  const contado =
+      Math.max(
+          Number(form.precio_contado || 0),
+          0
+      )
 
   form.maximo_descuento = redondear(
       contado * (porcentaje / 100)
   )
 }
 
+/*
+|--------------------------------------------------------------------------
+| NORMALIZAR VALORES
+|--------------------------------------------------------------------------
+*/
+
 function normalizarMinimos() {
-  form.precio_costo = Math.max(Number(form.precio_costo || 0), 0)
-  form.costos_administrativos = Math.max(Number(form.costos_administrativos || 0), 0)
-  form.procentaje_ganancia = Math.max(Number(form.procentaje_ganancia || 0), 0)
-  form.ganancia = Math.max(Number(form.ganancia || 0), 0)
-  form.procentaje_descuento = Math.max(Number(form.procentaje_descuento || 0), 0)
-  form.maximo_descuento = Math.max(Number(form.maximo_descuento || 0), 0)
+  form.precio_costo =
+      Math.max(
+          Number(form.precio_costo || 0),
+          0
+      )
+
+  form.costos_administrativos =
+      Math.max(
+          Number(form.costos_administrativos || 0),
+          0
+      )
+
+  form.procentaje_descuento =
+      Math.max(
+          Number(form.procentaje_descuento || 0),
+          0
+      )
+
+  form.maximo_descuento =
+      Math.max(
+          Number(form.maximo_descuento || 0),
+          0
+      )
+
+  /*
+   * NO normalizamos ganancia ni porcentaje de ganancia
+   * aquí porque cuando el usuario escribe manualmente
+   * un precio contado demasiado bajo necesitamos poder
+   * detectar el valor negativo y mostrar el error.
+   */
 
   if (form.precio_online !== null) {
-    form.precio_online = Math.max(Number(form.precio_online || 0), 0)
+    form.precio_online =
+        Math.max(
+            Number(form.precio_online || 0),
+            0
+        )
   }
 }
+
+/*
+|--------------------------------------------------------------------------
+| VALIDAR
+|--------------------------------------------------------------------------
+*/
 
 function validar() {
   limpiarErrores()
 
   let ok = true
 
-  if (form.precio_costo < 0) {
-    errors.precio_costo = 'El precio costo no puede ser menor a 0.'
+  if (Number(form.precio_costo) < 0) {
+    errors.precio_costo =
+        'El precio costo no puede ser menor a 0.'
+
     ok = false
   }
 
-  if (form.costos_administrativos < 0) {
-    errors.costos_administrativos = 'Los gastos administrativos no pueden ser menores a 0.'
+  if (Number(form.costos_administrativos) < 0) {
+    errors.costos_administrativos =
+        'Los gastos administrativos no pueden ser menores a 0.'
+
     ok = false
   }
 
-  if (form.procentaje_ganancia < 0) {
-    errors.procentaje_ganancia = 'El porcentaje de ganancia no puede ser menor a 0.'
+  if (Number(form.procentaje_ganancia) < 0) {
+    errors.procentaje_ganancia =
+        'El precio contado ingresado genera un porcentaje de ganancia negativo.'
+
     ok = false
   }
 
-  if (form.ganancia < 0) {
-    errors.ganancia = 'La ganancia no puede ser menor a 0.'
+  if (Number(form.ganancia) < 0) {
+    errors.ganancia =
+        'El precio contado ingresado no permite cubrir el costo del artículo.'
+
+    errors.precio_contado =
+        'El precio contado es demasiado bajo para cubrir costo e impuesto.'
+
     ok = false
   }
 
-  if (form.precio_contado < form.precio_costo) {
-    errors.precio_contado = 'El precio contado no puede ser menor al precio costo.'
+  if (
+      Number(form.precio_contado) <
+      Number(form.precio_costo)
+  ) {
+    errors.precio_contado =
+        'El precio contado no puede ser menor al precio costo.'
+
     ok = false
   }
 
-  if (form.procentaje_descuento < 0) {
-    errors.procentaje_descuento = 'El porcentaje de descuento no puede ser menor a 0.'
+  if (Number(form.procentaje_descuento) < 0) {
+    errors.procentaje_descuento =
+        'El porcentaje de descuento no puede ser menor a 0.'
+
     ok = false
   }
 
-  if (form.maximo_descuento < 0) {
-    errors.maximo_descuento = 'El descuento máximo no puede ser menor a 0.'
+  if (Number(form.maximo_descuento) < 0) {
+    errors.maximo_descuento =
+        'El descuento máximo no puede ser menor a 0.'
+
     ok = false
   }
 
   return ok
 }
+
+/*
+|--------------------------------------------------------------------------
+| LIMPIAR ERRORES
+|--------------------------------------------------------------------------
+*/
 
 function limpiarErrores() {
   errors.precio_costo = ''
@@ -453,39 +1088,111 @@ function limpiarErrores() {
   errors.maximo_descuento = ''
 }
 
+/*
+|--------------------------------------------------------------------------
+| GUARDAR
+|--------------------------------------------------------------------------
+|
+| IMPORTANTE:
+|
+| Aquí YA NO llamamos calcularDesdePorcentaje().
+|
+| De hacerlo, destruiríamos el precio contado escrito
+| manualmente por el usuario.
+|
+*/
+
 function guardar() {
-  calcularDesdePorcentaje()
+  limpiarErrores()
+
+  /*
+   * Hacemos un último cálculo según el modo activo.
+   */
+
+  switch (modoCalculo.value) {
+
+    case 'CONTADO':
+      calcularDesdePrecioContado()
+      break
+
+    case 'GANANCIA':
+      calcularDesdeGanancia()
+      break
+
+    case 'PORCENTAJE':
+    default:
+      calcularDesdePorcentaje()
+      break
+  }
 
   if (!validar()) return
 
   emit('guardar', {
-    impuesto_id: form.impuesto_id,
+    impuesto_id:
+    form.impuesto_id,
 
-    precio_costo: form.precio_costo,
-    costos_administrativos: form.costos_administrativos,
-    precio_gravado: form.precio_gravado,
+    precio_costo:
+        redondear(form.precio_costo),
 
-    procentaje_ganancia: form.procentaje_ganancia,
-    ganancia: form.ganancia,
-    precio_contado: form.precio_contado,
-    precio_online: form.precio_online,
+    costos_administrativos:
+        redondear(form.costos_administrativos),
 
-    procentaje_descuento: form.procentaje_descuento,
-    maximo_descuento: form.maximo_descuento,
+    precio_gravado:
+        redondear(form.precio_gravado),
 
-    estado: form.estado,
+    procentaje_ganancia:
+        redondear(form.procentaje_ganancia),
+
+    ganancia:
+        redondear(form.ganancia),
+
+    precio_contado:
+        redondear(form.precio_contado),
+
+    precio_online:
+        form.precio_online !== null
+            ? redondear(form.precio_online)
+            : null,
+
+    procentaje_descuento:
+        redondear(form.procentaje_descuento),
+
+    maximo_descuento:
+        redondear(form.maximo_descuento),
+
+    estado:
+    form.estado,
   })
 }
+
+/*
+|--------------------------------------------------------------------------
+| FORMATO MONEDA
+|--------------------------------------------------------------------------
+*/
 
 function money(value: number | null) {
-  return Number(value || 0).toLocaleString('es-HN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
+  return Number(value || 0).toLocaleString(
+      'es-HN',
+      {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }
+  )
 }
 
+/*
+|--------------------------------------------------------------------------
+| REDONDEAR
+|--------------------------------------------------------------------------
+*/
+
 function redondear(value: number) {
-  return Math.round(Number(value || 0) * 100) / 100
+  return (
+      Math.round(
+          Number(value || 0) * 100
+      ) / 100
+  )
 }
 </script>
 
@@ -497,6 +1204,10 @@ function redondear(value: number) {
   background: #fff;
   padding: 20px;
 }
+
+/* =========================================================
+   HEADER
+========================================================= */
 
 .card-header {
   display: flex;
@@ -517,6 +1228,10 @@ function redondear(value: number) {
   color: #64748b;
   font-size: 14px;
 }
+
+/* =========================================================
+   RESUMEN
+========================================================= */
 
 .summary-grid {
   display: flex;
@@ -546,14 +1261,20 @@ function redondear(value: number) {
   color: #1f2937;
 }
 
+/* =========================================================
+   ÚLTIMO COSTO
+========================================================= */
+
 .ultimo-box {
   min-height: 58px;
   border: 1px solid #cfd8dc;
   border-radius: 10px;
   padding: 8px 12px;
+
   display: flex;
   align-items: center;
   justify-content: space-between;
+
   gap: 8px;
 }
 
@@ -569,6 +1290,10 @@ function redondear(value: number) {
   color: #1f2937;
 }
 
+/* =========================================================
+   TABLET
+========================================================= */
+
 @media (max-width: 960px) {
   .contado-card {
     padding: 16px;
@@ -582,6 +1307,10 @@ function redondear(value: number) {
     width: 100%;
   }
 }
+
+/* =========================================================
+   MOBILE
+========================================================= */
 
 @media (max-width: 600px) {
   .contado-card {
