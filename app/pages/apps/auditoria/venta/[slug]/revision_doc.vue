@@ -1511,7 +1511,7 @@ function money(
 */
 
 function volver() {
-  router.push('/apps/auditoria')
+  router.push('/apps/auditoria/venta/pendiente_revision')
 }
 
 onMounted(() => {

@@ -58,6 +58,9 @@
         <Tk2PrecioHistorialConfig
             v-else-if="activeSection === 'historial'"
             :articulo="articulo"
+            :precio="precio"
+            :loading="loading"
+            @guardar-plan="guardarPlan"
         />
 
         <v-card

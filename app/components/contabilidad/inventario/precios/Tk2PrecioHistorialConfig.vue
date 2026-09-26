@@ -33,37 +33,81 @@
         class="mb-4"
     />
 
+    <!-- PRECIOS BASE DESACTIVADOS -->
     <section class="section-box">
       <h4>Precios base desactivados</h4>
 
       <div v-if="precios.length" class="items-list">
         <v-card
-            v-for="precio in precios"
-            :key="precio.id"
+            v-for="precioItem in precios"
+            :key="precioItem.id"
             class="history-item"
             elevation="0"
         >
           <div class="item-main">
             <div>
-              <strong>Precio #{{ precio.id }}</strong>
-              <span>{{ formatDate(precio.created_at) }}</span>
+              <strong>Precio #{{ precioItem.id }}</strong>
+              <span>{{ formatDate(precioItem.created_at) }}</span>
             </div>
 
-            <v-chip color="grey" variant="tonal" size="small">
+            <v-chip
+                color="grey"
+                variant="tonal"
+                size="small"
+            >
               Desactivado
             </v-chip>
           </div>
 
           <div class="info-grid">
-            <Info label="Costo" :value="`L ${money(precio.precio_costo)}`" />
-            <Info label="Gastos admin." :value="`L ${money(precio.costos_administrativos)}`" />
-            <Info label="Precio gravado" :value="`L ${money(precio.precio_gravado)}`" />
-            <Info label="Ganancia" :value="`L ${money(precio.ganancia)}`" />
-            <Info label="% Ganancia" :value="`${money(precio.procentaje_ganancia)}%`" />
-            <Info label="Contado" :value="`L ${money(precio.precio_contado)}`" />
-            <Info label="Online" :value="precio.precio_online ? `L ${money(precio.precio_online)}` : '—'" />
-            <Info label="Descuento máx." :value="`L ${money(precio.maximo_descuento)}`" />
-            <Info label="% Desc." :value="`${money(precio.procentaje_descuento)}%`" />
+            <Info
+                label="Costo"
+                :value="`L ${money(precioItem.precio_costo)}`"
+            />
+
+            <Info
+                label="Gastos admin."
+                :value="`L ${money(precioItem.costos_administrativos)}`"
+            />
+
+            <Info
+                label="Precio gravado"
+                :value="`L ${money(precioItem.precio_gravado)}`"
+            />
+
+            <Info
+                label="Ganancia"
+                :value="`L ${money(precioItem.ganancia)}`"
+            />
+
+            <Info
+                label="% Ganancia"
+                :value="`${money(precioItem.procentaje_ganancia)}%`"
+            />
+
+            <Info
+                label="Contado"
+                :value="`L ${money(precioItem.precio_contado)}`"
+            />
+
+            <Info
+                label="Online"
+                :value="
+                  precioItem.precio_online
+                    ? `L ${money(precioItem.precio_online)}`
+                    : '—'
+                "
+            />
+
+            <Info
+                label="Descuento máx."
+                :value="`L ${money(precioItem.maximo_descuento)}`"
+            />
+
+            <Info
+                label="% Desc."
+                :value="`${money(precioItem.procentaje_descuento)}%`"
+            />
           </div>
         </v-card>
       </div>
@@ -73,6 +117,7 @@
       </div>
     </section>
 
+    <!-- PLANES DESACTIVADOS -->
     <section class="section-box">
       <h4>Planes desactivados</h4>
 
@@ -86,44 +131,102 @@
           <div class="item-main">
             <div>
               <strong>{{ plan.nombre }}</strong>
+
               <span>
-                Plan #{{ plan.id }} · Precio base #{{ plan.tk2_precio_id }}
+                Plan #{{ plan.id }}
+                ·
+                Precio base #{{ plan.tk2_precio_id }}
               </span>
             </div>
 
             <div class="chips">
-              <v-chip size="small" variant="tonal">
+              <v-chip
+                  size="small"
+                  variant="tonal"
+              >
                 {{ plan.tipo_venta }}
               </v-chip>
 
-              <v-chip size="small" variant="tonal">
+              <v-chip
+                  size="small"
+                  variant="tonal"
+              >
                 {{ plan.tipo_calculo }}
               </v-chip>
 
-              <v-chip color="grey" size="small" variant="tonal">
+              <v-chip
+                  color="grey"
+                  size="small"
+                  variant="tonal"
+              >
                 Desactivado
               </v-chip>
             </div>
           </div>
 
           <div class="info-grid">
-            <Info label="Precio final" :value="`L ${money(plan.precio_final)}`" />
-            <Info label="Plazo" :value="`${plan.plazo_meses || 0} meses`" />
-            <Info label="Cuotas" :value="String(plan.cantidad_cuotas || 0)" />
-            <Info label="Cuota" :value="`L ${money(plan.cuota)}`" />
-            <Info label="Prima" :value="`L ${money(plan.prima)}`" />
-            <Info label="% Prima mín." :value="`${money(plan.prima_minima_porcentaje)}%`" />
-            <Info label="Interés anual" :value="`${money(plan.tasa_interes_anual)}%`" />
-            <Info label="Fecha inicio" :value="formatDate(plan.fecha_inicio)" />
-            <Info label="Fecha fin" :value="formatDate(plan.fecha_fin)" />
-            <Info label="Sucursales" :value="mostrarSucursales(plan.sucursales)" />
+            <Info
+                label="Precio final"
+                :value="`L ${money(plan.precio_final)}`"
+            />
+
+            <Info
+                label="Plazo"
+                :value="`${plan.plazo_meses || 0} meses`"
+            />
+
+            <Info
+                label="Cuotas"
+                :value="String(plan.cantidad_cuotas || 0)"
+            />
+
+            <Info
+                label="Cuota"
+                :value="`L ${money(plan.cuota)}`"
+            />
+
+            <Info
+                label="Prima"
+                :value="`L ${money(plan.prima)}`"
+            />
+
+            <Info
+                label="% Prima mín."
+                :value="`${money(plan.prima_minima_porcentaje)}%`"
+            />
+
+            <Info
+                label="Interés anual"
+                :value="`${money(plan.tasa_interes_anual)}%`"
+            />
+
+            <Info
+                label="Fecha inicio"
+                :value="formatDate(plan.fecha_inicio)"
+            />
+
+            <Info
+                label="Fecha fin"
+                :value="formatDate(plan.fecha_fin)"
+            />
+
+            <Info
+                label="Sucursales"
+                :value="mostrarSucursales(plan.sucursales)"
+            />
           </div>
 
-          <div v-if="plan.precio" class="belongs-box">
+          <div
+              v-if="plan.precio"
+              class="belongs-box"
+          >
             <strong>Precio al que pertenecía:</strong>
+
             <span>
-              Costo L {{ money(plan.precio.precio_costo) }} ·
-              Contado L {{ money(plan.precio.precio_contado) }} ·
+              Costo L {{ money(plan.precio.precio_costo) }}
+              ·
+              Contado L {{ money(plan.precio.precio_contado) }}
+              ·
               Precio #{{ plan.precio.id }}
             </span>
           </div>
@@ -133,6 +236,24 @@
               class="comentario-html"
               v-html="plan.comentario"
           />
+
+          <!--
+            SOLO LOS PLANES DE CUOTA NIVELADA
+            PUEDEN CREARSE NUEVAMENTE
+          -->
+          <div
+              v-if="esCuotaNivelada(plan)"
+              class="plan-actions"
+          >
+            <v-btn
+                color="cyan"
+                variant="tonal"
+                prepend-icon="mdi-content-copy"
+                @click="crearPlanSimilar(plan)"
+            >
+              Crear plan similar
+            </v-btn>
+          </div>
         </v-card>
       </div>
 
@@ -140,16 +261,47 @@
         No hay planes desactivados.
       </div>
     </section>
+
+    <!--
+      ÚNICO MODAL UTILIZADO DESDE HISTORIAL
+    -->
+    <Tk2PrecioPlanCuotasNiveladasModal
+        v-model="dialogCuotasNiveladas"
+        :precio="props.precio"
+        :plan-base="planOrigen"
+        :loading="props.loading"
+        @guardar="guardarNuevoPlan"
+    />
   </v-card>
 </template>
 
 <script setup lang="ts">
-import { defineComponent, h, onMounted, ref } from 'vue'
+import {
+  defineComponent,
+  h,
+  onMounted,
+  ref,
+} from 'vue'
+
 import { useRoute } from 'vue-router'
 import { useInventarioStore } from '~/store/inventario.store'
 
+import Tk2PrecioPlanCuotasNiveladasModal
+  from '~/components/contabilidad/inventario/precios/Tk2PrecioPlanCuotasNiveladasModal.vue'
+
+import type {
+  Tk2PrecioType,
+  Tk2PrecioPlanType,
+} from '@apptypes/api/inventario/ArticuloType'
+
 const props = defineProps<{
   articulo: any
+  precio: Tk2PrecioType | null
+  loading?: boolean
+}>()
+
+const emit = defineEmits<{
+  guardarPlan: [data: any]
 }>()
 
 const route = useRoute()
@@ -159,19 +311,37 @@ const loading = ref(false)
 const error = ref('')
 
 const precios = ref<any[]>([])
-const planes = ref<any[]>([])
+const planes = ref<Tk2PrecioPlanType[]>([])
+
+const dialogCuotasNiveladas = ref(false)
+
+const planOrigen = ref<Tk2PrecioPlanType | null>(null)
 
 const Info = defineComponent({
   props: {
-    label: { type: String, required: true },
-    value: { type: String, required: true },
+    label: {
+      type: String,
+      required: true,
+    },
+
+    value: {
+      type: String,
+      required: true,
+    },
   },
+
   setup(itemProps) {
     return () =>
-        h('div', { class: 'info-item' }, [
-          h('span', itemProps.label),
-          h('strong', itemProps.value),
-        ])
+        h(
+            'div',
+            {
+              class: 'info-item',
+            },
+            [
+              h('span', itemProps.label),
+              h('strong', itemProps.value),
+            ]
+        )
   },
 })
 
@@ -193,8 +363,11 @@ async function cargarHistorial() {
 
     const res = await inventario.historialPrecioArticulo(cod)
 
-    precios.value = res?.precios_desactivados || []
-    planes.value = res?.planes_desactivados || []
+    precios.value =
+        res?.precios_desactivados || []
+
+    planes.value =
+        res?.planes_desactivados || []
 
   } catch (e: any) {
     error.value =
@@ -205,20 +378,76 @@ async function cargarHistorial() {
   }
 }
 
-function money(value: number | string | null | undefined) {
-  return Number(value || 0).toLocaleString('es-HN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
+function esCuotaNivelada(
+    plan: Tk2PrecioPlanType
+) {
+  return String(plan.tipo_calculo || '')
+      .toUpperCase() === 'CUOTA_NIVELADA'
 }
 
-function formatDate(value: string | null | undefined) {
+function crearPlanSimilar(
+    plan: Tk2PrecioPlanType
+) {
+  if (!esCuotaNivelada(plan)) return
+
+  if (!props.precio?.id || !props.precio?.estado) {
+    error.value =
+        'Debes tener un precio base activo para crear el nuevo plan.'
+
+    return
+  }
+
+  planOrigen.value = plan
+
+  dialogCuotasNiveladas.value = true
+}
+
+function guardarNuevoPlan(data: any) {
+  emit('guardarPlan', {
+    ...data,
+
+    /*
+     * IMPORTANTE:
+     *
+     * El nuevo plan pertenece al PRECIO ACTIVO.
+     * Nunca al precio histórico.
+     */
+    tk2_precio_id: props.precio?.id || null,
+  })
+
+  dialogCuotasNiveladas.value = false
+  planOrigen.value = null
+}
+
+function money(
+    value: number | string | null | undefined
+) {
+  return Number(value || 0).toLocaleString(
+      'es-HN',
+      {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }
+  )
+}
+
+function formatDate(
+    value: string | null | undefined
+) {
   if (!value) return '—'
+
   return String(value).slice(0, 10)
 }
 
 function mostrarSucursales(value: any) {
-  if (!value || !Array.isArray(value) || !value.length) return 'Todas'
+  if (
+      !value ||
+      !Array.isArray(value) ||
+      !value.length
+  ) {
+    return 'Todas'
+  }
+
   return value.join(', ')
 }
 </script>
@@ -353,6 +582,12 @@ function mostrarSucursales(value: any) {
   color: #334155;
 }
 
+.plan-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
 .empty-box {
   min-height: 130px;
   border: 1px dashed #cbd5e1;
@@ -392,6 +627,14 @@ function mostrarSucursales(value: any) {
 
   .info-grid {
     grid-template-columns: 1fr;
+  }
+
+  .plan-actions {
+    display: block;
+  }
+
+  .plan-actions .v-btn {
+    width: 100%;
   }
 }
 </style>

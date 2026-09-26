@@ -29,7 +29,7 @@
 
           <v-expand-transition>
             <div v-if="openMenu === 'ventas'" class="submenu-list">
-              <button @click="goTo('/apps/facturacion/ventas/pendiente_revision')">
+              <button @click="goTo('/apps/auditoria/venta/pendiente_revision')">
                 <v-icon>mdi-receipt-text-clock-outline</v-icon>
                 <span>Ventas Pendiente Revisión</span>
               </button>
