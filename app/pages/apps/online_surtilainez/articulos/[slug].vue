@@ -119,17 +119,36 @@ const nuevoColor = ref('#000000')
 |--------------------------------------------------------------------------
 */
 
+interface FotoNueva {
+  id: string
+  archivo: File
+  preview: string
+  detalle: string
+  estado: 'pendiente' | 'subiendo' | 'guardada' | 'error'
+  error: string | null
+}
+
 const dialogSubir = ref(false)
+const fotosNuevas = ref<FotoNueva[]>([])
+const colorNuevaFoto = ref<string | null>(null)
+const subiendoFotos = ref(false)
+const tiempoCargaFotos = ref<number | null>(null)
+const resumenCargaFotos = ref<{ total: number; exitosas: number; errores: number } | null>(null)
 
-const fotosNuevas = ref<File[]>([])
+const progresoFotos = computed(()=>{
+  const total = fotosNuevas.value.length
+  if (!total) return 0
+  const procesadas = fotosNuevas.value.filter(f => f.estado === 'guardada' || f.estado === 'error').length
+  return Math.round((procesadas / total) * 100)
+})
 
-const colorNuevaFoto = ref<string | null>(
-    null
+const cantidadFotosGuardadas = computed(()=>
+    fotosNuevas.value.filter(f => f.estado === 'guardada').length
 )
 
-const detalleNuevaFoto = ref('')
-
-const previewsNuevos = ref<string[]>([])
+const cantidadFotosError = computed(()=>
+    fotosNuevas.value.filter(f => f.estado === 'error').length
+)
 
 /*
 |--------------------------------------------------------------------------
@@ -483,141 +502,103 @@ const quitarColor = (
 
 /*
 |--------------------------------------------------------------------------
-| ARCHIVOS
+| ARCHIVOS / SUBIR FOTOS
 |--------------------------------------------------------------------------
 */
-
-const seleccionarFotos = (
-    value: File | File[] | null
-)=>{
-  limpiarPreviews()
-
-  if (!value) {
-    fotosNuevas.value = []
-    return
-  }
-
-  const archivos =
-      Array.isArray(value)
-          ? value
-          : [value]
-
-  fotosNuevas.value =
-      archivos
-
-  previewsNuevos.value =
-      archivos.map(
-          archivo =>
-              URL.createObjectURL(
-                  archivo
-              )
-      )
-}
 
 const limpiarPreviews = ()=>{
-  previewsNuevos.value.forEach(
-      url =>
-          URL.revokeObjectURL(
-              url
-          )
-  )
-
-  previewsNuevos.value = []
+  fotosNuevas.value.forEach(foto => {
+    if (foto.preview) URL.revokeObjectURL(foto.preview)
+  })
+  fotosNuevas.value = []
 }
 
-/*
-|--------------------------------------------------------------------------
-| SUBIR FOTOS
-|--------------------------------------------------------------------------
-*/
+const seleccionarFotos = (value: File | File[] | null)=>{
+  limpiarPreviews()
+  if (!value) return
+
+  const archivos = Array.isArray(value) ? value : [value]
+  fotosNuevas.value = archivos.map((archivo, index) => ({
+    id: `${Date.now()}-${index}`,
+    archivo,
+    preview: URL.createObjectURL(archivo),
+    detalle: '',
+    estado: 'pendiente',
+    error: null
+  }))
+  tiempoCargaFotos.value = null
+  resumenCargaFotos.value = null
+}
 
 const abrirSubirFotos = ()=>{
-  fotosNuevas.value = []
-
-  colorNuevaFoto.value =
-      colorSeleccionado.value
-
-  detalleNuevaFoto.value = ''
-
   limpiarPreviews()
-
+  colorNuevaFoto.value = colorSeleccionado.value
+  tiempoCargaFotos.value = null
+  resumenCargaFotos.value = null
+  subiendoFotos.value = false
   dialogSubir.value = true
 }
 
 const cerrarSubirFotos = ()=>{
+  if (subiendoFotos.value) return
   dialogSubir.value = false
-
-  fotosNuevas.value = []
-
   colorNuevaFoto.value = null
-
-  detalleNuevaFoto.value = ''
-
+  tiempoCargaFotos.value = null
+  resumenCargaFotos.value = null
   limpiarPreviews()
 }
 
+const formatearTiempo = (segundos: number)=>{
+  if (segundos < 60) return `${segundos} segundos`
+  const minutos = Math.floor(segundos / 60)
+  const restantes = segundos % 60
+  return restantes ? `${minutos} min ${restantes} s` : `${minutos} min`
+}
+
 const subirFotos = async ()=>{
-  if (
-      !fotosNuevas.value.length
-  ) {
-    return
-  }
+  if (!fotosNuevas.value.length) return
 
+  subiendoFotos.value = true
   guardando.value = true
+  tiempoCargaFotos.value = null
+  resumenCargaFotos.value = null
 
-  try {
+  const inicio = performance.now()
+  let exitosas = 0
+  let errores = 0
 
-    const data =
-        new FormData()
-
-    fotosNuevas.value.forEach(
-        foto => {
-          data.append(
-              'fotos[]',
-              foto
-          )
-        }
-    )
-
-    if (
-        colorNuevaFoto.value
-    ) {
-      data.append(
-          'color',
-          colorNuevaFoto.value
-      )
+  for (const foto of fotosNuevas.value) {
+    if (foto.estado === 'guardada') {
+      exitosas++
+      continue
     }
 
-    if (
-        detalleNuevaFoto.value
-            .trim()
-    ) {
-      data.append(
-          'detalle',
-          detalleNuevaFoto.value
-              .trim()
-      )
+    foto.estado = 'subiendo'
+    foto.error = null
+
+    try {
+      const data = new FormData()
+      data.append('fotos[]', foto.archivo)
+
+      if (colorNuevaFoto.value) data.append('color', colorNuevaFoto.value)
+      if (foto.detalle.trim()) data.append('detalle', foto.detalle.trim())
+
+      await service.subirFotos(slug.value, data)
+      foto.estado = 'guardada'
+      exitosas++
+    } catch (error: any) {
+      console.error(`Error subiendo ${foto.archivo.name}:`, error)
+      foto.estado = 'error'
+      foto.error = error?.response?.data?.message || error?.message || 'No se pudo guardar la fotografía.'
+      errores++
     }
-
-    await service.subirFotos(
-        slug.value,
-        data
-    )
-
-    cerrarSubirFotos()
-
-    await cargar()
-
-  } catch (error) {
-
-    console.error(
-        'Error subiendo fotos:',
-        error
-    )
-
-  } finally {
-    guardando.value = false
   }
+
+  tiempoCargaFotos.value = Math.round((performance.now() - inicio) / 1000)
+  resumenCargaFotos.value = { total: fotosNuevas.value.length, exitosas, errores }
+  subiendoFotos.value = false
+  guardando.value = false
+  await cargar()
 }
 
 /*
@@ -1463,124 +1444,45 @@ onBeforeUnmount(()=>{
     <!-- SUBIR FOTOS -->
     <!-- ===================================================== -->
 
-    <v-dialog
-        v-model="dialogSubir"
-        max-width="650"
-        persistent
-    >
-
+    <v-dialog v-model="dialogSubir" max-width="850" persistent>
       <v-card rounded="lg">
-
-        <v-card-title
-            class="pa-5 d-flex align-center"
-        >
-
+        <v-card-title class="pa-5 d-flex align-center">
           <div>
-
-            <div
-                class="text-h6 font-weight-bold"
-            >
-              Subir fotografías
-            </div>
-
-            <div
-                class="text-caption text-medium-emphasis"
-            >
-              Puedes subir varias fotografías
-              del mismo color.
-            </div>
-
+            <div class="text-h6 font-weight-bold">Subir fotografías</div>
+            <div class="text-caption text-medium-emphasis">Cada fotografía se guardará individualmente.</div>
           </div>
-
           <v-spacer />
-
-          <v-btn
-              icon="mdi-close"
-              variant="text"
-              :disabled="guardando"
-              @click="
-                cerrarSubirFotos
-              "
-          />
-
+          <v-btn icon="mdi-close" variant="text" :disabled="subiendoFotos" @click="cerrarSubirFotos" />
         </v-card-title>
 
         <v-divider />
 
         <v-card-text class="pa-5">
-
           <v-select
-              v-model="
-                colorNuevaFoto
-              "
+              v-model="colorNuevaFoto"
               :items="colores"
               label="Color de estas fotografías"
               variant="outlined"
               clearable
-              hint="Opcional"
+              hint="Este color se aplicará a todas las fotografías"
               persistent-hint
-              class="mb-4"
+              :disabled="subiendoFotos"
+              class="mb-5"
           >
-
-            <template
-                #selection="{ item }"
-            >
-
-              <div
-                  class="select-color-item"
-              >
-
-                <span
-                    class="select-color-dot"
-                    :style="{
-                      backgroundColor:
-                        item.value
-                    }"
-                />
-
+            <template #selection="{ item }">
+              <div class="select-color-item">
+                <span class="select-color-dot" :style="{ backgroundColor: item.value }" />
                 {{ item.value }}
-
               </div>
-
             </template>
-
-            <template
-                #item="{ props, item }"
-            >
-
-              <v-list-item
-                  v-bind="props"
-              >
-
+            <template #item="{ props, item }">
+              <v-list-item v-bind="props">
                 <template #prepend>
-
-                  <span
-                      class="select-color-dot"
-                      :style="{
-                        backgroundColor:
-                          item.value
-                      }"
-                  />
-
+                  <span class="select-color-dot" :style="{ backgroundColor: item.value }" />
                 </template>
-
               </v-list-item>
-
             </template>
-
           </v-select>
-
-          <v-text-field
-              v-model="
-                detalleNuevaFoto
-              "
-              label="Detalle"
-              placeholder="Ej. Vista frontal"
-              variant="outlined"
-              maxlength="255"
-              counter
-              class="mb-2"
-          />
 
           <v-file-input
               accept="image/png,image/jpeg,image/webp"
@@ -1590,75 +1492,105 @@ onBeforeUnmount(()=>{
               variant="outlined"
               multiple
               show-size
-              @update:model-value="
-                seleccionarFotos
-              "
+              :disabled="subiendoFotos"
+              @update:model-value="seleccionarFotos"
           />
 
-          <div
-              v-if="
-                previewsNuevos.length
-              "
-              class="new-previews mt-4"
-          >
-
-            <img
-                v-for="(
-                  preview,
-                  index
-                ) in previewsNuevos"
-                :key="preview"
-                :src="preview"
-                :alt="
-                  `Vista previa ${
-                    index + 1
-                  }`
-                "
-            >
-
+          <div v-if="subiendoFotos" class="mt-5">
+            <div class="d-flex align-center justify-space-between mb-2">
+              <span class="text-body-2 font-weight-medium">Procesando fotografías...</span>
+              <span class="text-caption">{{ progresoFotos }}%</span>
+            </div>
+            <v-progress-linear :model-value="progresoFotos" height="8" rounded color="primary" />
+            <div class="text-caption text-medium-emphasis mt-2">
+              {{ cantidadFotosGuardadas }} de {{ fotosNuevas.length }} guardadas correctamente
+            </div>
           </div>
 
+          <v-alert
+              v-if="resumenCargaFotos"
+              :type="resumenCargaFotos.errores ? 'warning' : 'success'"
+              variant="tonal"
+              class="mt-5"
+          >
+            <div class="font-weight-bold">Proceso terminado</div>
+            <div class="mt-1">
+              {{ resumenCargaFotos.exitosas }} guardadas correctamente.
+              <template v-if="resumenCargaFotos.errores">{{ resumenCargaFotos.errores }} con error.</template>
+            </div>
+            <div v-if="tiempoCargaFotos !== null" class="mt-1">
+              Tiempo total: <strong>{{ formatearTiempo(tiempoCargaFotos) }}</strong>
+            </div>
+          </v-alert>
+
+          <div v-if="fotosNuevas.length" class="upload-photo-list mt-5">
+            <div v-for="(foto, index) in fotosNuevas" :key="foto.id" class="upload-photo-item">
+              <div class="upload-preview">
+                <img :src="foto.preview" :alt="foto.archivo.name">
+                <div class="upload-number">{{ index + 1 }}</div>
+              </div>
+
+              <div class="upload-photo-content">
+                <div class="d-flex align-center ga-2 mb-2">
+                  <div class="text-body-2 font-weight-bold text-truncate">Foto {{ index + 1 }}</div>
+                  <v-spacer />
+                  <v-chip v-if="foto.estado === 'pendiente'" size="small" variant="tonal">Pendiente</v-chip>
+                  <v-chip v-else-if="foto.estado === 'subiendo'" size="small" color="primary" variant="tonal">
+                    <v-progress-circular indeterminate size="13" width="2" class="mr-2" /> Subiendo
+                  </v-chip>
+                  <v-chip v-else-if="foto.estado === 'guardada'" size="small" color="success" variant="tonal" prepend-icon="mdi-check-circle-outline">
+                    Foto {{ index + 1 }} guardada
+                  </v-chip>
+                  <v-chip v-else size="small" color="error" variant="tonal" prepend-icon="mdi-alert-circle-outline">Error</v-chip>
+                </div>
+
+                <div class="text-caption text-medium-emphasis text-truncate mb-3">
+                  {{ foto.archivo.name }} · {{ (foto.archivo.size / 1024 / 1024).toFixed(2) }} MB
+                </div>
+
+                <v-text-field
+                    v-model="foto.detalle"
+                    label="Detalle de esta fotografía"
+                    placeholder="Ej. Vista frontal, lateral, interior..."
+                    variant="outlined"
+                    density="comfortable"
+                    maxlength="255"
+                    counter
+                    hide-details="auto"
+                    :disabled="subiendoFotos || foto.estado === 'guardada'"
+                />
+
+                <v-alert v-if="foto.estado === 'error'" type="error" variant="tonal" density="compact" class="mt-3">
+                  {{ foto.error }}
+                </v-alert>
+              </div>
+            </div>
+          </div>
         </v-card-text>
 
         <v-divider />
 
         <v-card-actions class="pa-4">
-
+          <div v-if="fotosNuevas.length" class="text-caption text-medium-emphasis">
+            {{ fotosNuevas.length }} fotografías
+            <template v-if="cantidadFotosGuardadas"> · {{ cantidadFotosGuardadas }} guardadas</template>
+            <template v-if="cantidadFotosError"> · {{ cantidadFotosError }} con error</template>
+          </div>
           <v-spacer />
-
-          <v-btn
-              variant="text"
-              :disabled="guardando"
-              @click="
-                cerrarSubirFotos
-              "
-          >
-            Cancelar
+          <v-btn variant="text" :disabled="subiendoFotos" @click="cerrarSubirFotos">
+            {{ resumenCargaFotos ? 'Cerrar' : 'Cancelar' }}
           </v-btn>
-
           <v-btn
               color="primary"
               prepend-icon="mdi-upload"
-              :loading="guardando"
-              :disabled="
-                !fotosNuevas.length
-              "
-              @click="
-                subirFotos
-              "
+              :loading="subiendoFotos"
+              :disabled="!fotosNuevas.length || subiendoFotos || fotosNuevas.every(foto => foto.estado === 'guardada')"
+              @click="subirFotos"
           >
-            Subir
-            {{
-              fotosNuevas.length
-                  ? `(${fotosNuevas.length})`
-                  : ''
-            }}
+            {{ cantidadFotosError ? 'Reintentar errores' : `Subir (${fotosNuevas.length})` }}
           </v-btn>
-
         </v-card-actions>
-
       </v-card>
-
     </v-dialog>
 
     <!-- ===================================================== -->
@@ -2171,6 +2103,60 @@ onBeforeUnmount(()=>{
   object-fit: contain;
 }
 
+.upload-photo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.upload-photo-item {
+  display: flex;
+  gap: 16px;
+  padding: 14px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 10px;
+}
+
+.upload-preview {
+  position: relative;
+  width: 130px;
+  height: 130px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #f7f7f7;
+}
+
+.upload-preview img {
+  width: 100%;
+  height: 100%;
+  padding: 5px;
+  object-fit: contain;
+}
+
+.upload-number {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  min-width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, .72);
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.upload-photo-content {
+  min-width: 0;
+  flex: 1;
+}
+
 /*
 |--------------------------------------------------------------------------
 | RESPONSIVE
@@ -2213,6 +2199,15 @@ onBeforeUnmount(()=>{
 
   .color-picker-actions {
     flex-wrap: wrap;
+  }
+
+  .upload-photo-item {
+    flex-direction: column;
+  }
+
+  .upload-preview {
+    width: 100%;
+    height: 190px;
   }
 
   /*
