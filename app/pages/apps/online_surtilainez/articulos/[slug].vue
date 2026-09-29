@@ -1,3 +1,4 @@
+
 <script setup lang="ts">
 import {
   computed,
@@ -539,6 +540,7 @@ const abrirSubirFotos = ()=>{
   dialogSubir.value = true
 }
 
+
 const cerrarSubirFotos = ()=>{
   if (subiendoFotos.value) return
   dialogSubir.value = false
@@ -600,7 +602,67 @@ const subirFotos = async ()=>{
   guardando.value = false
   await cargar()
 }
+const eliminandoFotoId = ref<number | null>(
+    null
+)
 
+const eliminarFoto = async (foto: any)=>{
+  if (!foto?.id) {
+    return
+  }
+
+  const confirmar = window.confirm(
+      '¿Deseas eliminar esta fotografía? Esta acción no se puede deshacer.'
+  )
+
+  if (!confirmar) {
+    return
+  }
+
+  eliminandoFotoId.value = foto.id
+
+  try {
+
+    await service.eliminarFoto(
+        slug.value,
+        foto.id
+    )
+
+    /*
+     * Si esta era la principal,
+     * limpiamos la selección local.
+     */
+    if (
+        fotoPrincipal.value?.id ===
+        foto.id
+    ) {
+      fotoPrincipalId.value = null
+    }
+
+    /*
+     * Volvemos a obtener la información
+     * actualizada del artículo.
+     */
+    await cargar()
+
+  } catch (error: any) {
+
+    console.error(
+        'Error eliminando fotografía:',
+        error
+    )
+
+    alert(
+        error?.response?.data?.message ||
+        'No se pudo eliminar la fotografía.'
+    )
+
+  } finally {
+
+    eliminandoFotoId.value = null
+
+  }
+}
 /*
 |--------------------------------------------------------------------------
 | EDITAR FOTO
@@ -673,53 +735,7 @@ const guardarFoto = async ()=>{
 |--------------------------------------------------------------------------
 */
 
-const eliminarFoto = async (
-    foto: Foto
-)=>{
-  const confirmar =
-      window.confirm(
-          '¿Deseas eliminar esta fotografía?'
-      )
 
-  if (!confirmar) {
-    return
-  }
-
-  procesandoFoto.value =
-      foto.id
-
-  try {
-
-    await service.eliminarFoto(
-        slug.value,
-        foto.id
-    )
-
-    /*
-     * Si eliminamos la fotografía
-     * seleccionada como principal.
-     */
-    if (
-        fotoPrincipalId.value ===
-        foto.id
-    ) {
-      fotoPrincipalId.value =
-          null
-    }
-
-    await cargar()
-
-  } catch (error) {
-
-    console.error(
-        'Error eliminando foto:',
-        error
-    )
-
-  } finally {
-    procesandoFoto.value = null
-  }
-}
 
 /*
 |--------------------------------------------------------------------------
@@ -1379,9 +1395,10 @@ onBeforeUnmount(()=>{
                             icon="mdi-dots-vertical"
                             variant="text"
                             size="small"
+                            color="grey-darken-2"
                             :loading="
-                              procesandoFoto ===
-                              foto.id
+                              procesandoFoto === foto.id ||
+                              eliminandoFotoId === foto.id
                             "
                             @click.stop
                         />
@@ -1402,8 +1419,12 @@ onBeforeUnmount(()=>{
 
                         <v-list-item
                             prepend-icon="mdi-delete-outline"
-                            title="Eliminar"
+                            title="Eliminar fotografía"
                             class="text-error"
+                            :disabled="
+                              procesandoFoto === foto.id ||
+                              eliminandoFotoId === foto.id
+                            "
                             @click="
                               eliminarFoto(
                                 foto
@@ -2223,3 +2244,4 @@ onBeforeUnmount(()=>{
 
 }
 </style>
+

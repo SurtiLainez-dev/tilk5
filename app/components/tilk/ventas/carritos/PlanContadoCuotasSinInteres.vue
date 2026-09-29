@@ -435,9 +435,26 @@ function seleccionarDatos() {
   | IMPORTANTE
   |--------------------------------------------------------------------------
   |
-  | prima_cliente YA NO VA EN 0.
+  | En CONTADO_CUOTAS SIN_INTERES:
   |
-  | El primer pago del plan se convierte en prima.
+  | - El primer pago se convierte en PRIMA.
+  | - cantidadCuotas representa el total original de pagos.
+  | - cuotasRestantes representa las cuotas que quedan después de la prima.
+  |
+  | Ejemplo:
+  |
+  | Plan de 4 pagos:
+  |
+  | Pago 1 = PRIMA
+  | Pago 2 = CUOTA 1
+  | Pago 3 = CUOTA 2
+  | Pago 4 = CUOTA 3
+  |
+  | Por lo tanto:
+  |
+  | plazo_meses     = 4
+  | cant_meses      = 3
+  | cantidad_cuotas = 3
   |
   */
 
@@ -473,49 +490,68 @@ function seleccionarDatos() {
     |--------------------------------------------------------------------------
     | PRIMA
     |--------------------------------------------------------------------------
+    |
+    | El primer pago del plan se registra como prima.
+    |
     */
 
-    prima_sugerida: primaCliente.value,
+    prima_sugerida:
+    primaCliente.value,
 
-    prima_cliente: primaCliente.value,
+    prima_cliente:
+    primaCliente.value,
 
     /*
     |--------------------------------------------------------------------------
     | CRÉDITO
     |--------------------------------------------------------------------------
+    |
+    | saldo_financiar ya tiene descontada la prima.
+    |
     */
 
-    saldo_financiar: saldoFinanciar.value,
+    saldo_financiar:
+    saldoFinanciar.value,
 
-    total_credito: totalCredito.value,
+    total_credito:
+    totalCredito.value,
 
     /*
     |--------------------------------------------------------------------------
     | PLAZO
     |--------------------------------------------------------------------------
+    |
+    | plazo_meses conserva el plazo ORIGINAL seleccionado.
+    |
+    | cant_meses representa los períodos que quedan por cobrar
+    | después de registrar la prima.
+    |
     */
 
     plazo_meses: Number(
         form.plazo_meses || 1
     ),
 
-    cant_meses: Number(
-        form.plazo_meses || 1
-    ),
+    cant_meses:
+    cuotasRestantes.value,
 
-    periodo_pago: form.periodo_pago,
+    periodo_pago:
+    form.periodo_pago,
 
     /*
     |--------------------------------------------------------------------------
-    | PAGOS
+    | CUOTAS
     |--------------------------------------------------------------------------
     |
-    | cantidad_cuotas INCLUYE la prima.
+    | La prima ya corresponde al primer pago.
+    |
+    | Por eso cantidad_cuotas debe contener únicamente
+    | las cuotas restantes.
     |
     */
 
     cantidad_cuotas:
-    cantidadCuotas.value,
+    cuotasRestantes.value,
 
     cuotas_restantes:
     cuotasRestantes.value,
@@ -529,18 +565,16 @@ function seleccionarDatos() {
     |--------------------------------------------------------------------------
     */
 
-    tipo_venta: props.plan.tipo_venta,
+    tipo_venta:
+    props.plan.tipo_venta,
 
-    tipo_calculo: props.plan.tipo_calculo,
+    tipo_calculo:
+    props.plan.tipo_calculo,
 
     /*
     |--------------------------------------------------------------------------
     | BANDERAS
     |--------------------------------------------------------------------------
-    |
-    | Estas dos permiten que el padre sepa explícitamente
-    | cómo interpretar este plan.
-    |
     */
 
     primer_pago_es_prima: true,
@@ -553,7 +587,8 @@ function seleccionarDatos() {
     |--------------------------------------------------------------------------
     */
 
-    plan: props.plan,
+    plan:
+    props.plan,
   }
 
   emit("seleccionar", data)

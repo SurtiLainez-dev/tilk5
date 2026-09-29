@@ -1,5 +1,6 @@
 export const ArticuloOnlineService = ()=>{
     const { $api } = useNuxtApp()
+
     const loading = ref(false)
 
     const index = async (params: {
@@ -55,7 +56,10 @@ export const ArticuloOnlineService = ()=>{
         return data
     }
 
-    const subirFotos = async (slug: string, formData: FormData)=>{
+    const subirFotos = async (
+        slug: string,
+        formData: FormData
+    )=>{
         // @ts-ignore
         const { data } = await $api.post(
             `online/articulos/${encodeURIComponent(slug)}/fotos`,
@@ -65,6 +69,18 @@ export const ArticuloOnlineService = ()=>{
                     'Content-Type': 'multipart/form-data'
                 }
             }
+        )
+
+        return data
+    }
+
+    const eliminarFoto = async (
+        slug: string,
+        fotoId: number
+    )=>{
+        // @ts-ignore
+        const { data } = await $api.delete(
+            `online/articulos/${encodeURIComponent(slug)}/fotos/${fotoId}`
         )
 
         return data
@@ -99,26 +115,14 @@ export const ArticuloOnlineService = ()=>{
         return data
     }
 
-    const eliminarFoto = async (
-        slug: string,
-        fotoId: number
-    )=>{
-        // @ts-ignore
-        const { data } = await $api.delete(
-            `online/articulos/${encodeURIComponent(slug)}/fotos/${fotoId}`
-        )
-
-        return data
-    }
-
     return {
         index,
         loading,
         update,
         subirFotos,
+        eliminarFoto,
         actualizarFoto,
         principal,
-        eliminarFoto,
-        show
+        show,
     }
 }
