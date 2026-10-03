@@ -24,8 +24,12 @@ const emit = defineEmits<{
 
 const dialog = computed({
   get: () => props.modelValue,
+
   set: (value: boolean) => {
-    emit('update:modelValue', value)
+    emit(
+        'update:modelValue',
+        value
+    )
   }
 })
 
@@ -39,7 +43,9 @@ const cerrar = () => {
 |--------------------------------------------------------------------------
 */
 
-const orden = computed(() => props.orden)
+const orden = computed(() => {
+  return props.orden
+})
 
 /*
 |--------------------------------------------------------------------------
@@ -47,43 +53,57 @@ const orden = computed(() => props.orden)
 |--------------------------------------------------------------------------
 */
 
-const formatearFecha = (fecha: string | null | undefined) => {
+const formatearFecha = (
+    fecha: string | null | undefined
+) => {
+
   if (!fecha) {
     return '---'
   }
 
-  const date = new Date(fecha)
+  const date =
+      new Date(fecha)
 
   if (isNaN(date.getTime())) {
     return fecha
   }
 
-  return new Intl.DateTimeFormat('es-HN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric'
-  }).format(date)
+  return new Intl.DateTimeFormat(
+      'es-HN',
+      {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      }
+  ).format(date)
 }
 
-const formatearFechaHora = (fecha: string | null | undefined) => {
+const formatearFechaHora = (
+    fecha: string | null | undefined
+) => {
+
   if (!fecha) {
     return '---'
   }
 
-  const date = new Date(fecha)
+  const date =
+      new Date(fecha)
 
   if (isNaN(date.getTime())) {
     return fecha
   }
 
-  return new Intl.DateTimeFormat('es-HN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true
-  }).format(date)
+  return new Intl.DateTimeFormat(
+      'es-HN',
+      {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      }
+  ).format(date)
 }
 
 /*
@@ -93,17 +113,31 @@ const formatearFechaHora = (fecha: string | null | undefined) => {
 */
 
 const codigoOrden = computed(() => {
-  return orden.value?.codigo ||
+
+  return (
+      orden.value?.codigo ||
       orden.value?.cod ||
       `ORD-${orden.value?.id || ''}`
+  )
 })
 
 const sucursal = computed(() => {
-  return orden.value?.venta?.sucursal?.nombre || 'Sin información'
+
+  return (
+      orden.value
+          ?.venta
+          ?.sucursal
+          ?.nombre ||
+      'Sin información'
+  )
 })
 
 const cliente = computed(() => {
-  const clienteData = orden.value?.venta?.cliente
+
+  const clienteData =
+      orden.value
+          ?.venta
+          ?.cliente
 
   if (!clienteData) {
     return 'Sin información'
@@ -116,41 +150,43 @@ const cliente = computed(() => {
       .filter(Boolean)
       .join(' ')
 
-  return nombreCompleto || clienteData.nombre || 'Sin información'
+  return (
+      nombreCompleto ||
+      clienteData.nombre ||
+      'Sin información'
+  )
 })
 
 const colaborador = computed(() => {
-  /*
-   * Primero utilizamos el colaborador directamente
-   * asignado a la orden.
-   */
+
   const colaboradorData =
       orden.value?.colaborador ||
-      orden.value?.venta?.colaborador
+      orden.value
+          ?.venta
+          ?.colaborador
 
   if (!colaboradorData) {
     return 'Sin información'
   }
 
   return [
-    colaboradorData.nombres,
-    colaboradorData.apellidos
-  ]
-      .filter(Boolean)
-      .join(' ') || 'Sin información'
+        colaboradorData.nombres,
+        colaboradorData.apellidos
+      ]
+          .filter(Boolean)
+          .join(' ') ||
+      'Sin información'
 })
 
 const fechaProgramada = computed(() => {
+
   return formatearFecha(
       orden.value?.fecha_programada
   )
 })
 
 const fechaSalidaRuta = computed(() => {
-  /*
-   * El backend está utilizando asignado_ruta_at
-   * para determinar que la orden está en ruta.
-   */
+
   return formatearFechaHora(
       orden.value?.asignado_ruta_at
   )
@@ -162,19 +198,103 @@ const fechaSalidaRuta = computed(() => {
 |--------------------------------------------------------------------------
 */
 
-const direccion = computed(() => {
-  const colonia = orden.value?.colonia
+const direccionEntrega = computed(() => {
 
-  if (!colonia) {
-    return 'Sin dirección asignada'
+  return (
+      orden.value?.direccion_entrega ||
+      orden.value
+          ?.direccion
+          ?.direccion_entrega ||
+      'No se registraron referencias adicionales para la entrega.'
+  )
+})
+
+const direccionCliente = computed(() => {
+
+  return (
+      orden.value?.direccion_cliente ||
+      orden.value
+          ?.direccion
+          ?.direccion_cliente ||
+      null
+  )
+})
+
+const tieneDireccionRegistrada =
+    computed(() => {
+
+      return !!direccionCliente.value
+    })
+
+const detalleDireccionCliente =
+    computed(() => {
+
+      if (!direccionCliente.value) {
+
+        return (
+            orden.value
+                ?.direccion
+                ?.mensaje_direccion_registrada ||
+            'No trae dirección registrada desde el perfil.'
+        )
+      }
+
+      return (
+          direccionCliente.value
+              ?.detalle ||
+          'Dirección registrada sin detalle.'
+      )
+    })
+
+const localidadEntrega = computed(() => {
+
+  /*
+   * Primero utilizamos la nueva estructura
+   * que devuelve el backend.
+   */
+
+  const direccionData =
+      orden.value?.direccion
+
+  if (direccionData) {
+
+    const partes = [
+      direccionData?.colonia,
+      direccionData?.ciudad,
+      direccionData?.municipio,
+      direccionData?.departamento
+    ]
+        .filter(Boolean)
+
+    if (partes.length) {
+      return partes.join(' - ')
+    }
   }
 
-  const ciudad = colonia?.ciudade
-  const municipio = ciudad?.municipio
-  const departamento = municipio?.departamento
+  /*
+   * Compatibilidad con la estructura
+   * anterior de la orden.
+   */
+
+  const colonia =
+      orden.value?.colonia
+
+  if (!colonia) {
+    return 'Sin ubicación asignada'
+  }
+
+  const ciudad =
+      colonia?.ciudade
+
+  const municipio =
+      ciudad?.municipio
+
+  const departamento =
+      municipio?.departamento
 
   return [
     colonia?.nombre,
+    ciudad?.nombres ||
     ciudad?.nombre,
     municipio?.nombre,
     departamento?.nombre
@@ -183,6 +303,63 @@ const direccion = computed(() => {
       .join(' - ')
 })
 
+const localidadDireccionCliente =
+    computed(() => {
+
+      const direccion =
+          direccionCliente.value
+
+      if (!direccion) {
+        return ''
+      }
+
+      /*
+       * Estructura nueva devuelta
+       * por el backend.
+       */
+
+      const partesNuevas = [
+        direccion?.colonia?.nombre,
+        direccion?.ciudad?.nombre,
+        direccion?.municipio?.nombre,
+        direccion?.departamento?.nombre
+      ]
+          .filter(Boolean)
+
+      if (partesNuevas.length) {
+
+        return partesNuevas
+            .join(' - ')
+      }
+
+      /*
+       * Compatibilidad si viene
+       * la relación colonia completa.
+       */
+
+      const colonia =
+          direccion?.colonia
+
+      const ciudad =
+          colonia?.ciudade
+
+      const municipio =
+          ciudad?.municipio
+
+      const departamento =
+          municipio?.departamento
+
+      return [
+        colonia?.nombre,
+        ciudad?.nombres ||
+        ciudad?.nombre,
+        municipio?.nombre,
+        departamento?.nombre
+      ]
+          .filter(Boolean)
+          .join(' - ')
+    })
+
 /*
 |--------------------------------------------------------------------------
 | ARTÍCULOS
@@ -190,32 +367,53 @@ const direccion = computed(() => {
 */
 
 const articulos = computed(() => {
-  return orden.value?.venta?.facturas_contados || []
+
+  return (
+      orden.value
+          ?.venta
+          ?.facturas_contados ||
+      []
+  )
 })
 
 const totalArticulos = computed(() => {
+
   return articulos.value.reduce(
-      (total: number, item: any) => {
-        return total + Number(item?.cantidad || 1)
+      (
+          total: number,
+          item: any
+      ) => {
+
+        return (
+            total +
+            Number(
+                item?.cantidad || 1
+            )
+        )
       },
       0
   )
 })
 
-const obtenerArticulo = (item: any) => {
-  /*
-   * Algunas facturas tienen el artículo directamente
-   * y otras lo tenemos mediante remision_articulo.
-   */
+const obtenerArticulo = (
+    item: any
+) => {
+
   return (
       item?.articulo ||
-      item?.remision_articulo?.articulo ||
+      item
+          ?.remision_articulo
+          ?.articulo ||
       null
   )
 }
 
-const obtenerNombreArticulo = (item: any) => {
-  const articulo = obtenerArticulo(item)
+const obtenerNombreArticulo = (
+    item: any
+) => {
+
+  const articulo =
+      obtenerArticulo(item)
 
   return (
       articulo?.nombre_articulo ||
@@ -226,8 +424,12 @@ const obtenerNombreArticulo = (item: any) => {
   )
 }
 
-const obtenerCodigoArticulo = (item: any) => {
-  const articulo = obtenerArticulo(item)
+const obtenerCodigoArticulo = (
+    item: any
+) => {
+
+  const articulo =
+      obtenerArticulo(item)
 
   return (
       articulo?.codigo_sistema ||
@@ -237,8 +439,12 @@ const obtenerCodigoArticulo = (item: any) => {
   )
 }
 
-const obtenerModeloArticulo = (item: any) => {
-  const articulo = obtenerArticulo(item)
+const obtenerModeloArticulo = (
+    item: any
+) => {
+
+  const articulo =
+      obtenerArticulo(item)
 
   return (
       articulo?.modelo ||
@@ -247,9 +453,14 @@ const obtenerModeloArticulo = (item: any) => {
   )
 }
 
-const obtenerSerie = (item: any) => {
+const obtenerSerie = (
+    item: any
+) => {
+
   return (
-      item?.remision_articulo?.serie_fabricante ||
+      item
+          ?.remision_articulo
+          ?.serie_fabricante ||
       item?.serie_fabricante ||
       '---'
   )
@@ -272,61 +483,55 @@ const imprimir = () => {
 */
 
 const getLinkOrden = () => {
-  /*
-   * IMPORTANTE:
-   *
-   * Aquí posteriormente podemos colocar el token
-   * público de seguimiento.
-   *
-   * Ejemplo:
-   *
-   * return `${window.location.origin}/entrega/${orden.value.token_seguimiento}`
-   */
 
-  return `${window.location.origin}/logistica/orden/${orden.value?.id}`
+  return (
+      `${window.location.origin}` +
+      `/logistica/orden/${orden.value?.id}`
+  )
 }
 
 const compartirOrden = async () => {
+
   if (!orden.value?.id) {
     return
   }
 
-  const url = getLinkOrden()
+  const url =
+      getLinkOrden()
 
   const shareData = {
-    title: `Orden ${codigoOrden.value}`,
-    text: `Seguimiento de la orden de entrega ${codigoOrden.value}`,
+
+    title:
+        `Orden ${codigoOrden.value}`,
+
+    text:
+        `Seguimiento de la orden de entrega ${codigoOrden.value}`,
+
     url
   }
 
   try {
-    /*
-     * En móviles normalmente abrirá:
-     *
-     * WhatsApp
-     * Messenger
-     * SMS
-     * Email
-     * etc.
-     */
 
     if (navigator.share) {
-      await navigator.share(shareData)
+
+      await navigator.share(
+          shareData
+      )
+
       return
     }
 
-    /*
-     * En PC, si el navegador no soporta
-     * Web Share API, copiamos el link.
-     */
+    await navigator
+        .clipboard
+        .writeText(url)
 
-    await navigator.clipboard.writeText(url)
   } catch (error: any) {
-    /*
-     * AbortError significa que el usuario simplemente
-     * cerró el diálogo de compartir.
-     */
-    if (error?.name !== 'AbortError') {
+
+    if (
+        error?.name !==
+        'AbortError'
+    ) {
+
       console.error(
           'Error compartiendo orden:',
           error
@@ -337,11 +542,13 @@ const compartirOrden = async () => {
 </script>
 
 <template>
+
   <v-dialog
       v-model="dialog"
       max-width="1100"
       scrollable
   >
+
     <v-card
         v-if="orden"
         class="orden-modal"
@@ -354,10 +561,12 @@ const compartirOrden = async () => {
       <div class="modal-header">
 
         <div class="header-icon">
+
           <v-icon
               icon="mdi-truck-fast-outline"
               size="30"
           />
+
         </div>
 
         <div class="header-content">
@@ -410,10 +619,15 @@ const compartirOrden = async () => {
             <div class="info-card">
 
               <div class="info-icon">
-                <v-icon icon="mdi-store-outline" />
+
+                <v-icon
+                    icon="mdi-store-outline"
+                />
+
               </div>
 
               <div>
+
                 <div class="info-label">
                   Sucursal
                 </div>
@@ -421,6 +635,7 @@ const compartirOrden = async () => {
                 <div class="info-value">
                   {{ sucursal }}
                 </div>
+
               </div>
 
             </div>
@@ -430,10 +645,15 @@ const compartirOrden = async () => {
             <div class="info-card">
 
               <div class="info-icon">
-                <v-icon icon="mdi-account-outline" />
+
+                <v-icon
+                    icon="mdi-account-outline"
+                />
+
               </div>
 
               <div>
+
                 <div class="info-label">
                   Cliente
                 </div>
@@ -441,6 +661,7 @@ const compartirOrden = async () => {
                 <div class="info-value">
                   {{ cliente }}
                 </div>
+
               </div>
 
             </div>
@@ -450,10 +671,15 @@ const compartirOrden = async () => {
             <div class="info-card">
 
               <div class="info-icon">
-                <v-icon icon="mdi-account-hard-hat-outline" />
+
+                <v-icon
+                    icon="mdi-account-hard-hat-outline"
+                />
+
               </div>
 
               <div>
+
                 <div class="info-label">
                   Colaborador asignado
                 </div>
@@ -461,6 +687,7 @@ const compartirOrden = async () => {
                 <div class="info-value">
                   {{ colaborador }}
                 </div>
+
               </div>
 
             </div>
@@ -470,10 +697,15 @@ const compartirOrden = async () => {
             <div class="info-card">
 
               <div class="info-icon">
-                <v-icon icon="mdi-calendar-outline" />
+
+                <v-icon
+                    icon="mdi-calendar-outline"
+                />
+
               </div>
 
               <div>
+
                 <div class="info-label">
                   Fecha programada
                 </div>
@@ -481,6 +713,7 @@ const compartirOrden = async () => {
                 <div class="info-value">
                   {{ fechaProgramada }}
                 </div>
+
               </div>
 
             </div>
@@ -502,10 +735,12 @@ const compartirOrden = async () => {
           <div class="route-status">
 
             <div class="route-status-icon">
+
               <v-icon
                   icon="mdi-truck-fast-outline"
                   size="28"
               />
+
             </div>
 
             <div class="route-status-content">
@@ -547,34 +782,136 @@ const compartirOrden = async () => {
             Dirección de entrega
           </div>
 
-          <div class="address-card">
+          <div class="address-details">
 
-            <div class="address-icon">
-              <v-icon
-                  icon="mdi-map-marker"
-                  size="27"
-              />
-            </div>
+            <!-- DIRECCIÓN DE ENTREGA -->
 
-            <div class="address-content">
+            <div class="address-detail-card">
 
-              <div class="address-label">
-                Destino de la entrega
+              <div class="address-icon">
+
+                <v-icon
+                    icon="mdi-home-map-marker"
+                    size="27"
+                />
+
               </div>
 
-              <div class="address-value">
-                {{ direccion }}
+              <div class="address-content">
+
+                <div class="address-label">
+                  Dirección de entrega
+                </div>
+
+                <div class="address-value">
+                  {{ direccionEntrega }}
+                </div>
+
               </div>
 
             </div>
 
-            <v-chip
-                color="success"
-                variant="tonal"
-                prepend-icon="mdi-check-circle-outline"
-            >
-              Asignada
-            </v-chip>
+            <!-- LOCALIDAD -->
+
+            <div class="address-detail-card">
+
+              <div class="address-icon">
+
+                <v-icon
+                    icon="mdi-map-marker-outline"
+                    size="27"
+                />
+
+              </div>
+
+              <div class="address-content">
+
+                <div class="address-label">
+                  Colonia / Ciudad / Municipio / Departamento
+                </div>
+
+                <div class="address-value">
+                  {{ localidadEntrega }}
+                </div>
+
+              </div>
+
+              <v-chip
+                  color="success"
+                  variant="tonal"
+                  prepend-icon="mdi-check-circle-outline"
+              >
+                Asignada
+              </v-chip>
+
+            </div>
+
+            <!-- DIRECCIÓN REGISTRADA -->
+
+            <div class="address-detail-card">
+
+              <div
+                  class="address-icon"
+                  :class="{
+                    'address-icon-muted':
+                        !tieneDireccionRegistrada
+                  }"
+              >
+
+                <v-icon
+                    icon="mdi-account-home-outline"
+                    size="27"
+                />
+
+              </div>
+
+              <div class="address-content">
+
+                <div class="address-label">
+                  Dirección registrada del cliente
+                </div>
+
+                <div
+                    class="address-value"
+                    :class="{
+                      'address-value-muted':
+                          !tieneDireccionRegistrada
+                    }"
+                >
+                  {{ detalleDireccionCliente }}
+                </div>
+
+                <div
+                    v-if="
+                      tieneDireccionRegistrada &&
+                      localidadDireccionCliente
+                    "
+                    class="address-secondary"
+                >
+                  {{ localidadDireccionCliente }}
+                </div>
+
+              </div>
+
+              <v-chip
+                  v-if="tieneDireccionRegistrada"
+                  color="primary"
+                  variant="tonal"
+                  prepend-icon="mdi-account-check-outline"
+              >
+                Perfil
+              </v-chip>
+
+              <v-chip
+                  v-else
+                  color="grey"
+                  variant="tonal"
+                  prepend-icon="mdi-account-off-outline"
+              >
+                Sin registro
+              </v-chip>
+
+            </div>
 
           </div>
 
@@ -589,6 +926,7 @@ const compartirOrden = async () => {
           <div class="articles-header">
 
             <div>
+
               <div class="section-title mb-0">
                 Artículos
               </div>
@@ -596,6 +934,7 @@ const compartirOrden = async () => {
               <div class="section-description">
                 Productos incluidos en esta orden de entrega.
               </div>
+
             </div>
 
             <v-chip
@@ -603,7 +942,11 @@ const compartirOrden = async () => {
                 prepend-icon="mdi-package-variant-closed"
             >
               {{ totalArticulos }}
-              {{ totalArticulos === 1 ? 'artículo' : 'artículos' }}
+              {{
+                totalArticulos === 1
+                    ? 'artículo'
+                    : 'artículos'
+              }}
             </v-chip>
 
           </div>
@@ -639,15 +982,20 @@ const compartirOrden = async () => {
               </div>
 
               <div>
+
                 <span class="quantity">
                   {{ item?.cantidad || 1 }}
                 </span>
+
               </div>
 
               <div class="cell-serie">
 
                 <v-icon
-                    v-if="obtenerSerie(item) !== '---'"
+                    v-if="
+                      obtenerSerie(item) !==
+                      '---'
+                    "
                     icon="mdi-barcode"
                     size="16"
                     class="mr-1"
@@ -709,7 +1057,9 @@ const compartirOrden = async () => {
       </v-card-actions>
 
     </v-card>
+
   </v-dialog>
+
 </template>
 
 <style scoped>
@@ -871,7 +1221,19 @@ const compartirOrden = async () => {
   margin-top: 3px;
 }
 
-.address-card {
+/*
+|--------------------------------------------------------------------------
+| DIRECCIÓN
+|--------------------------------------------------------------------------
+*/
+
+.address-details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.address-detail-card {
   min-height: 80px;
   border: 1px solid #dfe5eb;
   border-radius: 12px;
@@ -893,8 +1255,14 @@ const compartirOrden = async () => {
   justify-content: center;
 }
 
+.address-icon-muted {
+  background: #f3f5f7;
+  color: #8b98a7;
+}
+
 .address-content {
   flex: 1;
+  min-width: 0;
 }
 
 .address-label {
@@ -906,8 +1274,28 @@ const compartirOrden = async () => {
   color: #344151;
   font-size: 14px;
   font-weight: 700;
+  line-height: 1.45;
   margin-top: 3px;
 }
+
+.address-value-muted {
+  color: #8795a5;
+  font-weight: 500;
+}
+
+.address-secondary {
+  color: #7d8c9c;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  margin-top: 5px;
+}
+
+/*
+|--------------------------------------------------------------------------
+| ARTÍCULOS
+|--------------------------------------------------------------------------
+*/
 
 .articles-header {
   display: flex;
@@ -927,11 +1315,11 @@ const compartirOrden = async () => {
 .table-row {
   display: grid;
   grid-template-columns:
-    110px
-    minmax(220px, 1fr)
-    170px
-    80px
-    minmax(220px, 1fr);
+      110px
+      minmax(220px, 1fr)
+      170px
+      80px
+      minmax(220px, 1fr);
   align-items: center;
 }
 
@@ -1000,6 +1388,7 @@ const compartirOrden = async () => {
 */
 
 @media (max-width: 850px) {
+
   .info-grid {
     grid-template-columns: 1fr;
   }
@@ -1018,13 +1407,14 @@ const compartirOrden = async () => {
     flex-wrap: wrap;
   }
 
-  .address-card {
+  .address-detail-card {
     align-items: flex-start;
     flex-wrap: wrap;
   }
 }
 
 @media print {
+
   .modal-actions {
     display: none !important;
   }

@@ -62,15 +62,22 @@ export const LogisticaUserService = () => {
         id: number,
         payload: {
             colonia_id: number
+            direccion_cliente_id: number | null
+            direccion_entrega: string
         }
     ) => {
         try {
-            const ruta = `${LogisticaRoutes.logistica_user}ordenes-entrega/${id}/direccion`
+            const ruta =
+                `${LogisticaRoutes.logistica_user}ordenes-entrega/${id}/direccion`
 
             // @ts-ignore
             const { data } = await $api.post(
                 ruta,
-                payload
+                {
+                    colonia_id: payload.colonia_id,
+                    direccion_cliente_id: payload.direccion_cliente_id,
+                    direccion_entrega: payload.direccion_entrega
+                }
             )
 
             return data

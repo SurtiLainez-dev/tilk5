@@ -4,10 +4,32 @@ import { DireccionesService } from '~/services/direcciones.service'
 import { LogisticaUserService } from '~/services/logistica/logistica_user.service'
 import { useOrdenEntregaDocumento } from '~/composables/useOrdenEntregaDocumento'
 
-const props = defineProps<{
-  modelValue: boolean
-  orden: any | null
-}>()
+interface DireccionCliente {
+  id: number
+  cliente_id: number
+  colonia_id: number | null
+  detalle: string | null
+  lat: string | number | null
+  lon: string | number | null
+  colonia: { id: number; nombre: string } | null
+  ciudad: { id: number; nombre: string } | null
+  municipio: { id: number; nombre: string } | null
+  departamento: { id: number; nombre: string } | null
+  localidad: string
+  texto: string
+}
+
+const props = withDefaults(
+    defineProps<{
+      modelValue: boolean
+      orden: any | null
+      direccionesCliente?: DireccionCliente[]
+    }>(),
+    {
+      orden: null,
+      direccionesCliente: () => []
+    }
+)
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
@@ -37,11 +59,14 @@ const {
 
 const PISO_VENTA_ID = 1253
 
-const tipoEntrega = ref<'domicilio' | 'piso'>('domicilio')
-
+type TipoEntrega = 'registrada' | 'manual' | 'piso'
+const tipoEntrega = ref<TipoEntrega>('registrada')
 const searchDireccion = ref('')
 const coloniaSeleccionada = ref<any>(null)
 const resultadosDireccion = ref<any[]>([])
+const direccionClienteSeleccionada = ref<DireccionCliente | null>(null)
+const modalDireccionesCliente = ref(false)
+const direccionManual = ref('')
 
 const guardandoDireccion = ref(false)
 const moviendoRuta = ref(false)
@@ -221,196 +246,106 @@ const totalArticulos = computed(() => {
 |--------------------------------------------------------------------------
 */
 
-const direccionCambio = computed(() => {
-  if (tipoEntrega.value === 'piso') {
-    return Number(
-        orden.value?.colonia_id
-    ) !== PISO_VENTA_ID
-  }
+const direccionesDisponibles = computed(() => Array.isArray(props.direccionesCliente) ? props.direccionesCliente : [])
 
-  if (!coloniaSeleccionada.value?.colonia_id) {
-    return false
-  }
-
-  return Number(
-      coloniaSeleccionada.value.colonia_id
-  ) !== Number(
-      orden.value?.colonia_id
-  )
-})
-
-const direccionSeleccionadaTexto = computed(() => {
-  if (tipoEntrega.value === 'piso') {
-    return 'Piso de Venta'
-  }
-
-  if (!coloniaSeleccionada.value) {
-    return ''
-  }
-
-  return getDireccionLabel(
-      coloniaSeleccionada.value
-  )
-})
+const textoDireccionCliente = (direccion: DireccionCliente) => {
+  if (direccion.texto) return direccion.texto
+  return [direccion.detalle, direccion.localidad].filter(Boolean).join(' - ')
+}
 
 const getDireccionLabel = (item: any) => {
-  if (!item) {
-    return ''
-  }
+  if (!item) return ''
+  return [item.colonia, item.ciudad, item.municipio, item.departamento].filter(Boolean).join(' - ')
+}
 
-  return [
-    item.colonia,
-    item.ciudad,
-    item.municipio,
-    item.departamento
-  ]
-      .filter(Boolean)
-      .join(' - ')
+const direccionSeleccionadaTexto = computed(() => {
+  if (tipoEntrega.value === 'piso') return 'Entrega en piso de venta'
+  if (tipoEntrega.value === 'registrada') {
+    return direccionClienteSeleccionada.value ? textoDireccionCliente(direccionClienteSeleccionada.value) : ''
+  }
+  if (!coloniaSeleccionada.value) return ''
+  return [direccionManual.value.trim(), getDireccionLabel(coloniaSeleccionada.value)].filter(Boolean).join(' - ')
+})
+
+const seleccionarDireccionCliente = (direccion: DireccionCliente) => {
+  direccionClienteSeleccionada.value = direccion
+  modalDireccionesCliente.value = false
 }
 
 const limpiarBusqueda = () => {
   searchDireccion.value = ''
   coloniaSeleccionada.value = null
   resultadosDireccion.value = []
+  direccionManual.value = ''
 }
 
-const seleccionarTipoEntrega = (
-    tipo: 'domicilio' | 'piso'
-) => {
+const seleccionarTipoEntrega = (tipo: TipoEntrega) => {
   tipoEntrega.value = tipo
-
-  if (tipo === 'piso') {
-    limpiarBusqueda()
-  }
+  direccionClienteSeleccionada.value = null
+  limpiarBusqueda()
 }
-
-/*
-|--------------------------------------------------------------------------
-| BUSCAR DIRECCIÓN
-|--------------------------------------------------------------------------
-*/
 
 const buscarDireccionEnter = async () => {
-  const search =
-      searchDireccion.value?.trim()
-
-  if (!search || search.length < 2) {
-    resultadosDireccion.value = []
-    return
-  }
-
+  const search = searchDireccion.value?.trim()
+  if (!search || search.length < 2) { resultadosDireccion.value = []; return }
   try {
-    const response: any =
-        await fecthGlobal(search)
-
+    const response: any = await fecthGlobal(search)
     let resultados: any[] = []
-
-    if (Array.isArray(response)) {
-
-      resultados = response
-
-    } else if (Array.isArray(response?.data)) {
-
-      resultados = response.data
-
-    } else if (
-        Array.isArray(response?.colonias)
-    ) {
-
-      resultados = response.colonias
-
-    }
-
-    resultadosDireccion.value =
-        resultados
-
+    if (Array.isArray(response)) resultados = response
+    else if (Array.isArray(response?.data)) resultados = response.data
+    else if (Array.isArray(response?.colonias)) resultados = response.colonias
+    resultadosDireccion.value = resultados
   } catch (error) {
-
-    console.error(
-        'Error buscando direcciones:',
-        error
-    )
-
+    console.error('Error buscando direcciones:', error)
     resultadosDireccion.value = []
-
   }
 }
 
-const seleccionarColonia = (
-    item: any
-) => {
+const seleccionarColonia = (item: any) => {
   coloniaSeleccionada.value = item
-
-  searchDireccion.value =
-      getDireccionLabel(item)
+  searchDireccion.value = getDireccionLabel(item)
+  resultadosDireccion.value = []
 }
 
-/*
-|--------------------------------------------------------------------------
-| GUARDAR DIRECCIÓN
-|--------------------------------------------------------------------------
-*/
+const obtenerPayloadDireccion = () => {
+  if (tipoEntrega.value === 'piso') {
+    return { direccion_cliente_id: null, colonia_id: PISO_VENTA_ID, direccion_entrega: 'Entrega en piso de venta' }
+  }
+  if (tipoEntrega.value === 'registrada') {
+    const direccion = direccionClienteSeleccionada.value
+    if (!direccion?.id || !direccion?.colonia_id) return null
+    const texto = textoDireccionCliente(direccion).trim()
+    if (!texto) return null
+    return { direccion_cliente_id: Number(direccion.id), colonia_id: Number(direccion.colonia_id), direccion_entrega: texto }
+  }
+  if (!coloniaSeleccionada.value?.colonia_id) return null
+  const detalle = direccionManual.value.trim()
+  if (detalle.length < 15) return null
+  return { direccion_cliente_id: null, colonia_id: Number(coloniaSeleccionada.value.colonia_id), direccion_entrega: detalle }
+}
 
-const guardarCambioDireccion =
-    async () => {
+const direccionCambio = computed(() => {
+  const payload = obtenerPayloadDireccion()
+  if (!payload) return false
+  return Number(payload.colonia_id) !== Number(orden.value?.colonia_id) ||
+      Number(payload.direccion_cliente_id || 0) !== Number(orden.value?.direccion_cliente_id || 0) ||
+      String(payload.direccion_entrega || '').trim() !== String(orden.value?.direccion_entrega || '').trim()
+})
 
-      if (!orden.value?.id) {
-        return
-      }
-
-      let coloniaId: number | null =
-          null
-
-      if (tipoEntrega.value === 'piso') {
-
-        coloniaId =
-            PISO_VENTA_ID
-
-      } else {
-
-        coloniaId =
-            coloniaSeleccionada.value?.colonia_id
-                ? Number(
-                    coloniaSeleccionada.value.colonia_id
-                )
-                : null
-
-      }
-
-      if (!coloniaId) {
-        return
-      }
-
-      guardandoDireccion.value = true
-
-      try {
-
-        await actualizarDireccionEntrega(
-            orden.value.id,
-            {
-              colonia_id:
-              coloniaId
-            }
-        )
-
-        emit('actualizado')
-
-        limpiarBusqueda()
-
-      } catch (error) {
-
-        console.error(
-            'Error actualizando dirección de entrega:',
-            error
-        )
-
-      } finally {
-
-        guardandoDireccion.value =
-            false
-
-      }
-    }
+const guardarCambioDireccion = async () => {
+  if (!orden.value?.id) return
+  const payload = obtenerPayloadDireccion()
+  if (!payload) return
+  guardandoDireccion.value = true
+  try {
+    await actualizarDireccionEntrega(orden.value.id, payload)
+    emit('actualizado')
+  } catch (error) {
+    console.error('Error actualizando dirección de entrega:', error)
+  } finally {
+    guardandoDireccion.value = false
+  }
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -422,82 +357,25 @@ const solicitarMoverARuta = () => {
   confirmarRuta.value = true
 }
 
-const confirmarMoverARuta =
-    async () => {
-
-      if (!orden.value?.id) {
-        return
-      }
-
-      moviendoRuta.value = true
-
-      try {
-
-        /*
-         * Si cambió la dirección, primero
-         * guardamos la nueva dirección.
-         */
-
-        if (direccionCambio.value) {
-
-          let coloniaId:
-              number | null = null
-
-          if (
-              tipoEntrega.value === 'piso'
-          ) {
-
-            coloniaId =
-                PISO_VENTA_ID
-
-          } else {
-
-            coloniaId =
-                coloniaSeleccionada
-                    .value?.colonia_id ||
-                null
-
-          }
-
-          if (!coloniaId) {
-            return
-          }
-
-          await actualizarDireccionEntrega(
-              orden.value.id,
-              {
-                colonia_id:
-                coloniaId
-              }
-          )
-        }
-
-        /*
-         * Ahora movemos la orden a ruta.
-         */
-
-        await moverEnRuta(
-            orden.value.id
-        )
-
-        confirmarRuta.value = false
-        dialog.value = false
-
-        emit('actualizado')
-
-      } catch (error) {
-
-        console.error(
-            'Error moviendo orden a ruta:',
-            error
-        )
-
-      } finally {
-
-        moviendoRuta.value = false
-
-      }
+const confirmarMoverARuta = async () => {
+  if (!orden.value?.id) return
+  moviendoRuta.value = true
+  try {
+    if (direccionCambio.value) {
+      const payload = obtenerPayloadDireccion()
+      if (!payload) return
+      await actualizarDireccionEntrega(orden.value.id, payload)
     }
+    await moverEnRuta(orden.value.id)
+    confirmarRuta.value = false
+    dialog.value = false
+    emit('actualizado')
+  } catch (error) {
+    console.error('Error moviendo orden a ruta:', error)
+  } finally {
+    moviendoRuta.value = false
+  }
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -562,30 +440,18 @@ const cerrar = () => {
 */
 
 const prepararOrden = () => {
+  modalDireccionesCliente.value = false
+  direccionClienteSeleccionada.value = null
   limpiarBusqueda()
-
-  if (!orden.value) {
-    tipoEntrega.value =
-        'domicilio'
-
+  if (!orden.value) { tipoEntrega.value = 'registrada'; return }
+  if (Number(orden.value.colonia_id) === PISO_VENTA_ID) { tipoEntrega.value = 'piso'; return }
+  if (orden.value.direccion_cliente_id) {
+    tipoEntrega.value = 'registrada'
+    direccionClienteSeleccionada.value = direccionesDisponibles.value.find((d: DireccionCliente) => Number(d.id) === Number(orden.value.direccion_cliente_id)) || null
     return
   }
-
-  if (
-      Number(
-          orden.value.colonia_id
-      ) === PISO_VENTA_ID
-  ) {
-
-    tipoEntrega.value =
-        'piso'
-
-  } else {
-
-    tipoEntrega.value =
-        'domicilio'
-
-  }
+  tipoEntrega.value = 'manual'
+  direccionManual.value = String(orden.value.direccion_entrega || '')
 }
 
 watch(
@@ -608,6 +474,12 @@ watch(
       }
 
     }
+)
+
+watch(
+    () => props.direccionesCliente,
+    () => { if (props.modelValue) prepararOrden() },
+    { deep: true }
 )
 </script>
 
@@ -978,212 +850,40 @@ watch(
 
           <!-- CAMBIAR DIRECCIÓN -->
 
-          <div class="change-title">
-            Cambiar dirección
-          </div>
+          <div class="change-title">Cambiar dirección</div>
+          <div class="change-description">Selecciona una dirección registrada, una dirección manual o entrega en piso de venta.</div>
 
-          <div class="change-description">
-            Solo selecciona una nueva ubicación si necesitas
-            modificar el destino de esta entrega.
-          </div>
-
-          <v-radio-group
-              v-model="tipoEntrega"
-              inline
-              hide-details
-              class="delivery-type"
-          >
-
-            <v-radio
-                label="Entregar a domicilio"
-                value="domicilio"
-                @click="
-                seleccionarTipoEntrega(
-                  'domicilio'
-                )
-              "
-            />
-
-            <v-radio
-                label="Entregar en piso de venta"
-                value="piso"
-                @click="
-                seleccionarTipoEntrega(
-                  'piso'
-                )
-              "
-            />
-
+          <v-radio-group v-model="tipoEntrega" inline hide-details class="delivery-type">
+            <v-radio label="Dirección registrada" value="registrada" @click="seleccionarTipoEntrega('registrada')" />
+            <v-radio label="Dirección manual" value="manual" @click="seleccionarTipoEntrega('manual')" />
+            <v-radio label="Piso de venta" value="piso" @click="seleccionarTipoEntrega('piso')" />
           </v-radio-group>
 
-          <!-- BUSCADOR -->
-
-          <div
-              v-if="
-              tipoEntrega ===
-              'domicilio'
-            "
-              class="search-wrapper"
-          >
-
-            <v-text-field
-                v-model="searchDireccion"
-                label="Buscar colonia de entrega"
-                placeholder="Escribe la colonia y presiona Enter"
-                variant="outlined"
-                density="comfortable"
-                prepend-inner-icon="mdi-map-marker-outline"
-                append-inner-icon="mdi-magnify"
-                clearable
-                hide-details="auto"
-                :loading="loadingDirecciones"
-                :disabled="
-                guardandoDireccion ||
-                moviendoRuta ||
-                generandoOrdenEntrega
-              "
-                @keydown.enter.prevent="
-                buscarDireccionEnter
-              "
-                @click:append-inner="
-                buscarDireccionEnter
-              "
-                @click:clear="
-                limpiarBusqueda
-              "
-            />
-
-            <div
-                v-if="
-                searchDireccion.trim().length >= 2 &&
-                !loadingDirecciones &&
-                !resultadosDireccion.length &&
-                !coloniaSeleccionada
-              "
-                class="search-hint"
-            >
-              Presiona Enter para buscar
-              "{{ searchDireccion.trim() }}".
+          <div v-if="tipoEntrega === 'registrada'" class="search-wrapper">
+            <v-btn block variant="outlined" color="primary" prepend-icon="mdi-map-marker-account-outline" @click="modalDireccionesCliente = true">Seleccionar dirección registrada</v-btn>
+            <div v-if="direccionClienteSeleccionada" class="new-address-selected">
+              <v-icon icon="mdi-map-marker-check-outline" size="21" />
+              <div><div class="new-address-label">Dirección seleccionada</div><div class="new-address-value">{{ direccionSeleccionadaTexto }}</div></div>
             </div>
-
-            <div
-                v-if="
-                resultadosDireccion.length
-              "
-                class="search-results"
-            >
-
-              <button
-                  v-for="item in resultadosDireccion"
-                  :key="item.colonia_id"
-                  type="button"
-                  class="search-result"
-                  @click="
-                  seleccionarColonia(
-                    item
-                  )
-                "
-              >
-
-                <div class="result-icon">
-
-                  <v-icon
-                      icon="mdi-map-marker-outline"
-                      size="20"
-                  />
-
-                </div>
-
-                <div class="result-content">
-
-                  <div class="result-colonia">
-                    {{ item.colonia }}
-                  </div>
-
-                  <div class="result-location">
-
-                    {{ item.ciudad }}
-
-                    <template
-                        v-if="item.municipio"
-                    >
-                      · {{ item.municipio }}
-                    </template>
-
-                    <template
-                        v-if="item.departamento"
-                    >
-                      · {{ item.departamento }}
-                    </template>
-
-                  </div>
-
-                </div>
-
-                <v-icon
-                    icon="mdi-chevron-right"
-                    size="20"
-                />
-
-              </button>
-
-            </div>
-
-            <div
-                v-if="
-                coloniaSeleccionada
-              "
-                class="new-address-selected"
-            >
-
-              <v-icon
-                  icon="mdi-map-marker-check-outline"
-                  size="21"
-              />
-
-              <div>
-
-                <div class="new-address-label">
-                  Nueva dirección seleccionada
-                </div>
-
-                <div class="new-address-value">
-                  {{ direccionSeleccionadaTexto }}
-                </div>
-
-              </div>
-
-            </div>
-
+            <div v-else-if="!direccionesDisponibles.length" class="search-hint">El cliente no tiene direcciones registradas.</div>
           </div>
 
-          <!-- PISO DE VENTA -->
-
-          <div
-              v-else
-              class="piso-venta-box"
-          >
-
-            <v-icon
-                icon="mdi-store-check-outline"
-                size="26"
-            />
-
-            <div>
-
-              <div class="piso-title">
-                Entrega en piso de venta
-              </div>
-
-              <div class="piso-description">
-                Se asignará automáticamente la colonia
-                <strong>
-                  Piso de Venta
-                </strong>.
-              </div>
-
+          <div v-else-if="tipoEntrega === 'manual'" class="search-wrapper">
+            <v-text-field v-model="searchDireccion" label="Buscar colonia de entrega" placeholder="Escribe la colonia y presiona Enter" variant="outlined" density="comfortable" prepend-inner-icon="mdi-map-marker-outline" append-inner-icon="mdi-magnify" clearable hide-details="auto" :loading="loadingDirecciones" @keydown.enter.prevent="buscarDireccionEnter" @click:append-inner="buscarDireccionEnter" @click:clear="limpiarBusqueda" />
+            <div v-if="resultadosDireccion.length" class="search-results">
+              <button v-for="item in resultadosDireccion" :key="item.colonia_id" type="button" class="search-result" @click="seleccionarColonia(item)">
+                <div class="result-icon"><v-icon icon="mdi-map-marker-outline" size="20" /></div>
+                <div class="result-content"><div class="result-colonia">{{ item.colonia }}</div><div class="result-location">{{ item.ciudad }}<template v-if="item.municipio"> · {{ item.municipio }}</template><template v-if="item.departamento"> · {{ item.departamento }}</template></div></div>
+                <v-icon icon="mdi-chevron-right" size="20" />
+              </button>
             </div>
+            <div v-if="coloniaSeleccionada" class="new-address-selected"><v-icon icon="mdi-map-marker-check-outline" size="21" /><div><div class="new-address-label">Colonia seleccionada</div><div class="new-address-value">{{ getDireccionLabel(coloniaSeleccionada) }}</div></div></div>
+            <v-textarea v-if="coloniaSeleccionada" v-model="direccionManual" class="mt-4" label="Detalle de la dirección de entrega" placeholder="Casa, calle, bloque, referencia, color, número..." variant="outlined" rows="3" auto-grow counter="1000" hint="Escribe al menos 15 caracteres." persistent-hint />
+          </div>
 
+          <div v-else class="piso-venta-box">
+            <v-icon icon="mdi-store-check-outline" size="26" />
+            <div><div class="piso-title">Entrega en piso de venta</div><div class="piso-description">Se asignará automáticamente <strong>Piso de Venta</strong>.</div></div>
           </div>
 
           <!-- GUARDAR CAMBIO -->
@@ -1273,6 +973,21 @@ watch(
 
   </v-dialog>
 
+
+  <v-dialog v-model="modalDireccionesCliente" max-width="760" persistent>
+    <v-card class="confirm-card">
+      <div class="confirm-header"><div><div class="confirm-title">Direcciones registradas</div><div class="confirm-order">Selecciona la dirección que se usará para esta entrega.</div></div><v-spacer /><v-btn icon="mdi-close" variant="text" size="small" @click="modalDireccionesCliente = false" /></div>
+      <v-divider />
+      <v-card-text class="confirm-content">
+        <div v-if="!direccionesDisponibles.length" class="empty-articles">El cliente no tiene direcciones registradas.</div>
+        <button v-for="direccion in direccionesDisponibles" v-else :key="direccion.id" type="button" class="search-result direccion-option" @click="seleccionarDireccionCliente(direccion)">
+          <div class="result-icon"><v-icon icon="mdi-map-marker-outline" size="20" /></div>
+          <div class="result-content"><div class="result-colonia">{{ direccion.detalle || 'Dirección registrada' }}</div><div v-if="direccion.localidad" class="result-location">{{ direccion.localidad }}</div></div>
+          <v-icon icon="mdi-chevron-right" size="20" />
+        </button>
+      </v-card-text>
+    </v-card>
+  </v-dialog>
 
   <!-- =============================================================
        CONFIRMACIÓN MOVER A RUTA
@@ -1820,6 +1535,8 @@ watch(
   padding: 14px 20px;
 }
 
+.direccion-option { border-radius: 10px; margin-bottom: 10px; }
+
 @media (max-width: 800px) {
 
   .info-grid {
@@ -1849,3 +1566,4 @@ watch(
   }
 }
 </style>
+

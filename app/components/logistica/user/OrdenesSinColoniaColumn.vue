@@ -1,6 +1,51 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
+interface DireccionCliente {
+  id: number
+  cliente_id: number
+  colonia_id: number | null
+  detalle: string | null
+  lat: string | number | null
+  lon: string | number | null
+
+  colonia: {
+    id: number
+    nombre: string
+  } | null
+
+  ciudad: {
+    id: number
+    nombre: string
+  } | null
+
+  municipio: {
+    id: number
+    nombre: string
+  } | null
+
+  departamento: {
+    id: number
+    nombre: string
+  } | null
+
+  localidad: string
+  texto: string
+}
+
+interface DireccionesResponse {
+  ok: boolean
+
+  cliente: {
+    id: number | null
+    nombre: string | null
+  }
+
+  total: number
+
+  data: DireccionCliente[]
+}
+
 const props = withDefaults(
     defineProps<{
       ordenes: any[]
@@ -13,37 +58,80 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  (e: 'seleccionar', orden: any): void
+  (
+      e: 'seleccionar',
+      orden: any,
+      direcciones: DireccionCliente[]
+  ): void
 }>()
+
+const { $api } = useNuxtApp()
 
 const buscar = ref('')
 
+/*
+|--------------------------------------------------------------------------
+| CARGANDO DIRECCIONES
+|--------------------------------------------------------------------------
+*/
+
+const ordenCargando = ref<number | null>(null)
+
+/*
+|--------------------------------------------------------------------------
+| FILTRAR ÓRDENES
+|--------------------------------------------------------------------------
+*/
+
 const ordenesFiltradas = computed(() => {
-  const texto = buscar.value.trim().toLowerCase()
+  const texto = buscar.value
+      .trim()
+      .toLowerCase()
 
   if (!texto) {
     return props.ordenes ?? []
   }
 
-  return (props.ordenes ?? []).filter((orden: any) => {
-    const cliente = nombreCompleto(orden?.venta?.cliente)
-    const colaborador = nombreCompleto(orden?.colaborador)
-    const sucursal = orden?.venta?.sucursal?.nombre ?? ''
-    const codigo = orden?.cod ?? ''
+  return (props.ordenes ?? []).filter(
+      (orden: any) => {
+        const cliente =
+            nombreCompleto(
+                orden?.venta?.cliente
+            )
 
-    return [
-      codigo,
-      cliente,
-      colaborador,
-      sucursal
-    ]
-        .join(' ')
-        .toLowerCase()
-        .includes(texto)
-  })
+        const colaborador =
+            nombreCompleto(
+                orden?.colaborador
+            )
+
+        const sucursal =
+            orden?.venta?.sucursal?.nombre ?? ''
+
+        const codigo =
+            orden?.cod ?? ''
+
+        return [
+          codigo,
+          cliente,
+          colaborador,
+          sucursal
+        ]
+            .join(' ')
+            .toLowerCase()
+            .includes(texto)
+      }
+  )
 })
 
-const nombreCompleto = (persona: any) => {
+/*
+|--------------------------------------------------------------------------
+| NOMBRE COMPLETO
+|--------------------------------------------------------------------------
+*/
+
+const nombreCompleto = (
+    persona: any
+) => {
   if (!persona) {
     return 'Sin información'
   }
@@ -57,19 +145,41 @@ const nombreCompleto = (persona: any) => {
       .trim() || 'Sin información'
 }
 
-const cantidadArticulos = (orden: any) => {
+/*
+|--------------------------------------------------------------------------
+| CANTIDAD DE ARTÍCULOS
+|--------------------------------------------------------------------------
+*/
+
+const cantidadArticulos = (
+    orden: any
+) => {
   const articulos =
       orden?.venta?.facturas_contados ?? []
 
   return articulos.reduce(
-      (total: number, articulo: any) => {
-        return total + Number(articulo?.cantidad ?? 0)
+      (
+          total: number,
+          articulo: any
+      ) => {
+        return total +
+            Number(
+                articulo?.cantidad ?? 0
+            )
       },
       0
   )
 }
 
-const formatFecha = (fecha: string | null) => {
+/*
+|--------------------------------------------------------------------------
+| FECHA
+|--------------------------------------------------------------------------
+*/
+
+const formatFecha = (
+    fecha: string | null
+) => {
   if (!fecha) {
     return 'Sin fecha'
   }
@@ -85,13 +195,78 @@ const formatFecha = (fecha: string | null) => {
   return `${partes[2]}/${partes[1]}/${partes[0]}`
 }
 
-const seleccionar = (orden: any) => {
-  emit('seleccionar', orden)
+/*
+|--------------------------------------------------------------------------
+| ABRIR ORDEN
+|--------------------------------------------------------------------------
+|
+| Al hacer clic:
+|
+| 1. Tomamos el ID de la orden.
+| 2. Consultamos las direcciones del cliente.
+| 3. Cuando termina la consulta, emitimos seleccionar.
+| 4. El padre recibe:
+|       - orden
+|       - direcciones
+|
+|--------------------------------------------------------------------------
+*/
+
+const seleccionar = async (
+    orden: any
+) => {
+  if (!orden?.id) {
+    return
+  }
+
+  if (ordenCargando.value !== null) {
+    return
+  }
+
+  ordenCargando.value = orden.id
+
+  try {
+    const response =
+        await $api.get<DireccionesResponse>(
+            `logistica/user/ordenes-entrega/${orden.id}/direcciones-cliente`
+        )
+
+    const direcciones =
+        response.data?.data ?? []
+
+    emit(
+        'seleccionar',
+        orden,
+        direcciones
+    )
+
+  } catch (error: any) {
+    console.error(
+        'Error cargando direcciones del cliente:',
+        error
+    )
+
+    /*
+    |--------------------------------------------------------------------------
+    | IMPORTANTE
+    |--------------------------------------------------------------------------
+    |
+    | Si falla la consulta NO abrimos el modal.
+    | Así evitamos trabajar con información incompleta.
+    |
+    */
+
+  } finally {
+    ordenCargando.value = null
+  }
 }
 </script>
 
 <template>
   <div class="ordenes-column">
+
+    <!-- BUSCADOR -->
+
     <div class="search-container">
       <v-text-field
           v-model="buscar"
@@ -104,6 +279,8 @@ const seleccionar = (orden: any) => {
       />
     </div>
 
+    <!-- CARGANDO LISTADO -->
+
     <div
         v-if="loading"
         class="loading-container"
@@ -114,6 +291,8 @@ const seleccionar = (orden: any) => {
           size="32"
       />
     </div>
+
+    <!-- SIN ÓRDENES -->
 
     <div
         v-else-if="!ordenesFiltradas.length"
@@ -134,6 +313,8 @@ const seleccionar = (orden: any) => {
       </div>
     </div>
 
+    <!-- LISTADO -->
+
     <div
         v-else
         class="ordenes-list"
@@ -142,65 +323,120 @@ const seleccionar = (orden: any) => {
           v-for="orden in ordenesFiltradas"
           :key="orden.id"
           class="orden-card"
+          :class="{
+          'orden-card-loading':
+            ordenCargando === orden.id
+        }"
           @click="seleccionar(orden)"
       >
-        <div class="orden-top">
-          <div class="orden-codigo">
-            {{ orden.cod }}
-          </div>
 
-          <v-icon
-              icon="mdi-chevron-right"
-              size="22"
-              color="grey-darken-1"
-          />
-        </div>
+        <!-- OVERLAY CARGANDO DIRECCIONES -->
 
-        <div class="fecha">
-          <v-icon
-              icon="mdi-calendar-outline"
-              size="17"
-          />
-
-          {{ formatFecha(orden.fecha_programada) }}
-        </div>
-
-        <div class="cliente">
-          {{ nombreCompleto(orden?.venta?.cliente) }}
-        </div>
-
-        <div class="detalle">
-          <v-icon
-              icon="mdi-account-outline"
-              size="18"
+        <div
+            v-if="ordenCargando === orden.id"
+            class="card-loading"
+        >
+          <v-progress-circular
+              indeterminate
+              color="primary"
+              size="28"
+              width="3"
           />
 
           <span>
-            {{ nombreCompleto(orden?.colaborador) }}
+            Cargando direcciones...
           </span>
         </div>
 
-        <div class="divider" />
+        <!-- CONTENIDO -->
 
-        <div class="orden-footer">
-          <div class="articulos">
+        <div
+            :class="{
+            'card-content-loading':
+              ordenCargando === orden.id
+          }"
+        >
+
+          <div class="orden-top">
+            <div class="orden-codigo">
+              {{ orden.cod }}
+            </div>
+
             <v-icon
-                icon="mdi-package-variant-closed"
+                icon="mdi-chevron-right"
+                size="22"
+                color="grey-darken-1"
+            />
+          </div>
+
+          <div class="fecha">
+            <v-icon
+                icon="mdi-calendar-outline"
+                size="17"
+            />
+
+            {{
+              formatFecha(
+                  orden.fecha_programada
+              )
+            }}
+          </div>
+
+          <div class="cliente">
+            {{
+              nombreCompleto(
+                  orden?.venta?.cliente
+              )
+            }}
+          </div>
+
+          <div class="detalle">
+            <v-icon
+                icon="mdi-account-outline"
                 size="18"
             />
 
-            {{ cantidadArticulos(orden) }}
-            {{ cantidadArticulos(orden) === 1 ? 'artículo' : 'artículos' }}
+            <span>
+              {{
+                nombreCompleto(
+                    orden?.colaborador
+                )
+              }}
+            </span>
           </div>
 
-          <div class="estado">
-            <v-icon
-                icon="mdi-map-marker-alert-outline"
-                size="16"
-            />
+          <div class="divider" />
 
-            Falta ubicación
+          <div class="orden-footer">
+
+            <div class="articulos">
+              <v-icon
+                  icon="mdi-package-variant-closed"
+                  size="18"
+              />
+
+              {{
+                cantidadArticulos(orden)
+              }}
+
+              {{
+                cantidadArticulos(orden) === 1
+                    ? 'artículo'
+                    : 'artículos'
+              }}
+            </div>
+
+            <div class="estado">
+              <v-icon
+                  icon="mdi-map-marker-alert-outline"
+                  size="16"
+              />
+
+              Falta ubicación
+            </div>
+
           </div>
+
         </div>
       </div>
     </div>
@@ -223,17 +459,52 @@ const seleccionar = (orden: any) => {
 }
 
 .orden-card {
+  position: relative;
   background: #ffffff;
   border: 1px solid #dfe5eb;
   border-radius: 12px;
   padding: 16px;
   cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  overflow: hidden;
+
+  transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
 }
 
 .orden-card:hover {
   border-color: #b8c6d3;
-  box-shadow: 0 3px 10px rgba(31, 45, 61, 0.06);
+
+  box-shadow:
+      0 3px 10px
+      rgba(31, 45, 61, 0.06);
+}
+
+.orden-card-loading {
+  cursor: wait;
+}
+
+.card-content-loading {
+  opacity: 0.25;
+}
+
+.card-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  background:
+      rgba(255, 255, 255, 0.82);
+
+  color: #526170;
+
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .orden-top {
@@ -252,17 +523,23 @@ const seleccionar = (orden: any) => {
   display: flex;
   align-items: center;
   gap: 6px;
+
   color: #1976d2;
+
   font-size: 13px;
   font-weight: 700;
+
   margin-top: 6px;
 }
 
 .cliente {
   color: #273341;
+
   font-size: 15px;
   font-weight: 800;
+
   margin-top: 14px;
+
   line-height: 1.35;
 }
 
@@ -270,14 +547,19 @@ const seleccionar = (orden: any) => {
   display: flex;
   align-items: center;
   gap: 7px;
+
   color: #718092;
+
   font-size: 13px;
+
   margin-top: 8px;
 }
 
 .divider {
   height: 1px;
+
   background: #e3e8ed;
+
   margin: 14px 0 12px;
 }
 
@@ -285,6 +567,7 @@ const seleccionar = (orden: any) => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+
   gap: 10px;
 }
 
@@ -292,7 +575,9 @@ const seleccionar = (orden: any) => {
   display: flex;
   align-items: center;
   gap: 6px;
+
   color: #607080;
+
   font-size: 13px;
   font-weight: 600;
 }
@@ -301,10 +586,15 @@ const seleccionar = (orden: any) => {
   display: flex;
   align-items: center;
   gap: 5px;
+
   background: #fff4e5;
+
   color: #a86500;
+
   padding: 5px 9px;
+
   border-radius: 15px;
+
   font-size: 12px;
   font-weight: 700;
 }
@@ -312,22 +602,28 @@ const seleccionar = (orden: any) => {
 .loading-container,
 .empty-container {
   min-height: 300px;
+
   display: flex;
   flex-direction: column;
+
   align-items: center;
   justify-content: center;
 }
 
 .empty-title {
   color: #607080;
+
   font-size: 15px;
   font-weight: 700;
+
   margin-top: 10px;
 }
 
 .empty-text {
   color: #98a4b1;
+
   font-size: 13px;
+
   margin-top: 4px;
 }
 </style>

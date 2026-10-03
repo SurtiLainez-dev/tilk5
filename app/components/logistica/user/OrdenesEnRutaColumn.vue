@@ -10,7 +10,22 @@ const emit = defineEmits<{
   (e: 'seleccionar', orden: any): void
 }>()
 
+const { $api } = useNuxtApp()
+
 const search = ref('')
+
+/*
+|--------------------------------------------------------------------------
+| LINK DE RECEPCIÓN
+|--------------------------------------------------------------------------
+*/
+
+const dialogLink = ref(false)
+const generandoLink = ref(false)
+const copiandoLink = ref(false)
+
+const linkOrden = ref('')
+const ordenLink = ref<any>(null)
 
 const ordenesFiltradas = computed(() => {
   const texto = search.value.trim().toLowerCase()
@@ -118,6 +133,108 @@ const horaRuta = (fecha: string | null) => {
 const totalArticulos = (orden: any) => {
   return orden?.venta?.facturas_contados?.length || 0
 }
+
+/*
+|--------------------------------------------------------------------------
+| SOLICITAR LINK
+|--------------------------------------------------------------------------
+*/
+
+const solicitarLink = async (
+    orden: any,
+    event?: Event
+) => {
+  event?.stopPropagation()
+
+  if (!orden?.id) {
+    return
+  }
+
+  generandoLink.value = true
+  linkOrden.value = ''
+  ordenLink.value = orden
+
+  try {
+    // @ts-ignore
+    const { data } = await $api.post(
+        `logistica/ordenes-entrega/${orden.id}/link`
+    )
+
+    if (!data?.ok || !data?.data?.url) {
+      throw new Error(
+          data?.message ||
+          'No fue posible generar el enlace.'
+      )
+    }
+
+    linkOrden.value = data.data.url
+    dialogLink.value = true
+  } catch (error: any) {
+    console.error(
+        'Error generando link de orden:',
+        error
+    )
+
+    alert(
+        error?.response?.data?.message ||
+        error?.message ||
+        'No fue posible generar el enlace de recepción.'
+    )
+  } finally {
+    generandoLink.value = false
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| COPIAR LINK
+|--------------------------------------------------------------------------
+*/
+
+const copiarLink = async () => {
+  if (!linkOrden.value) {
+    return
+  }
+
+  copiandoLink.value = true
+
+  try {
+    await navigator.clipboard.writeText(
+        linkOrden.value
+    )
+
+    /*
+     * Dejamos un pequeño feedback visual
+     * antes de cerrar el diálogo.
+     */
+    setTimeout(() => {
+      dialogLink.value = false
+      copiandoLink.value = false
+    }, 600)
+  } catch (error) {
+    console.error(
+        'No se pudo copiar el link:',
+        error
+    )
+
+    copiandoLink.value = false
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| CERRAR DIALOG
+|--------------------------------------------------------------------------
+*/
+
+const cerrarDialogLink = () => {
+  dialogLink.value = false
+
+  setTimeout(() => {
+    linkOrden.value = ''
+    ordenLink.value = null
+  }, 200)
+}
 </script>
 
 <template>
@@ -139,7 +256,7 @@ const totalArticulos = (orden: any) => {
       <v-progress-circular
           indeterminate
           color="primary"
-          size="28"
+          :size="28"
       />
     </div>
 
@@ -163,7 +280,7 @@ const totalArticulos = (orden: any) => {
               <div class="orden-fecha">
                 <v-icon
                     icon="mdi-calendar-outline"
-                    size="15"
+                    :size="15"
                 />
 
                 {{ fechaProgramada(orden.fecha_programada) }}
@@ -172,7 +289,7 @@ const totalArticulos = (orden: any) => {
 
             <v-icon
                 icon="mdi-chevron-right"
-                size="22"
+                :size="22"
                 class="chevron"
             />
           </div>
@@ -184,7 +301,7 @@ const totalArticulos = (orden: any) => {
           <div class="colaborador">
             <v-icon
                 icon="mdi-account-outline"
-                size="15"
+                :size="15"
             />
 
             {{ nombreColaborador(orden) }}
@@ -196,7 +313,7 @@ const totalArticulos = (orden: any) => {
             <div class="articulos">
               <v-icon
                   icon="mdi-package-variant-closed"
-                  size="16"
+                  :size="16"
               />
 
               {{ totalArticulos(orden) }}
@@ -206,7 +323,7 @@ const totalArticulos = (orden: any) => {
             <div class="ruta-badge">
               <v-icon
                   icon="mdi-truck-delivery-outline"
-                  size="14"
+                  :size="14"
               />
 
               En ruta
@@ -214,11 +331,38 @@ const totalArticulos = (orden: any) => {
           </div>
 
           <div
-              v-if="orden.en_ruta_at"
+              v-if="orden.asignado_ruta_at"
               class="salida-ruta"
           >
             Salió a ruta:
-            <strong>{{ horaRuta(orden.en_ruta_at) }}</strong>
+            <strong>{{ horaRuta(orden.asignado_ruta_at) }}</strong>
+          </div>
+
+          <!-- ======================================================
+               COMPARTIR LINK
+          ======================================================= -->
+
+          <div class="link-section">
+            <v-btn
+                variant="tonal"
+                color="primary"
+                prepend-icon="mdi-link-variant"
+                size="small"
+                block
+                :loading="
+                generandoLink &&
+                ordenLink?.id === orden.id
+              "
+                :disabled="generandoLink"
+                @click.stop="
+                solicitarLink(
+                  orden,
+                  $event
+                )
+              "
+            >
+              Compartir link de orden
+            </v-btn>
           </div>
         </div>
       </div>
@@ -229,7 +373,7 @@ const totalArticulos = (orden: any) => {
       >
         <v-icon
             icon="mdi-truck-delivery-outline"
-            size="38"
+            :size="38"
             class="empty-icon"
         />
 
@@ -242,6 +386,95 @@ const totalArticulos = (orden: any) => {
         </div>
       </div>
     </template>
+
+    <!-- ==========================================================
+         DIALOG LINK
+    =========================================================== -->
+
+    <v-dialog
+        v-model="dialogLink"
+        max-width="520"
+        persistent
+    >
+      <v-card class="link-dialog">
+        <v-card-text class="link-dialog-content">
+          <div class="link-icon">
+            <v-icon
+                icon="mdi-link-variant"
+                :size="27"
+            />
+          </div>
+
+          <div class="link-title">
+            Link de recepción
+          </div>
+
+          <div class="link-description">
+            Comparte este enlace con el cliente para que pueda
+            revisar y confirmar la recepción de sus artículos.
+          </div>
+
+          <div
+              v-if="ordenLink"
+              class="link-order"
+          >
+            <span>Orden</span>
+
+            <strong>
+              {{ codigoOrden(ordenLink) }}
+            </strong>
+          </div>
+
+          <!-- URL -->
+
+          <div class="url-container">
+            <v-text-field
+                :model-value="linkOrden"
+                readonly
+                variant="outlined"
+                density="comfortable"
+                hide-details
+                class="url-field"
+                @click="
+                ($event.target as HTMLInputElement)?.select?.()
+              "
+            />
+
+            <v-btn
+                color="primary"
+                variant="flat"
+                class="copy-button"
+                :loading="copiandoLink"
+                prepend-icon="mdi-content-copy"
+                @click="copiarLink"
+            >
+              Copiar
+            </v-btn>
+          </div>
+
+          <div class="expiration-message">
+            <v-icon
+                icon="mdi-clock-outline"
+                :size="15"
+            />
+
+            Este enlace estará disponible durante 24 horas.
+          </div>
+        </v-card-text>
+
+        <v-card-actions class="link-dialog-actions">
+          <v-spacer />
+
+          <v-btn
+              variant="text"
+              color="grey-darken-1"
+              @click="cerrarDialogLink"
+          >
+            Cerrar
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
@@ -361,6 +594,116 @@ const totalArticulos = (orden: any) => {
   color: #536577;
 }
 
+/*
+|--------------------------------------------------------------------------
+| LINK
+|--------------------------------------------------------------------------
+*/
+
+.link-section {
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1px solid #e7ebef;
+}
+
+/*
+|--------------------------------------------------------------------------
+| DIALOG
+|--------------------------------------------------------------------------
+*/
+
+.link-dialog {
+  border-radius: 18px !important;
+  overflow: hidden;
+}
+
+.link-dialog-content {
+  padding: 28px !important;
+}
+
+.link-icon {
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: #e8f4fd;
+  color: #1976d2;
+  margin-bottom: 17px;
+}
+
+.link-title {
+  color: #273341;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.link-description {
+  margin-top: 6px;
+  color: #738397;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.link-order {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: #f5f7f9;
+  color: #8190a0;
+  font-size: 12px;
+}
+
+.link-order strong {
+  color: #273341;
+  font-size: 13px;
+}
+
+/*
+|--------------------------------------------------------------------------
+| URL
+|--------------------------------------------------------------------------
+*/
+
+.url-container {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.url-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.copy-button {
+  min-width: 105px;
+}
+
+.expiration-message {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  color: #8190a0;
+  font-size: 11px;
+}
+
+.link-dialog-actions {
+  padding: 0 20px 16px !important;
+}
+
+/*
+|--------------------------------------------------------------------------
+| ESTADOS
+|--------------------------------------------------------------------------
+*/
+
 .loading-container {
   display: flex;
   justify-content: center;
@@ -391,5 +734,25 @@ const totalArticulos = (orden: any) => {
   color: #9aa6b2;
   font-size: 11px;
   margin-top: 5px;
+}
+
+/*
+|--------------------------------------------------------------------------
+| MOBILE
+|--------------------------------------------------------------------------
+*/
+
+@media (max-width: 600px) {
+  .link-dialog-content {
+    padding: 22px !important;
+  }
+
+  .url-container {
+    flex-direction: column;
+  }
+
+  .copy-button {
+    width: 100%;
+  }
 }
 </style>

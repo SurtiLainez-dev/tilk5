@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import {
+  computed,
+  ref
+} from 'vue'
 
 const props = defineProps<{
   ordenes: any[]
@@ -7,13 +10,27 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'seleccionar', orden: any): void
+  (
+      e: 'seleccionar',
+      orden: any,
+      direcciones: any[]
+  ): void
 }>()
+
+const { $api } = useNuxtApp()
 
 const search = ref('')
 
-const nombreCompleto = (persona: any) => {
-  if (!persona) return 'Sin información'
+const ordenCargando =
+    ref<number | null>(null)
+
+const nombreCompleto = (
+    persona: any
+) => {
+
+  if (!persona) {
+    return 'Sin información'
+  }
 
   return [
     persona.nombres,
@@ -24,30 +41,51 @@ const nombreCompleto = (persona: any) => {
       .trim()
 }
 
-const formatFecha = (fecha: string | null) => {
-  if (!fecha) return '---'
+const formatFecha = (
+    fecha: string | null
+) => {
 
-  const partes = String(fecha)
-      .substring(0, 10)
-      .split('-')
+  if (!fecha) {
+    return '---'
+  }
 
-  if (partes.length !== 3) return fecha
+  const partes =
+      String(fecha)
+          .substring(0, 10)
+          .split('-')
+
+  if (partes.length !== 3) {
+    return fecha
+  }
 
   return `${partes[2]}/${partes[1]}/${partes[0]}`
 }
 
-const cantidadArticulos = (orden: any) => {
+const cantidadArticulos = (
+    orden: any
+) => {
+
   return (
       orden?.venta?.facturas_contados ?? []
   ).reduce(
-      (total: number, item: any) =>
-          total + Number(item?.cantidad || 0),
+      (
+          total: number,
+          item: any
+      ) =>
+          total +
+          Number(
+              item?.cantidad || 0
+          ),
       0
   )
 }
 
-const nombreDireccion = (orden: any) => {
-  const colonia = orden?.colonia
+const nombreDireccion = (
+    orden: any
+) => {
+
+  const colonia =
+      orden?.colonia
 
   if (!colonia) {
     return 'Sin dirección'
@@ -56,50 +94,131 @@ const nombreDireccion = (orden: any) => {
   return [
     colonia?.nombre,
     colonia?.ciudade?.nombres,
-    colonia?.ciudade?.municipio?.nombre,
-    colonia?.ciudade?.municipio?.departamento?.nombre
+    colonia?.ciudade
+        ?.municipio?.nombre,
+    colonia?.ciudade
+        ?.municipio
+        ?.departamento?.nombre
   ]
       .filter(Boolean)
       .join(' - ')
 }
 
-const ordenesFiltradas = computed(() => {
-  const texto = search.value
-      .trim()
-      .toLowerCase()
+const ordenesFiltradas =
+    computed(() => {
 
-  if (!texto) {
-    return props.ordenes || []
+      const texto =
+          search.value
+              .trim()
+              .toLowerCase()
+
+      if (!texto) {
+        return props.ordenes || []
+      }
+
+      return (
+          props.ordenes || []
+      ).filter(
+          (orden: any) => {
+
+            const cliente =
+                nombreCompleto(
+                    orden?.venta?.cliente
+                ).toLowerCase()
+
+            const codigo =
+                String(
+                    orden?.cod || ''
+                ).toLowerCase()
+
+            const direccion =
+                nombreDireccion(
+                    orden
+                ).toLowerCase()
+
+            return (
+                codigo.includes(texto) ||
+                cliente.includes(texto) ||
+                direccion.includes(texto)
+            )
+          }
+      )
+    })
+
+/*
+|--------------------------------------------------------------------------
+| SELECCIONAR ORDEN
+|--------------------------------------------------------------------------
+|
+| Solamente hacemos lo necesario:
+|
+| 1. Recibimos la orden que ya existe.
+| 2. Consultamos las direcciones del cliente.
+| 3. Emitimos la MISMA orden + las direcciones.
+|
+|--------------------------------------------------------------------------
+*/
+
+const seleccionarOrden = async (
+    orden: any
+) => {
+
+  if (!orden?.id) {
+    return
   }
 
-  return (props.ordenes || []).filter(
-      (orden: any) => {
+  ordenCargando.value =
+      Number(orden.id)
 
-        const cliente =
-            nombreCompleto(
-                orden?.venta?.cliente
-            ).toLowerCase()
+  try {
 
-        const codigo =
-            String(
-                orden?.cod || ''
-            ).toLowerCase()
-
-        const direccion =
-            nombreDireccion(orden)
-                .toLowerCase()
-
-        return (
-            codigo.includes(texto) ||
-            cliente.includes(texto) ||
-            direccion.includes(texto)
+    const { data } =
+        await $api.get(
+            `logistica/user/ordenes-entrega/${orden.id}/direcciones-cliente`
         )
-      }
-  )
-})
+
+    const direcciones =
+        Array.isArray(data?.data)
+            ? data.data
+            : []
+
+    emit(
+        'seleccionar',
+        orden,
+        direcciones
+    )
+
+  } catch (error) {
+
+    console.error(
+        'Error cargando direcciones:',
+        error
+    )
+
+    /*
+    |--------------------------------------------------------------------------
+    | SI FALLA LA CONSULTA
+    |--------------------------------------------------------------------------
+    |
+    | Aun así abrimos el modal.
+    |
+    */
+
+    emit(
+        'seleccionar',
+        orden,
+        []
+    )
+
+  } finally {
+
+    ordenCargando.value = null
+  }
+}
 </script>
 
 <template>
+
   <div class="column-wrapper">
 
     <v-text-field
@@ -117,17 +236,22 @@ const ordenesFiltradas = computed(() => {
         v-if="loading"
         class="loading-box"
     >
+
       <v-progress-circular
           indeterminate
           color="primary"
           size="26"
       />
+
     </div>
 
     <div
-        v-else-if="!ordenesFiltradas.length"
+        v-else-if="
+          !ordenesFiltradas.length
+        "
         class="empty-box"
     >
+
       <v-icon
           icon="mdi-truck-check-outline"
           size="30"
@@ -136,6 +260,7 @@ const ordenesFiltradas = computed(() => {
       <div>
         No hay órdenes listas para entregar.
       </div>
+
     </div>
 
     <div
@@ -144,11 +269,37 @@ const ordenesFiltradas = computed(() => {
     >
 
       <div
-          v-for="orden in ordenesFiltradas"
+          v-for="
+            orden in ordenesFiltradas
+          "
           :key="orden.id"
           class="orden-card"
-          @click="emit('seleccionar', orden)"
+          @click="
+            seleccionarOrden(orden)
+          "
       >
+
+        <!-- CARGANDO DIRECCIONES -->
+
+        <div
+            v-if="
+              ordenCargando ===
+              Number(orden.id)
+            "
+            class="card-loading"
+        >
+
+          <v-progress-circular
+              indeterminate
+              color="primary"
+              size="26"
+          />
+
+          <span>
+            Cargando direcciones...
+          </span>
+
+        </div>
 
         <div class="card-top">
 
@@ -164,23 +315,32 @@ const ordenesFiltradas = computed(() => {
         </div>
 
         <div class="fecha">
+
           <v-icon
               icon="mdi-calendar-outline"
               size="17"
           />
 
-          {{ formatFecha(orden.fecha_programada) }}
+          {{
+            formatFecha(
+                orden.fecha_programada
+            )
+          }}
+
         </div>
 
         <div class="cliente">
+
           {{
             nombreCompleto(
                 orden?.venta?.cliente
             )
           }}
+
         </div>
 
         <div class="colaborador">
+
           <v-icon
               icon="mdi-account-outline"
               size="17"
@@ -191,11 +351,13 @@ const ordenesFiltradas = computed(() => {
                 orden?.colaborador
             )
           }}
+
         </div>
 
         <div class="divider" />
 
         <div class="direccion">
+
           <v-icon
               icon="mdi-map-marker-outline"
               size="18"
@@ -203,34 +365,49 @@ const ordenesFiltradas = computed(() => {
           />
 
           <span>
-            {{ nombreDireccion(orden) }}
+            {{
+              nombreDireccion(
+                  orden
+              )
+            }}
           </span>
+
         </div>
 
         <div class="card-bottom">
 
           <div class="articulos">
+
             <v-icon
                 icon="mdi-package-variant-closed"
                 size="18"
             />
 
-            {{ cantidadArticulos(orden) }}
+            {{
+              cantidadArticulos(
+                  orden
+              )
+            }}
 
             {{
-              cantidadArticulos(orden) === 1
+              cantidadArticulos(
+                  orden
+              ) === 1
                   ? 'artículo'
                   : 'artículos'
             }}
+
           </div>
 
           <div class="status">
+
             <v-icon
                 icon="mdi-check-circle-outline"
                 size="16"
             />
 
             Lista
+
           </div>
 
         </div>
@@ -240,6 +417,7 @@ const ordenesFiltradas = computed(() => {
     </div>
 
   </div>
+
 </template>
 
 <style scoped>
@@ -258,17 +436,34 @@ const ordenesFiltradas = computed(() => {
 }
 
 .orden-card {
+  position: relative;
   background: #ffffff;
   border: 1px solid #dfe5eb;
   border-radius: 12px;
   padding: 16px;
   cursor: pointer;
   transition: .15s ease;
+  overflow: hidden;
 }
 
 .orden-card:hover {
   border-color: #b8c6d3;
   transform: translateY(-1px);
+}
+
+.card-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: rgba(255, 255, 255, .94);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #607080;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .card-top {

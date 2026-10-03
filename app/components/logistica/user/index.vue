@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import {
+  ref,
+  onMounted
+} from 'vue'
+
+import OrdenesEntregadasColumn
+  from '~/components/logistica/user/OrdenesEntregadasColumn.vue'
+
+import OrdenEntregadaModal
+  from '~/components/logistica/user/OrdenEntregadaModal.vue'
 
 import OrdenesSinColoniaColumn
   from '~/components/logistica/user/OrdenesSinColoniaColumn.vue'
@@ -28,7 +37,46 @@ definePageMeta({
 
 /*
 |--------------------------------------------------------------------------
-| SERVICE
+| TYPES
+|--------------------------------------------------------------------------
+*/
+
+interface DireccionCliente {
+  id: number
+  cliente_id: number
+  colonia_id: number | null
+  detalle: string | null
+
+  lat: string | number | null
+  lon: string | number | null
+
+  colonia: {
+    id: number
+    nombre: string
+  } | null
+
+  ciudad: {
+    id: number
+    nombre: string
+  } | null
+
+  municipio: {
+    id: number
+    nombre: string
+  } | null
+
+  departamento: {
+    id: number
+    nombre: string
+  } | null
+
+  localidad: string
+  texto: string
+}
+
+/*
+|--------------------------------------------------------------------------
+| SERVICE - LOGÍSTICA
 |--------------------------------------------------------------------------
 */
 
@@ -64,19 +112,53 @@ const tab = ref('entregas')
 */
 
 const modalDireccion = ref(false)
-const ordenSeleccionada = ref<any>(null)
 
-const seleccionarOrdenSinColonia = (orden: any) => {
-  ordenSeleccionada.value = orden
+const ordenSeleccionada =
+    ref<any>(null)
+
+const direccionesCliente =
+    ref<DireccionCliente[]>([])
+
+/*
+|--------------------------------------------------------------------------
+| SELECCIONAR PENDIENTE
+|--------------------------------------------------------------------------
+*/
+
+const seleccionarOrdenSinColonia = (
+    orden: any,
+    direcciones: DireccionCliente[]
+) => {
+
+  ordenSeleccionada.value =
+      orden
+
+  direccionesCliente.value =
+      Array.isArray(direcciones)
+          ? direcciones
+          : []
+
   modalDireccion.value = true
 }
 
-const direccionActualizada = async () => {
-  modalDireccion.value = false
-  ordenSeleccionada.value = null
+/*
+|--------------------------------------------------------------------------
+| DIRECCIÓN ACTUALIZADA
+|--------------------------------------------------------------------------
+*/
 
-  await index()
-}
+const direccionActualizada =
+    async () => {
+
+      modalDireccion.value = false
+
+      ordenSeleccionada.value =
+          null
+
+      direccionesCliente.value = []
+
+      await index()
+    }
 
 /*
 |--------------------------------------------------------------------------
@@ -85,30 +167,53 @@ const direccionActualizada = async () => {
 */
 
 const modalLista = ref(false)
-const ordenListaSeleccionada = ref<any>(null)
 
-const seleccionarOrdenLista = (orden: any) => {
-  ordenListaSeleccionada.value = orden
+const ordenListaSeleccionada =
+    ref<any>(null)
+
+const direccionesClienteLista =
+    ref<DireccionCliente[]>([])
+
+/*
+|--------------------------------------------------------------------------
+| SELECCIONAR ORDEN LISTA
+|--------------------------------------------------------------------------
+*/
+
+const seleccionarOrdenLista = (
+    orden: any,
+    direcciones: DireccionCliente[]
+) => {
+
+  ordenListaSeleccionada.value =
+      orden
+
+  direccionesClienteLista.value =
+      Array.isArray(direcciones)
+          ? direcciones
+          : []
+
   modalLista.value = true
 }
 
-const ordenListaActualizada = async () => {
-  modalLista.value = false
-  ordenListaSeleccionada.value = null
+/*
+|--------------------------------------------------------------------------
+| ORDEN LISTA ACTUALIZADA
+|--------------------------------------------------------------------------
+*/
 
-  /*
-   * Volvemos a consultar el backend.
-   *
-   * Si únicamente cambió la colonia:
-   * la orden continuará en "Listas para entregar".
-   *
-   * Si se movió a ruta:
-   * desaparecerá de "Listas para entregar"
-   * y aparecerá en "En ruta".
-   */
+const ordenListaActualizada =
+    async () => {
 
-  await index()
-}
+      modalLista.value = false
+
+      ordenListaSeleccionada.value =
+          null
+
+      direccionesClienteLista.value = []
+
+      await index()
+    }
 
 /*
 |--------------------------------------------------------------------------
@@ -117,12 +222,58 @@ const ordenListaActualizada = async () => {
 */
 
 const modalEnRuta = ref(false)
-const ordenEnRutaSeleccionada = ref<any>(null)
 
-const seleccionarOrdenEnRuta = (orden: any) => {
-  ordenEnRutaSeleccionada.value = orden
+const ordenEnRutaSeleccionada =
+    ref<any>(null)
+
+const seleccionarOrdenEnRuta = (
+    orden: any
+) => {
+
+  ordenEnRutaSeleccionada.value =
+      orden
+
   modalEnRuta.value = true
 }
+
+/*
+|--------------------------------------------------------------------------
+| MODAL - ENTREGADA
+|--------------------------------------------------------------------------
+*/
+
+const modalEntregada =
+    ref(false)
+
+const ordenEntregadaSeleccionada =
+    ref<any>(null)
+
+const seleccionarOrdenEntregada = (
+    orden: any
+) => {
+
+  ordenEntregadaSeleccionada.value =
+      orden
+
+  modalEntregada.value = true
+}
+
+/*
+|--------------------------------------------------------------------------
+| ORDEN ENTREGADA ACTUALIZADA
+|--------------------------------------------------------------------------
+*/
+
+const ordenEntregadaActualizada =
+    async () => {
+
+      modalEntregada.value = false
+
+      ordenEntregadaSeleccionada.value =
+          null
+
+      await index()
+    }
 
 /*
 |--------------------------------------------------------------------------
@@ -131,6 +282,7 @@ const seleccionarOrdenEnRuta = (orden: any) => {
 */
 
 const actualizar = async () => {
+
   await index()
 }
 
@@ -141,11 +293,13 @@ const actualizar = async () => {
 */
 
 onMounted(async () => {
+
   await index()
 })
 </script>
 
 <template>
+
   <div class="logistica-user-page">
 
     <!-- =========================================================
@@ -155,6 +309,7 @@ onMounted(async () => {
     <div class="page-header">
 
       <div>
+
         <div class="page-eyebrow">
           LOGÍSTICA
         </div>
@@ -164,8 +319,12 @@ onMounted(async () => {
         </h1>
 
         <div class="page-subtitle">
-          {{ sucursal?.nombre || 'Cargando sucursal...' }}
+          {{
+            sucursal?.nombre ||
+            'Cargando sucursal...'
+          }}
         </div>
+
       </div>
 
       <v-btn
@@ -191,21 +350,25 @@ onMounted(async () => {
       >
 
         <v-tab value="entregas">
+
           <v-icon
               icon="mdi-truck-delivery-outline"
               class="mr-2"
           />
 
           Entregas
+
         </v-tab>
 
         <v-tab value="traslados">
+
           <v-icon
               icon="mdi-swap-horizontal"
               class="mr-2"
           />
 
           Traslados
+
         </v-tab>
 
       </v-tabs>
@@ -227,7 +390,7 @@ onMounted(async () => {
         <div class="columns-grid">
 
           <!-- ===================================================
-               1. PENDIENTES DE UBICACIÓN
+               PENDIENTES DE UBICACIÓN
           ==================================================== -->
 
           <div class="logistica-column">
@@ -235,13 +398,15 @@ onMounted(async () => {
             <div class="column-header">
 
               <div>
+
                 <div class="column-title">
                   Pendientes de ubicación
                 </div>
 
                 <div class="column-subtitle">
-                  Falta asignar colonia
+                  Falta asignar ubicación
                 </div>
+
               </div>
 
               <div class="column-count">
@@ -255,7 +420,9 @@ onMounted(async () => {
               <OrdenesSinColoniaColumn
                   :ordenes="ordenesSinColonia"
                   :loading="loading"
-                  @seleccionar="seleccionarOrdenSinColonia"
+                  @seleccionar="
+                    seleccionarOrdenSinColonia
+                  "
               />
 
             </div>
@@ -263,7 +430,7 @@ onMounted(async () => {
           </div>
 
           <!-- ===================================================
-               2. LISTAS PARA ENTREGAR
+               LISTAS PARA ENTREGAR
           ==================================================== -->
 
           <div class="logistica-column">
@@ -271,6 +438,7 @@ onMounted(async () => {
             <div class="column-header">
 
               <div>
+
                 <div class="column-title">
                   Listas para entregar
                 </div>
@@ -278,6 +446,7 @@ onMounted(async () => {
                 <div class="column-subtitle">
                   Destino asignado
                 </div>
+
               </div>
 
               <div class="column-count">
@@ -291,7 +460,9 @@ onMounted(async () => {
               <OrdenesListasColumn
                   :ordenes="ordenesListas"
                   :loading="loading"
-                  @seleccionar="seleccionarOrdenLista"
+                  @seleccionar="
+                    seleccionarOrdenLista
+                  "
               />
 
             </div>
@@ -299,7 +470,7 @@ onMounted(async () => {
           </div>
 
           <!-- ===================================================
-               3. EN RUTA
+               EN RUTA
           ==================================================== -->
 
           <div class="logistica-column">
@@ -307,6 +478,7 @@ onMounted(async () => {
             <div class="column-header">
 
               <div>
+
                 <div class="column-title">
                   En ruta
                 </div>
@@ -314,6 +486,7 @@ onMounted(async () => {
                 <div class="column-subtitle">
                   Entregas en proceso
                 </div>
+
               </div>
 
               <div class="column-count">
@@ -327,7 +500,9 @@ onMounted(async () => {
               <OrdenesEnRutaColumn
                   :ordenes="ordenesEnRuta"
                   :loading="loading"
-                  @seleccionar="seleccionarOrdenEnRuta"
+                  @seleccionar="
+                    seleccionarOrdenEnRuta
+                  "
               />
 
             </div>
@@ -335,7 +510,7 @@ onMounted(async () => {
           </div>
 
           <!-- ===================================================
-               4. ENTREGADAS
+               ENTREGADAS
           ==================================================== -->
 
           <div class="logistica-column">
@@ -343,6 +518,7 @@ onMounted(async () => {
             <div class="column-header">
 
               <div>
+
                 <div class="column-title">
                   Entregadas
                 </div>
@@ -350,6 +526,7 @@ onMounted(async () => {
                 <div class="column-subtitle">
                   Entregas finalizadas
                 </div>
+
               </div>
 
               <div class="column-count">
@@ -360,15 +537,13 @@ onMounted(async () => {
 
             <div class="column-content">
 
-              <!--
-                Posteriormente:
-
-                <OrdenesEntregadasColumn
+              <OrdenesEntregadasColumn
                   :ordenes="ordenesEntregadas"
                   :loading="loading"
-                  @seleccionar="seleccionarOrdenEntregada"
-                />
-              -->
+                  @seleccionar="
+                    seleccionarOrdenEntregada
+                  "
+              />
 
             </div>
 
@@ -384,15 +559,23 @@ onMounted(async () => {
 
       <v-window-item value="traslados">
 
-        <div class="columns-grid traslados-grid">
+        <div
+            class="
+              columns-grid
+              traslados-grid
+            "
+        >
 
-          <!-- TRASLADOS PENDIENTES -->
+          <!-- ===================================================
+               PENDIENTES
+          ==================================================== -->
 
           <div class="logistica-column">
 
             <div class="column-header">
 
               <div>
+
                 <div class="column-title">
                   Traslados pendientes
                 </div>
@@ -400,6 +583,7 @@ onMounted(async () => {
                 <div class="column-subtitle">
                   Pendientes de salida
                 </div>
+
               </div>
 
               <div class="column-count">
@@ -409,18 +593,20 @@ onMounted(async () => {
             </div>
 
             <div class="column-content">
-              <!-- TrasladosPendientesColumn -->
             </div>
 
           </div>
 
-          <!-- TRASLADOS EN PROCESO -->
+          <!-- ===================================================
+               EN PROCESO
+          ==================================================== -->
 
           <div class="logistica-column">
 
             <div class="column-header">
 
               <div>
+
                 <div class="column-title">
                   Traslados en proceso
                 </div>
@@ -428,6 +614,7 @@ onMounted(async () => {
                 <div class="column-subtitle">
                   Mercancía en tránsito
                 </div>
+
               </div>
 
               <div class="column-count">
@@ -437,18 +624,20 @@ onMounted(async () => {
             </div>
 
             <div class="column-content">
-              <!-- TrasladosEnProcesoColumn -->
             </div>
 
           </div>
 
-          <!-- TRASLADOS TERMINADOS -->
+          <!-- ===================================================
+               TERMINADOS
+          ==================================================== -->
 
           <div class="logistica-column">
 
             <div class="column-header">
 
               <div>
+
                 <div class="column-title">
                   Traslados terminados
                 </div>
@@ -456,6 +645,7 @@ onMounted(async () => {
                 <div class="column-subtitle">
                   Traslados recibidos
                 </div>
+
               </div>
 
               <div class="column-count">
@@ -465,7 +655,6 @@ onMounted(async () => {
             </div>
 
             <div class="column-content">
-              <!-- TrasladosTerminadosColumn -->
             </div>
 
           </div>
@@ -483,7 +672,12 @@ onMounted(async () => {
     <OrdenDireccionModal
         v-model="modalDireccion"
         :orden="ordenSeleccionada"
-        @actualizado="direccionActualizada"
+        :direcciones-cliente="
+          direccionesCliente
+        "
+        @actualizado="
+          direccionActualizada
+        "
     />
 
     <!-- =========================================================
@@ -493,7 +687,12 @@ onMounted(async () => {
     <OrdenListaModal
         v-model="modalLista"
         :orden="ordenListaSeleccionada"
-        @actualizado="ordenListaActualizada"
+        :direcciones-cliente="
+          direccionesClienteLista
+        "
+        @actualizado="
+          ordenListaActualizada
+        "
     />
 
     <!-- =========================================================
@@ -502,13 +701,31 @@ onMounted(async () => {
 
     <OrdenEnRutaModal
         v-model="modalEnRuta"
-        :orden="ordenEnRutaSeleccionada"
+        :orden="
+          ordenEnRutaSeleccionada
+        "
+    />
+
+    <!-- =========================================================
+         MODAL - ORDEN ENTREGADA
+    ========================================================== -->
+
+    <OrdenEntregadaModal
+        v-model="modalEntregada"
+        :orden="
+          ordenEntregadaSeleccionada
+        "
+        @actualizado="
+          ordenEntregadaActualizada
+        "
     />
 
   </div>
+
 </template>
 
 <style scoped>
+
 .logistica-user-page {
   width: 100%;
   max-width: 1720px;
@@ -554,13 +771,21 @@ onMounted(async () => {
 
 .columns-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(300px, 1fr));
+  grid-template-columns:
+      repeat(
+        4,
+        minmax(300px, 1fr)
+      );
   gap: 18px;
   padding-top: 20px;
 }
 
 .traslados-grid {
-  grid-template-columns: repeat(3, minmax(320px, 1fr));
+  grid-template-columns:
+      repeat(
+        3,
+        minmax(320px, 1fr)
+      );
 }
 
 .logistica-column {
@@ -612,29 +837,27 @@ onMounted(async () => {
   padding: 14px;
 }
 
-/*
-|--------------------------------------------------------------------------
-| RESPONSIVE
-|--------------------------------------------------------------------------
-*/
-
 @media (max-width: 1400px) {
+
   .columns-grid {
-    grid-template-columns: repeat(
-      2,
-      minmax(300px, 1fr)
-    );
+    grid-template-columns:
+        repeat(
+          2,
+          minmax(300px, 1fr)
+        );
   }
 
   .traslados-grid {
-    grid-template-columns: repeat(
-      2,
-      minmax(300px, 1fr)
-    );
+    grid-template-columns:
+        repeat(
+          2,
+          minmax(300px, 1fr)
+        );
   }
 }
 
 @media (max-width: 800px) {
+
   .logistica-user-page {
     padding: 24px 16px;
   }
@@ -649,4 +872,5 @@ onMounted(async () => {
     grid-template-columns: 1fr;
   }
 }
+
 </style>
