@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-
+import { useUiStore } from '~/store/ui'
 /*
 |--------------------------------------------------------------------------
 | PROPS / EMITS
 |--------------------------------------------------------------------------
 */
-
+const { $api } = useNuxtApp()
+const uiStore = useUiStore()
 const props = defineProps<{
   modelValue: boolean
   orden: any | null
@@ -468,12 +469,160 @@ const obtenerSerie = (
 
 /*
 |--------------------------------------------------------------------------
-| IMPRIMIR
+| IMPRIMIR ORDEN DE ENTREGA
 |--------------------------------------------------------------------------
 */
 
-const imprimir = () => {
-  window.print()
+const imprimiendoOrden = ref(false)
+
+const imprimir = async () => {
+
+  if (!orden.value?.cod) {
+
+    uiStore.notify(
+        'No se pudo identificar la orden de entrega.',
+        'warning'
+    )
+
+    return
+  }
+
+  imprimiendoOrden.value = true
+
+  try {
+
+    /*
+    |--------------------------------------------------------------------------
+    | SOLICITAR TOKEN DE DOCUMENTOS
+    |--------------------------------------------------------------------------
+    */
+
+    const token =
+        await uiStore.solicitarTokenDocumento()
+
+    if (!token) {
+
+      throw new Error(
+          'No fue posible generar el token del documento.'
+      )
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | SOLICITAR URL FIRMADA DEL PDF
+    |--------------------------------------------------------------------------
+    */
+
+    // @ts-ignore
+    const { data } = await $api.get(
+        `documentos/v2/url/orden_entrega/${encodeURIComponent(
+            orden.value.cod
+        )}`,
+        {
+          params: {
+            token
+          }
+        }
+    )
+
+    const url =
+        data?.data?.url ||
+        data?.url
+
+    if (!url) {
+
+      throw new Error(
+          'El servidor no devolvió la URL de la orden de entrega.'
+      )
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | DESCARGAR PDF
+    |--------------------------------------------------------------------------
+    |
+    | No abrimos directamente la URL firmada.
+    | La descargamos con $api para conservar la autenticación,
+    | igual que contrato y garantía.
+    |
+    */
+
+    const response =
+        await $api.get(
+            url,
+            {
+              responseType: 'blob'
+            }
+        )
+
+    /*
+    |--------------------------------------------------------------------------
+    | CREAR URL LOCAL
+    |--------------------------------------------------------------------------
+    */
+
+    const pdfUrl =
+        URL.createObjectURL(
+            new Blob(
+                [response.data],
+                {
+                  type: 'application/pdf'
+                }
+            )
+        )
+
+    /*
+    |--------------------------------------------------------------------------
+    | ABRIR PDF
+    |--------------------------------------------------------------------------
+    */
+
+    window.open(
+        pdfUrl,
+        '_blank',
+        'noopener,noreferrer'
+    )
+
+    uiStore.notify(
+        'Orden de entrega generada correctamente.',
+        'success'
+    )
+
+    /*
+    |--------------------------------------------------------------------------
+    | LIBERAR URL
+    |--------------------------------------------------------------------------
+    |
+    | Damos tiempo para que la nueva pestaña cargue el PDF.
+    |
+    */
+
+    setTimeout(() => {
+
+      URL.revokeObjectURL(
+          pdfUrl
+      )
+
+    }, 60000)
+
+  } catch (error: any) {
+
+    console.error(
+        'Error generando orden de entrega:',
+        error
+    )
+
+    uiStore.notify(
+        error?.response?.data?.message ||
+        error?.message ||
+        'No fue posible generar la orden de entrega.',
+        'error'
+    )
+
+  } finally {
+
+    imprimiendoOrden.value = false
+  }
 }
 
 /*
@@ -482,13 +631,13 @@ const imprimir = () => {
 |--------------------------------------------------------------------------
 */
 
-const getLinkOrden = () => {
+/*
+|--------------------------------------------------------------------------
+| LINK PÚBLICO DE LA ORDEN
+|--------------------------------------------------------------------------
+*/
 
-  return (
-      `${window.location.origin}` +
-      `/logistica/orden/${orden.value?.id}`
-  )
-}
+const generandoLink = ref(false)
 
 const compartirOrden = async () => {
 
@@ -496,21 +645,42 @@ const compartirOrden = async () => {
     return
   }
 
-  const url =
-      getLinkOrden()
-
-  const shareData = {
-
-    title:
-        `Orden ${codigoOrden.value}`,
-
-    text:
-        `Seguimiento de la orden de entrega ${codigoOrden.value}`,
-
-    url
-  }
+  generandoLink.value = true
 
   try {
+
+    // @ts-ignore
+    const { data } = await $api.post(
+        `logistica/ordenes-entrega/${orden.value.id}/link`
+    )
+
+    if (
+        !data?.ok ||
+        !data?.data?.url
+    ) {
+      throw new Error(
+          data?.message ||
+          'No fue posible generar el enlace.'
+      )
+    }
+
+    const url = data.data.url
+
+    const shareData = {
+      title:
+          `Orden ${codigoOrden.value}`,
+
+      text:
+          `Recepción de la orden de entrega ${codigoOrden.value}`,
+
+      url
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | COMPARTIR NATIVO
+    |--------------------------------------------------------------------------
+    */
 
     if (navigator.share) {
 
@@ -521,9 +691,15 @@ const compartirOrden = async () => {
       return
     }
 
-    await navigator
-        .clipboard
-        .writeText(url)
+    /*
+    |--------------------------------------------------------------------------
+    | COPIAR SI EL NAVEGADOR NO SOPORTA SHARE
+    |--------------------------------------------------------------------------
+    */
+
+    await navigator.clipboard.writeText(
+        url
+    )
 
   } catch (error: any) {
 
@@ -533,10 +709,20 @@ const compartirOrden = async () => {
     ) {
 
       console.error(
-          'Error compartiendo orden:',
+          'Error generando/compartiendo link de orden:',
           error
       )
+
+      alert(
+          error?.response?.data?.message ||
+          error?.message ||
+          'No fue posible generar el enlace de recepción.'
+      )
     }
+
+  } finally {
+
+    generandoLink.value = false
   }
 }
 </script>
@@ -1040,15 +1226,19 @@ const compartirOrden = async () => {
         <v-btn
             variant="outlined"
             prepend-icon="mdi-printer-outline"
+            :loading="imprimiendoOrden"
+            :disabled="imprimiendoOrden"
             @click="imprimir"
         >
-          Imprimir
+          Imprimir orden
         </v-btn>
 
         <v-btn
             color="primary"
             variant="flat"
             prepend-icon="mdi-share-variant-outline"
+            :loading="generandoLink"
+            :disabled="generandoLink"
             @click="compartirOrden"
         >
           Compartir link de orden

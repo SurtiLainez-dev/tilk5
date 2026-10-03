@@ -1027,6 +1027,20 @@ const articuloTieneEvidencia = (
 |--------------------------------------------------------------------------
 */
 
+/*
+|--------------------------------------------------------------------------
+| EVIDENCIA CARGA COMPLETA
+|--------------------------------------------------------------------------
+|
+| Solo se exige evidencia a los artículos que tienen
+| remision_articulo_id.
+|
+| Si el artículo no tiene remisión, no puede registrar evidencia
+| y por lo tanto NO debe bloquear el inicio de la ruta.
+|
+|--------------------------------------------------------------------------
+*/
+
 const evidenciaCargaCompleta =
     computed(() => {
 
@@ -1042,11 +1056,27 @@ const evidenciaCargaCompleta =
       }
 
       return orden.value.articulos.every(
-          articulo =>
-              articuloTieneEvidencia(
-                  articulo,
-                  'ANTES_CARGA'
-              )
+          articulo => {
+
+            /*
+             * Sin remisión:
+             * no requiere evidencia y no bloquea.
+             */
+
+            if (!articulo.remision_articulo_id) {
+              return true
+            }
+
+            /*
+             * Con remisión:
+             * necesita al menos una foto O un video.
+             */
+
+            return articuloTieneEvidencia(
+                articulo,
+                'ANTES_CARGA'
+            )
+          }
       )
     })
 
@@ -1054,6 +1084,17 @@ const evidenciaCargaCompleta =
 /*
 |--------------------------------------------------------------------------
 | EVIDENCIA ENTREGA COMPLETA
+|--------------------------------------------------------------------------
+|
+| Aplicamos exactamente la misma regla al momento de entregar.
+|
+| Sin remisión:
+| - no puede registrar evidencia
+| - no bloquea finalizar la entrega
+|
+| Con remisión:
+| - necesita foto O video
+|
 |--------------------------------------------------------------------------
 */
 
@@ -1072,11 +1113,17 @@ const evidenciaEntregaCompleta =
       }
 
       return orden.value.articulos.every(
-          articulo =>
-              articuloTieneEvidencia(
-                  articulo,
-                  'CONTRA_ENTREGA'
-              )
+          articulo => {
+
+            if (!articulo.remision_articulo_id) {
+              return true
+            }
+
+            return articuloTieneEvidencia(
+                articulo,
+                'CONTRA_ENTREGA'
+            )
+          }
       )
     })
 

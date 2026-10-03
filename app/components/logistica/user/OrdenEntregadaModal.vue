@@ -1,13 +1,20 @@
+```
 <script setup lang="ts">
 import {
-  computed
+  computed,
+  ref
 } from 'vue'
+import {useUiStore} from "~/store/ui";
 
 /*
 |--------------------------------------------------------------------------
 | PROPS
 |--------------------------------------------------------------------------
 */
+
+const { $api } = useNuxtApp()
+
+const ui = useUiStore()
 
 const props = withDefaults(
     defineProps<{
@@ -45,6 +52,7 @@ const dialog = computed({
       props.modelValue,
 
   set: (value: boolean) => {
+
     emit(
         'update:modelValue',
         value
@@ -130,13 +138,43 @@ const sucursal = computed(() =>
 |--------------------------------------------------------------------------
 */
 
+const deliveryEntrego = computed(() =>
+    !!orden.value?.entregado_at
+)
+
 const clienteFirmo = computed(() =>
     !!orden.value?.entregada_at
+)
+
+const esDigital = computed(() =>
+    Number(
+        orden.value?.es_digital || 0
+    ) === 1
 )
 
 const tieneDocumento = computed(() =>
     !!orden.value?.file_save
 )
+
+/*
+|--------------------------------------------------------------------------
+| ESTADO DOCUMENTO
+|--------------------------------------------------------------------------
+*/
+
+const estadoRecepcion = computed(() => {
+
+  if (clienteFirmo.value) {
+
+    if (esDigital.value) {
+      return 'DIGITAL'
+    }
+
+    return 'FISICA'
+  }
+
+  return 'PENDIENTE'
+})
 
 /*
 |--------------------------------------------------------------------------
@@ -236,36 +274,392 @@ const cerrar = () => {
 
 /*
 |--------------------------------------------------------------------------
-| DOCUMENTO
+| IMPRIMIR ORDEN
 |--------------------------------------------------------------------------
 |
-| Por ahora solamente dejamos preparada la UI.
-| La subida se conecta cuando agreguemos el endpoint.
+| Usa el documento V2 que acabamos de preparar.
+| El backend genera la URL temporal mediante:
+|
+| documentos/v2/url/orden_entrega/{COD}
+|
+*/
+
+/*
+|--------------------------------------------------------------------------
+| IMPRIMIR / VER ORDEN DE ENTREGA
+|--------------------------------------------------------------------------
+*/
+
+/*
+|--------------------------------------------------------------------------
+| VER / IMPRIMIR ORDEN DE ENTREGA
+|--------------------------------------------------------------------------
+*/
+
+const imprimiendoOrden = ref(false)
+
+const imprimirOrden = async () => {
+
+  if (!orden.value?.cod) {
+    ui.notify(
+        'No se pudo identificar la orden de entrega.',
+        'warning'
+    )
+    return
+  }
+
+  try {
+
+    imprimiendoOrden.value = true
+
+    /*
+    |--------------------------------------------------------------------------
+    | TOKEN DE DOCUMENTOS
+    |--------------------------------------------------------------------------
+    */
+
+    const token =
+        await ui.solicitarTokenDocumento()
+
+    if (!token) {
+      throw new Error(
+          'No fue posible generar el token del documento.'
+      )
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | OBTENER URL FIRMADA
+    |--------------------------------------------------------------------------
+    */
+
+    // @ts-ignore
+    const { data } = await $api.get(
+        `documentos/v2/url/orden_entrega/${encodeURIComponent(
+            orden.value.cod
+        )}`,
+        {
+          params: {
+            token
+          }
+        }
+    )
+
+    const url =
+        data?.data?.url ??
+        data?.url
+
+    if (!url) {
+      throw new Error(
+          'El servidor no devolvió la URL del documento.'
+      )
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | DESCARGAR PDF
+    |--------------------------------------------------------------------------
+    */
+
+    const response = await $api.get(
+        url,
+        {
+          responseType: 'blob'
+        }
+    )
+
+    /*
+    |--------------------------------------------------------------------------
+    | CREAR URL LOCAL DEL PDF
+    |--------------------------------------------------------------------------
+    */
+
+    const pdfUrl = URL.createObjectURL(
+        new Blob(
+            [response.data],
+            {
+              type: 'application/pdf'
+            }
+        )
+    )
+
+    /*
+    |--------------------------------------------------------------------------
+    | ABRIR PDF
+    |--------------------------------------------------------------------------
+    */
+
+    window.open(
+        pdfUrl,
+        '_blank',
+        'noopener,noreferrer'
+    )
+
+    ui.notify(
+        'Orden de entrega generada correctamente.',
+        'success'
+    )
+
+  } catch (error: any) {
+
+    console.error(
+        'Error generando orden de entrega:',
+        error
+    )
+
+    ui.notify(
+        error?.response?.data?.message ??
+        error?.message ??
+        'No fue posible generar la orden de entrega.',
+        'error'
+    )
+
+  } finally {
+
+    imprimiendoOrden.value = false
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| SUBIR DOCUMENTO FÍSICO
+|--------------------------------------------------------------------------
+|
+| Pendiente de conectar al endpoint de carga.
+| NO modificamos entregada_at desde frontend.
 |
 */
 
 const subirDocumento = () => {
 
   console.log(
-      'Subir documento firmado',
+      'Subir documento físico firmado',
       orden.value?.id
   )
 }
 
-const verDocumento = () => {
+/*
+|--------------------------------------------------------------------------
+| VER DOCUMENTO GUARDADO
+|--------------------------------------------------------------------------
+|
+| file_save es privado.
+| No se abre directamente.
+|
+*/
+
+const verDocumento = async () => {
 
   if (!orden.value?.file_save) {
+    ui.notify(
+        'La orden no tiene un documento físico guardado.',
+        'warning'
+    )
     return
   }
 
-  window.open(
-      orden.value.file_save,
-      '_blank'
-  )
+  try {
+
+    const url = await ui.leerDocumentoS3(
+        orden.value.file_save
+    )
+
+    if (!url) {
+      throw new Error(
+          'No fue posible obtener la URL del documento.'
+      )
+    }
+
+    window.open(
+        url,
+        '_blank',
+        'noopener,noreferrer'
+    )
+
+  } catch (error: any) {
+
+    console.error(
+        'Error abriendo documento físico:',
+        error
+    )
+
+    ui.notify(
+        error?.response?.data?.message ??
+        error?.message ??
+        'No fue posible abrir el documento.',
+        'error'
+    )
+  }
+}
+const verOrdenEntrega = async () => {
+
+  /*
+  |--------------------------------------------------------------------------
+  | RECEPCIÓN FÍSICA
+  |--------------------------------------------------------------------------
+  |
+  | es_digital = 0 + file_save
+  | file_save contiene la llave privada del documento escaneado.
+  |
+  */
+
+  if (
+      clienteFirmo.value &&
+      !esDigital.value &&
+      orden.value?.file_save
+  ) {
+    await verDocumento()
+    return
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | RECEPCIÓN DIGITAL / ORDEN NORMAL
+  |--------------------------------------------------------------------------
+  |
+  | Si es digital, el PDF se genera desde el Blade.
+  |
+  | Si todavía no ha firmado el cliente, también usamos
+  | el mismo Blade para imprimir la orden en blanco.
+  |
+  */
+
+  await imprimirOrden()
+}
+/*
+|--------------------------------------------------------------------------
+| LINK DE RECEPCIÓN
+|--------------------------------------------------------------------------
+*/
+
+const dialogLink = ref(false)
+
+const generandoLink = ref(false)
+
+const copiandoLink = ref(false)
+
+const linkOrden = ref('')
+
+/*
+|--------------------------------------------------------------------------
+| SOLICITAR LINK AL BACKEND
+|--------------------------------------------------------------------------
+*/
+
+const solicitarLink = async () => {
+
+  if (!orden.value?.id) {
+    return
+  }
+
+  generandoLink.value = true
+
+  linkOrden.value = ''
+
+  try {
+
+    // @ts-ignore
+    const { data } = await $api.post(
+        `logistica/ordenes-entrega/${orden.value.id}/link`
+    )
+
+    if (
+        !data?.ok ||
+        !data?.data?.url
+    ) {
+
+      throw new Error(
+          data?.message ||
+          'No fue posible generar el enlace.'
+      )
+    }
+
+    linkOrden.value =
+        data.data.url
+
+    dialogLink.value = true
+
+  } catch (error: any) {
+
+    console.error(
+        'Error generando link de orden:',
+        error
+    )
+
+    alert(
+        error?.response?.data?.message ||
+        error?.message ||
+        'No fue posible generar el enlace de recepción.'
+    )
+
+  } finally {
+
+    generandoLink.value = false
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| COPIAR LINK
+|--------------------------------------------------------------------------
+*/
+
+const copiarLink = async () => {
+
+  if (!linkOrden.value) {
+    return
+  }
+
+  copiandoLink.value = true
+
+  try {
+
+    await navigator.clipboard.writeText(
+        linkOrden.value
+    )
+
+    setTimeout(() => {
+
+      dialogLink.value = false
+
+      copiandoLink.value = false
+
+    }, 600)
+
+  } catch (error) {
+
+    console.error(
+        'No se pudo copiar el link:',
+        error
+    )
+
+    copiandoLink.value = false
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| CERRAR DIALOG LINK
+|--------------------------------------------------------------------------
+*/
+
+const cerrarDialogLink = () => {
+
+  dialogLink.value = false
+
+  setTimeout(() => {
+
+    linkOrden.value = ''
+
+  }, 200)
 }
 </script>
 
 <template>
+
+  <!-- =========================================================
+       MODAL PRINCIPAL
+  ========================================================== -->
 
   <v-dialog
       v-model="dialog"
@@ -278,9 +672,9 @@ const verDocumento = () => {
         class="modal-card"
     >
 
-      <!-- =========================================================
+      <!-- =======================================================
            HEADER
-      ========================================================== -->
+      ======================================================== -->
 
       <v-card-title class="modal-header">
 
@@ -309,15 +703,15 @@ const verDocumento = () => {
 
       <v-divider />
 
-      <!-- =========================================================
-           CONTENT
-      ========================================================== -->
+      <!-- =======================================================
+           CONTENIDO
+      ======================================================== -->
 
       <v-card-text class="modal-content">
 
-        <!-- =======================================================
-             ESTADO
-        ======================================================== -->
+        <!-- =====================================================
+             ENTREGA DEL DELIVERY
+        ====================================================== -->
 
         <div class="status-box">
 
@@ -348,9 +742,9 @@ const verDocumento = () => {
 
         </div>
 
-        <!-- =======================================================
-             RECEPCIÓN CLIENTE
-        ======================================================== -->
+        <!-- =====================================================
+             RECEPCIÓN DEL CLIENTE
+        ====================================================== -->
 
         <div
             class="recepcion-box"
@@ -363,8 +757,8 @@ const verDocumento = () => {
           <v-icon
               :icon="
                 clienteFirmo
-                  ? 'mdi-check-circle'
-                  : 'mdi-file-clock-outline'
+                    ? 'mdi-check-circle'
+                    : 'mdi-file-clock-outline'
               "
               size="28"
           />
@@ -376,7 +770,7 @@ const verDocumento = () => {
               {{
                 clienteFirmo
                     ? 'Recepción del cliente confirmada'
-                    : 'Pendiente de documento del cliente'
+                    : 'Pendiente de recepción del cliente'
               }}
 
             </div>
@@ -386,6 +780,7 @@ const verDocumento = () => {
               <template v-if="clienteFirmo">
 
                 El cliente confirmó la recepción el
+
                 <strong>
                   {{
                     formatearFecha(
@@ -394,13 +789,22 @@ const verDocumento = () => {
                   }}
                 </strong>.
 
+                <template v-if="esDigital">
+                  La recepción fue realizada digitalmente.
+                </template>
+
+                <template v-else>
+                  La recepción fue registrada mediante
+                  documento físico.
+                </template>
+
               </template>
 
               <template v-else>
 
                 El delivery ya realizó la entrega,
-                pero todavía no se ha registrado
-                el documento firmado por el cliente.
+                pero todavía falta registrar la
+                conformidad del cliente.
 
               </template>
 
@@ -410,9 +814,9 @@ const verDocumento = () => {
 
         </div>
 
-        <!-- =======================================================
-             INFORMACIÓN
-        ======================================================== -->
+        <!-- =====================================================
+             INFORMACIÓN DE LA ENTREGA
+        ====================================================== -->
 
         <div class="section">
 
@@ -421,6 +825,8 @@ const verDocumento = () => {
           </div>
 
           <div class="info-grid">
+
+            <!-- SUCURSAL -->
 
             <div class="info-item">
 
@@ -437,6 +843,8 @@ const verDocumento = () => {
 
             </div>
 
+            <!-- CLIENTE -->
+
             <div class="info-item">
 
               <div class="info-label">
@@ -449,6 +857,8 @@ const verDocumento = () => {
 
             </div>
 
+            <!-- DELIVERY -->
+
             <div class="info-item">
 
               <div class="info-label">
@@ -460,6 +870,8 @@ const verDocumento = () => {
               </div>
 
             </div>
+
+            <!-- FECHA -->
 
             <div class="info-item">
 
@@ -480,9 +892,9 @@ const verDocumento = () => {
 
         </div>
 
-        <!-- =======================================================
+        <!-- =====================================================
              SEGUIMIENTO
-        ======================================================== -->
+        ====================================================== -->
 
         <div class="section">
 
@@ -491,6 +903,8 @@ const verDocumento = () => {
           </div>
 
           <div class="timeline">
+
+            <!-- ASIGNADA -->
 
             <div class="timeline-item">
 
@@ -517,6 +931,8 @@ const verDocumento = () => {
 
             </div>
 
+            <!-- EN RUTA -->
+
             <div class="timeline-item">
 
               <v-icon
@@ -541,6 +957,8 @@ const verDocumento = () => {
               </div>
 
             </div>
+
+            <!-- DESTINO -->
 
             <div class="timeline-item">
 
@@ -567,6 +985,8 @@ const verDocumento = () => {
 
             </div>
 
+            <!-- ENTREGA -->
+
             <div class="timeline-item">
 
               <v-icon
@@ -592,13 +1012,43 @@ const verDocumento = () => {
 
             </div>
 
+            <!-- RECEPCIÓN CLIENTE -->
+
+            <div
+                v-if="clienteFirmo"
+                class="timeline-item"
+            >
+
+              <v-icon
+                  icon="mdi-account-check-outline"
+                  size="20"
+              />
+
+              <div>
+
+                <div class="timeline-label">
+                  Recepción confirmada por cliente
+                </div>
+
+                <div class="timeline-value">
+                  {{
+                    formatearFecha(
+                        orden.entregada_at
+                    )
+                  }}
+                </div>
+
+              </div>
+
+            </div>
+
           </div>
 
         </div>
 
-        <!-- =======================================================
+        <!-- =====================================================
              DIRECCIÓN
-        ======================================================== -->
+        ====================================================== -->
 
         <div class="section">
 
@@ -627,9 +1077,9 @@ const verDocumento = () => {
 
         </div>
 
-        <!-- =======================================================
+        <!-- =====================================================
              ARTÍCULOS
-        ======================================================== -->
+        ====================================================== -->
 
         <div class="section">
 
@@ -677,12 +1127,15 @@ const verDocumento = () => {
                           ?.serie_fabricante
                       "
                   >
+
                     · Serie:
+
                     {{
                       detalle
                           .remision_articulo
                           .serie_fabricante
                     }}
+
                   </template>
 
                 </div>
@@ -706,9 +1159,9 @@ const verDocumento = () => {
 
         </div>
 
-        <!-- =======================================================
-             COMENTARIOS DELIVERY
-        ======================================================== -->
+        <!-- =====================================================
+             OBSERVACIÓN DELIVERY
+        ====================================================== -->
 
         <div class="section">
 
@@ -725,9 +1178,9 @@ const verDocumento = () => {
 
         </div>
 
-        <!-- =======================================================
+        <!-- =====================================================
              DOCUMENTO DE RECEPCIÓN
-        ======================================================== -->
+        ====================================================== -->
 
         <div class="section">
 
@@ -735,7 +1188,10 @@ const verDocumento = () => {
             Documento de recepción
           </div>
 
-          <!-- PENDIENTE -->
+          <!-- ===================================================
+               CASO 1:
+               DELIVERY ENTREGÓ PERO CLIENTE NO HA CONFIRMADO
+          ==================================================== -->
 
           <div
               v-if="!clienteFirmo"
@@ -743,33 +1199,122 @@ const verDocumento = () => {
           >
 
             <v-icon
-                icon="mdi-file-document-plus-outline"
+                icon="mdi-file-clock-outline"
                 size="34"
             />
 
             <div class="document-title">
-              Documento pendiente
+              Recepción del cliente pendiente
             </div>
 
             <div class="document-text">
-              Si el cliente firmó una hoja física,
-              sube aquí el documento cuando el
-              delivery regrese a la sucursal.
+
+              La entrega ya fue realizada por el delivery,
+              pero todavía falta registrar la conformidad
+              del cliente.
+
+              Puedes enviar el enlace para que realice
+              la recepción digital o imprimir la orden
+              para que sea firmada físicamente.
+
             </div>
 
-            <v-btn
-                color="primary"
-                variant="flat"
-                prepend-icon="mdi-upload"
-                class="mt-4"
-                @click="subirDocumento"
+            <div
+                class="d-flex flex-wrap justify-center ga-2 mt-4"
             >
-              Subir documento firmado
-            </v-btn>
+
+              <!-- IMPRIMIR -->
+
+              <v-btn
+                  color="primary"
+                  variant="outlined"
+                  prepend-icon="mdi-printer-outline"
+                  :loading="imprimiendoOrden"
+                  @click="imprimirOrden"
+              >
+                Imprimir orden
+              </v-btn>
+
+              <!-- COMPARTIR -->
+
+              <v-btn
+                  color="primary"
+                  variant="flat"
+                  prepend-icon="mdi-share-variant-outline"
+                  :loading="generandoLink"
+                  @click="solicitarLink"
+              >
+                Compartir link
+              </v-btn>
+
+              <!-- SUBIR DOCUMENTO -->
+
+              <v-btn
+                  color="primary"
+                  variant="tonal"
+                  prepend-icon="mdi-upload"
+                  @click="subirDocumento"
+              >
+                Subir orden firmada
+              </v-btn>
+
+            </div>
 
           </div>
 
-          <!-- DOCUMENTO REGISTRADO -->
+          <!-- ===================================================
+               CASO 2:
+               RECEPCIÓN DIGITAL
+          ==================================================== -->
+
+          <div
+              v-else-if="esDigital"
+              class="document-complete"
+          >
+
+            <v-icon
+                icon="mdi-file-sign"
+                size="34"
+            />
+
+            <div class="document-title">
+              Recepción digital confirmada
+            </div>
+
+            <div class="document-text">
+
+              El cliente completó la recepción
+              digitalmente.
+
+              La orden contiene las verificaciones
+              realizadas a los artículos, los datos
+              de la persona que recibió y su firma
+              digital.
+
+            </div>
+
+            <div
+                class="d-flex flex-wrap justify-center ga-2 mt-4"
+            >
+
+              <v-btn
+                  color="primary"
+                  variant="outlined"
+                  prepend-icon="mdi-file-document-outline"
+                  :loading="imprimiendoOrden"
+                  @click="verOrdenEntrega"
+              >
+                Orden de entrega
+              </v-btn>
+
+            </div>
+
+          </div>
+
+          <!-- ===================================================
+               CASO 3:
+               DOCUMENTO FÍSICO / ESCANEADO
+          ==================================================== -->
 
           <div
               v-else
@@ -782,24 +1327,45 @@ const verDocumento = () => {
             />
 
             <div class="document-title">
-              Documento de recepción registrado
+              Documento físico registrado
             </div>
 
             <div class="document-text">
-              La recepción del cliente ya fue
-              confirmada.
+
+              La recepción del cliente fue registrada
+              mediante una orden firmada físicamente.
+
             </div>
 
-            <v-btn
-                v-if="tieneDocumento"
-                color="primary"
-                variant="outlined"
-                prepend-icon="mdi-file-eye-outline"
-                class="mt-4"
-                @click="verDocumento"
+            <div
+                class="d-flex flex-wrap justify-center ga-2 mt-4"
             >
-              Ver documento
-            </v-btn>
+
+              <!-- DOCUMENTO ESCANEADO -->
+
+              <v-btn
+                  v-if="tieneDocumento"
+                  color="primary"
+                  variant="flat"
+                  prepend-icon="mdi-file-eye-outline"
+                  @click="verDocumento"
+              >
+                Ver documento escaneado
+              </v-btn>
+
+              <!-- PDF DEL SISTEMA -->
+
+              <v-btn
+                  color="primary"
+                  variant="flat"
+                  prepend-icon="mdi-file-pdf-box"
+                  :loading="imprimiendoOrden"
+                  @click="imprimirOrden"
+              >
+                Ver orden de entrega
+              </v-btn>
+
+            </div>
 
           </div>
 
@@ -809,19 +1375,106 @@ const verDocumento = () => {
 
       <v-divider />
 
-      <!-- =========================================================
+      <!-- =======================================================
            FOOTER
-      ========================================================== -->
+      ======================================================== -->
 
       <v-card-actions class="modal-footer">
-
-        <v-spacer />
 
         <v-btn
             variant="text"
             @click="cerrar"
         >
           Cerrar
+        </v-btn>
+
+        <v-spacer />
+
+        <v-btn
+            color="primary"
+            variant="outlined"
+            prepend-icon="mdi-file-document-outline"
+            :loading="imprimiendoOrden"
+            @click="verOrdenEntrega"
+        >
+          Orden de entrega
+        </v-btn>
+
+      </v-card-actions>
+
+    </v-card>
+
+  </v-dialog>
+
+  <!-- =========================================================
+       MODAL LINK DE RECEPCIÓN
+  ========================================================== -->
+
+  <v-dialog
+      v-model="dialogLink"
+      max-width="600"
+  >
+
+    <v-card>
+
+      <v-card-title>
+        Link de recepción
+      </v-card-title>
+
+      <v-divider />
+
+      <v-card-text>
+
+        <div class="text-body-2 mb-4">
+
+          Comparte este enlace con el cliente
+          para que pueda revisar los artículos,
+          confirmar la recepción y realizar
+          su firma digital.
+
+        </div>
+
+        <v-text-field
+            :model-value="linkOrden"
+            label="Enlace"
+            variant="outlined"
+            readonly
+            hide-details
+        />
+
+      </v-card-text>
+
+      <v-divider />
+
+      <v-card-actions class="link-footer">
+
+        <v-btn
+            variant="text"
+            @click="cerrarDialogLink"
+        >
+          Cerrar
+        </v-btn>
+
+        <v-spacer />
+
+        <v-btn
+            color="primary"
+            variant="flat"
+            prepend-icon="mdi-content-copy"
+            :loading="copiandoLink"
+            :disabled="
+              !linkOrden ||
+              copiandoLink
+            "
+            @click="copiarLink"
+        >
+
+          {{
+            copiandoLink
+                ? 'Copiando...'
+                : 'Copiar link'
+          }}
+
         </v-btn>
 
       </v-card-actions>
@@ -1100,3 +1753,5 @@ const verDocumento = () => {
 }
 
 </style>
+
+```
