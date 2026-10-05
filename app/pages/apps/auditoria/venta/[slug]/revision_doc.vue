@@ -1,3 +1,4 @@
+```
 <template>
   <div class="revision-page">
 
@@ -538,6 +539,134 @@
       </section>
 
       <!-- ================================================== -->
+      <!-- ORDEN DE ENTREGA -->
+      <!-- ================================================== -->
+
+      <section
+          v-if="ordenEntrega"
+          class="section-card"
+      >
+        <div class="section-header">
+          <div>
+            <div class="eyebrow">LOGÍSTICA</div>
+            <h2>Orden de entrega</h2>
+            <p>Seguimiento y documento de recepción de la entrega.</p>
+          </div>
+
+          <v-chip
+              :color="colorEstadoOrden"
+              variant="tonal"
+              size="small"
+          >
+            {{ textoEstadoOrden }}
+          </v-chip>
+        </div>
+
+        <div class="delivery-summary">
+          <div class="delivery-main">
+            <div class="delivery-icon">
+              <v-icon size="30">mdi-truck-delivery-outline</v-icon>
+            </div>
+
+            <div class="delivery-info">
+              <div class="delivery-code">
+                {{ ordenEntrega.cod || 'Orden de entrega' }}
+              </div>
+
+              <div class="delivery-meta">
+                <span v-if="ordenEntrega.delivery?.nombre">
+                  <v-icon size="14">mdi-account-outline</v-icon>
+                  {{ ordenEntrega.delivery.nombre }}
+                  {{ ordenEntrega.delivery.apellidos || '' }}
+                </span>
+
+                <span v-if="ordenEntrega.fecha_programada">
+                  <v-icon size="14">mdi-calendar-outline</v-icon>
+                  Programada: {{ fechaOrden(ordenEntrega.fecha_programada) }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="delivery-status-grid">
+            <div
+                class="delivery-status"
+                :class="{ 'delivery-status-ok': ordenEntrega.entregado_at }"
+            >
+              <v-icon
+                  size="21"
+                  :color="ordenEntrega.entregado_at ? 'success' : undefined"
+              >
+                {{ ordenEntrega.entregado_at ? 'mdi-check-circle' : 'mdi-circle-outline' }}
+              </v-icon>
+
+              <div>
+                <span>Entrega del delivery</span>
+                <strong>{{ ordenEntrega.entregado_at ? 'Entregada' : 'Pendiente' }}</strong>
+                <small v-if="ordenEntrega.entregado_at">
+                  {{ fechaOrden(ordenEntrega.entregado_at) }}
+                </small>
+              </div>
+            </div>
+
+            <div
+                class="delivery-status"
+                :class="{ 'delivery-status-ok': ordenEntrega.entregada_at }"
+            >
+              <v-icon
+                  size="21"
+                  :color="ordenEntrega.entregada_at ? 'success' : undefined"
+              >
+                {{ ordenEntrega.entregada_at ? 'mdi-file-sign' : 'mdi-file-clock-outline' }}
+              </v-icon>
+
+              <div>
+                <span>Recepción del cliente</span>
+                <strong>{{ ordenEntrega.entregada_at ? 'Confirmada' : 'Pendiente' }}</strong>
+                <small v-if="ordenEntrega.entregada_at">
+                  {{ fechaOrden(ordenEntrega.entregada_at) }}
+                </small>
+              </div>
+            </div>
+          </div>
+
+          <div class="delivery-document">
+            <div class="document-icon">
+              <v-icon size="24">
+                {{ ordenEntrega.es_digital ? 'mdi-file-sign' : 'mdi-file-document-outline' }}
+              </v-icon>
+            </div>
+
+            <div class="document-info">
+              <div class="document-title">Documento de recepción</div>
+              <div class="document-detail">{{ detalleDocumentoOrden }}</div>
+            </div>
+
+            <v-chip
+                :color="documentoOrdenDisponible ? 'success' : 'warning'"
+                variant="tonal"
+                size="x-small"
+            >
+              {{ documentoOrdenDisponible ? 'Disponible' : 'Pendiente' }}
+            </v-chip>
+
+            <v-btn
+                v-if="documentoOrdenDisponible"
+                color="primary"
+                variant="tonal"
+                size="small"
+                class="text-none"
+                prepend-icon="mdi-open-in-new"
+                :loading="abriendoOrdenEntrega"
+                @click="abrirOrdenEntrega"
+            >
+              Ver orden
+            </v-btn>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================== -->
       <!-- DOCUMENTOS VENTA -->
       <!-- ================================================== -->
 
@@ -732,6 +861,44 @@
 
       </section>
 
+      <!-- ================================================== -->
+      <!-- TERMINAR AUDITORÍA -->
+      <!-- ================================================== -->
+
+      <section class="finish-audit-card">
+
+        <div class="finish-audit-info">
+
+          <div class="finish-audit-icon">
+            <v-icon size="25">
+              mdi-check-decagram-outline
+            </v-icon>
+          </div>
+
+          <div>
+            <div class="finish-audit-title">
+              Finalizar revisión
+            </div>
+
+            <div class="finish-audit-text">
+              Al terminar, la venta quedará marcada como revisada por Auditoría.
+            </div>
+          </div>
+
+        </div>
+
+        <v-btn
+            color="success"
+            variant="flat"
+            class="text-none"
+            prepend-icon="mdi-check-circle-outline"
+            @click="abrirTerminarAuditoria"
+        >
+          Terminar auditoría
+        </v-btn>
+
+      </section>
+
     </template>
 
     <!-- ================================================== -->
@@ -854,6 +1021,90 @@
           </div>
 
         </div>
+
+      </v-card>
+    </v-dialog>
+
+    <v-dialog
+        v-model="modalTerminarAuditoria"
+        max-width="560"
+        persistent
+    >
+      <v-card rounded="xl">
+
+        <v-card-title class="pa-5 pb-2">
+          <div class="d-flex align-center ga-3">
+
+            <div class="finish-dialog-icon">
+              <v-icon color="success">
+                mdi-check-decagram-outline
+              </v-icon>
+            </div>
+
+            <div>
+              <div class="text-subtitle-1 font-weight-bold">
+                Terminar auditoría
+              </div>
+
+              <div class="text-caption text-medium-emphasis">
+                {{ data?.venta.cod }}
+              </div>
+            </div>
+
+          </div>
+        </v-card-title>
+
+        <v-card-text class="pa-5 pt-3">
+
+          <v-alert
+              type="info"
+              variant="tonal"
+              density="compact"
+              class="mb-4"
+          >
+            La venta quedará marcada como revisada por Auditoría.
+          </v-alert>
+
+          <v-textarea
+              v-model="comentarioAuditoria"
+              label="Comentario de auditoría"
+              placeholder="Escribe un comentario sobre la revisión realizada..."
+              variant="outlined"
+              rows="4"
+              auto-grow
+              counter="5000"
+              maxlength="5000"
+              :disabled="guardandoAuditoria"
+          />
+
+        </v-card-text>
+
+        <v-card-actions class="px-5 pb-5 pt-0">
+
+          <v-spacer />
+
+          <v-btn
+              variant="text"
+              class="text-none"
+              :disabled="guardandoAuditoria"
+              @click="modalTerminarAuditoria = false"
+          >
+            Cancelar
+          </v-btn>
+
+          <v-btn
+              color="success"
+              variant="flat"
+              class="text-none"
+              prepend-icon="mdi-check"
+              :loading="guardandoAuditoria"
+              :disabled="!comentarioAuditoria.trim()"
+              @click="terminarAuditoria"
+          >
+            Confirmar y terminar
+          </v-btn>
+
+        </v-card-actions>
 
       </v-card>
     </v-dialog>
@@ -1135,6 +1386,74 @@ const facturasVenta = computed<any[]>(() => {
 
 /*
 |--------------------------------------------------------------------------
+| ORDEN DE ENTREGA
+|--------------------------------------------------------------------------
+*/
+
+const ordenEntrega = computed<any | null>(() => {
+  return (data.value as any)?.orden_entrega ?? null
+})
+
+const abriendoOrdenEntrega = ref(false)
+
+const documentoOrdenDisponible = computed(() => {
+  const orden = ordenEntrega.value
+  if (!orden) return false
+  if (orden.es_digital) return !!orden.entregada_at
+  return !!orden.file_save
+})
+
+const detalleDocumentoOrden = computed(() => {
+  const orden = ordenEntrega.value
+  if (!orden) return 'No existe una orden de entrega.'
+
+  if (orden.es_digital) {
+    if (orden.entregada_at) return 'Orden recibida y firmada digitalmente por el cliente.'
+    if (orden.entregado_at) return 'Entrega realizada. Pendiente de firma del cliente.'
+    return 'Orden configurada para recepción digital.'
+  }
+
+  if (orden.file_save) return 'Documento físico firmado y cargado al sistema.'
+  if (orden.entregado_at) return 'Entrega realizada. Pendiente de cargar el documento firmado.'
+  return 'Orden configurada para recepción física.'
+})
+
+const textoEstadoOrden = computed(() => {
+  const orden = ordenEntrega.value
+  if (!orden) return 'Sin orden'
+  if (orden.entregada_at) return 'Recepción confirmada'
+  if (orden.entregado_at) return 'Entregada'
+  if (orden.llegada_destino_at) return 'En destino'
+  if (orden.en_ruta_at) return 'En ruta'
+  if (orden.asignado_ruta_at) return 'Asignada'
+  return 'Pendiente'
+})
+
+const colorEstadoOrden = computed(() => {
+  const orden = ordenEntrega.value
+  if (!orden) return 'grey'
+  if (orden.entregada_at || orden.entregado_at) return 'success'
+  if (orden.en_ruta_at) return 'primary'
+  return 'warning'
+})
+
+function fechaOrden(fecha?: string | null): string {
+  if (!fecha) return '—'
+
+  const valor = new Date(fecha)
+  if (Number.isNaN(valor.getTime())) return fecha
+
+  return new Intl.DateTimeFormat('es-HN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(valor)
+}
+
+/*
+|--------------------------------------------------------------------------
 | ARTÍCULOS
 |--------------------------------------------------------------------------
 */
@@ -1359,6 +1678,247 @@ async function abrirFactura(factura: any) {
 }
 
 
+async function abrirOrdenEntrega() {
+
+  const orden = ordenEntrega.value
+
+  if (!orden) {
+    useUI.notify(
+        'No se encontró la orden de entrega.',
+        'warning'
+    )
+    return
+  }
+
+  abriendoOrdenEntrega.value = true
+
+  /*
+  |--------------------------------------------------------------------------
+  | PREPARAR VISOR
+  |--------------------------------------------------------------------------
+  */
+
+  documentoSeleccionado.value = {
+    id: orden.id,
+    nombre: `Orden de entrega ${orden.cod || ''}`,
+    detalle: 'Documento de recepción de la orden de entrega.',
+    tipo: 'orden_entrega',
+    url: 'orden_entrega.pdf',
+    disponible: true
+  } as DocumentoAuditoria
+
+  modalDocumento.value = true
+  cargandoDocumento.value = true
+  errorDocumento.value = ''
+
+  /*
+  |--------------------------------------------------------------------------
+  | LIMPIAR BLOB ANTERIOR
+  |--------------------------------------------------------------------------
+  */
+
+  if (
+      urlDocumento.value &&
+      urlDocumento.value.startsWith('blob:')
+  ) {
+    URL.revokeObjectURL(
+        urlDocumento.value
+    )
+  }
+
+  urlDocumento.value = ''
+
+  try {
+
+    /*
+    |--------------------------------------------------------------------------
+    | RECEPCIÓN DIGITAL
+    |--------------------------------------------------------------------------
+    |
+    | La orden digital no utiliza file_save.
+    |
+    | Se genera el PDF dinámicamente mediante DocumentosV2Controller.
+    |
+    */
+
+    if (orden.es_digital) {
+
+      if (!orden.cod) {
+        throw new Error(
+            'La orden de entrega no tiene código.'
+        )
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | SOLICITAR TOKEN
+      |--------------------------------------------------------------------------
+      */
+
+      const token =
+          await useUI.solicitarTokenDocumento()
+
+      if (!token) {
+
+        modalDocumento.value = false
+
+        return
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | OBTENER URL FIRMADA DEL PDF
+      |--------------------------------------------------------------------------
+      */
+
+      // @ts-ignore
+      const { data: respuesta } =
+          await $api.get(
+              `documentos/v2/url/orden_entrega/${encodeURIComponent(
+                  orden.cod
+              )}`,
+              {
+                params: {
+                  token
+                }
+              }
+          )
+
+      const urlFirmada =
+          respuesta?.data?.url ??
+          respuesta?.url ??
+          ''
+
+      if (!urlFirmada) {
+        throw new Error(
+            'No fue posible obtener la URL de la orden de entrega.'
+        )
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | DESCARGAR PDF
+      |--------------------------------------------------------------------------
+      |
+      | Utilizamos $api igual que en el módulo de logística.
+      |
+      */
+
+      const response =
+          await $api.get(
+              urlFirmada,
+              {
+                responseType: 'blob'
+              }
+          )
+
+      /*
+      |--------------------------------------------------------------------------
+      | CREAR BLOB LOCAL
+      |--------------------------------------------------------------------------
+      */
+
+      const blob =
+          new Blob(
+              [response.data],
+              {
+                type: 'application/pdf'
+              }
+          )
+
+      urlDocumento.value =
+          URL.createObjectURL(blob)
+
+      return
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | RECEPCIÓN FÍSICA
+    |--------------------------------------------------------------------------
+    |
+    | En una recepción física file_save contiene el documento
+    | firmado que fue escaneado y guardado en S3.
+    |
+    */
+
+    if (!orden.file_save) {
+      throw new Error(
+          'Todavía no se ha cargado el documento físico firmado.'
+      )
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | OBTENER URL PRIVADA S3
+    |--------------------------------------------------------------------------
+    */
+
+    const respuesta =
+        await useUI.leerDocumentoS3(
+            orden.file_save
+        )
+
+    let url = ''
+
+    if (
+        typeof respuesta === 'string'
+    ) {
+
+      url = respuesta
+
+    } else if (
+        respuesta &&
+        typeof respuesta === 'object'
+    ) {
+
+      const res: any = respuesta
+
+      url =
+          res.url ??
+          res.data?.url ??
+          res.data ??
+          ''
+    }
+
+    if (
+        typeof url !== 'string' ||
+        !url.trim()
+    ) {
+      throw new Error(
+          'No fue posible obtener la URL del documento físico.'
+      )
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | MOSTRAR DOCUMENTO FÍSICO
+    |--------------------------------------------------------------------------
+    */
+
+    urlDocumento.value =
+        url.trim()
+
+  } catch (error: any) {
+
+    console.error(
+        'Error abriendo orden de entrega:',
+        error
+    )
+
+    errorDocumento.value =
+        error?.response?.data?.message ??
+        error?.message ??
+        'No fue posible abrir la orden de entrega.'
+
+  } finally {
+
+    cargandoDocumento.value = false
+    abriendoOrdenEntrega.value = false
+  }
+}
+
+
 async function abrirDocumento(
     doc: DocumentoAuditoria
 ) {
@@ -1437,6 +1997,15 @@ async function abrirDocumento(
 }
 
 function limpiarVisor() {
+
+  if (
+      urlDocumento.value &&
+      urlDocumento.value.startsWith('blob:')
+  ) {
+    URL.revokeObjectURL(
+        urlDocumento.value
+    )
+  }
 
   documentoSeleccionado.value = null
   urlDocumento.value = ''
@@ -1517,6 +2086,89 @@ function volver() {
 onMounted(() => {
   cargar()
 })
+
+/*
+|--------------------------------------------------------------------------
+| TERMINAR AUDITORÍA
+|--------------------------------------------------------------------------
+*/
+
+const modalTerminarAuditoria = ref(false)
+const comentarioAuditoria = ref('')
+const guardandoAuditoria = ref(false)
+
+function abrirTerminarAuditoria() {
+
+  comentarioAuditoria.value =
+      observacionGeneral.value?.trim() || ''
+
+  modalTerminarAuditoria.value = true
+}
+
+async function terminarAuditoria() {
+
+  const comentario =
+      comentarioAuditoria.value.trim()
+
+  if (!comentario) {
+
+    useUI.notify(
+        'Debes escribir un comentario antes de terminar la auditoría.',
+        'warning'
+    )
+
+    return
+  }
+
+  guardandoAuditoria.value = true
+
+  try {
+
+    const { data: respuesta } =
+        await $api.post(
+            `auditoria/ventas/${encodeURIComponent(slug.value)}/terminar`,
+            {
+              comentario
+            }
+        )
+
+    useUI.notify(
+        respuesta?.message ||
+        'Auditoría terminada correctamente.',
+        'success'
+    )
+
+    modalTerminarAuditoria.value = false
+
+    /*
+    |--------------------------------------------------------------------------
+    | REGRESAR A PENDIENTES
+    |--------------------------------------------------------------------------
+    */
+
+    await router.push(
+        '/apps/auditoria/venta/pendiente_revision'
+    )
+
+  } catch (error: any) {
+
+    console.error(
+        'Error terminando auditoría:',
+        error
+    )
+
+    useUI.notify(
+        error?.response?.data?.message ||
+        error?.message ||
+        'No fue posible terminar la auditoría.',
+        'error'
+    )
+
+  } finally {
+
+    guardandoAuditoria.value = false
+  }
+}
 
 </script>
 
@@ -1979,6 +2631,84 @@ onMounted(() => {
 
 /*
 |--------------------------------------------------------------------------
+| ORDEN DE ENTREGA
+|--------------------------------------------------------------------------
+*/
+
+.delivery-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.delivery-main {
+  min-height: 78px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid rgba(0, 0, 0, .08);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.delivery-icon {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  color: rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), .08);
+}
+
+.delivery-info { flex: 1; min-width: 0; }
+.delivery-code { color: #34414b; font-size: 16px; font-weight: 900; }
+.delivery-meta { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 14px; color: #8d989f; font-size: 11px; }
+.delivery-meta span { display: inline-flex; align-items: center; gap: 5px; }
+
+.delivery-status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.delivery-status {
+  min-height: 78px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid rgba(0, 0, 0, .08);
+  border-radius: 16px;
+  color: #87939c;
+}
+
+.delivery-status-ok {
+  border-color: rgba(40, 180, 99, .18);
+  background: rgba(40, 180, 99, .025);
+}
+
+.delivery-status > div { display: flex; flex-direction: column; }
+.delivery-status span { color: #8d989f; font-size: 10px; }
+.delivery-status strong { margin-top: 2px; color: #37444e; font-size: 13px; font-weight: 900; }
+.delivery-status small { margin-top: 2px; color: #8d989f; font-size: 10px; }
+
+.delivery-document {
+  min-height: 82px;
+  padding: 13px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid rgba(0, 0, 0, .08);
+  border-radius: 16px;
+  background: #fff;
+}
+
+/*
+|--------------------------------------------------------------------------
 | AUDITORÍA
 |--------------------------------------------------------------------------
 */
@@ -2283,6 +3013,22 @@ onMounted(() => {
     height: 42px;
   }
 
+  .delivery-status-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .delivery-document {
+    flex-wrap: wrap;
+  }
+
+  .delivery-document .document-info {
+    min-width: calc(100% - 60px);
+  }
+
+  .delivery-document .v-btn {
+    width: 100%;
+  }
+
   .document-card {
     flex-wrap: wrap;
   }
@@ -2306,4 +3052,79 @@ onMounted(() => {
   }
 }
 
+/*
+|--------------------------------------------------------------------------
+| TERMINAR AUDITORÍA
+|--------------------------------------------------------------------------
+*/
+
+.finish-audit-card {
+  margin-top: 22px;
+  margin-bottom: 40px;
+  padding: 20px 22px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+
+  border: 1px solid rgba(40, 180, 99, .18);
+  border-radius: 20px;
+
+  background: rgba(40, 180, 99, .035);
+}
+
+.finish-audit-info {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.finish-audit-icon,
+.finish-dialog-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  color: rgb(var(--v-theme-success));
+  background: rgba(var(--v-theme-success), .10);
+}
+
+.finish-audit-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+}
+
+.finish-dialog-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+}
+
+.finish-audit-title {
+  color: #37444e;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.finish-audit-text {
+  margin-top: 3px;
+  color: #8d989f;
+  font-size: 11px;
+}
+
+@media (max-width: 600px) {
+
+  .finish-audit-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .finish-audit-card .v-btn {
+    width: 100%;
+  }
+}
 </style>
+
+```
