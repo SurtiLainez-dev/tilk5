@@ -428,6 +428,7 @@
             <div class="plans-content">
               <CarritoPlanesArticulo
                   :item="itemSeleccionado"
+                  :aplica-sin-prima="limiteCreditoActual?.aplica_sin_prima ?? 0"
                   @seleccionar-plan="registrarPlanArticulo"
               />
             </div>

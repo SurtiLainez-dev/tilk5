@@ -82,6 +82,42 @@
       Define la prima, el plazo y la frecuencia de pago.
     </div>
 
+    <!-- ============================================================
+         SIN PRIMA
+         SOLO SE MUESTRA SI EL CLIENTE TIENE PERMISO
+    ============================================================ -->
+
+    <v-alert
+        v-if="puedeAplicarSinPrima"
+        type="success"
+        variant="tonal"
+        density="comfortable"
+        rounded="lg"
+        class="mt-4 mb-4"
+    >
+      <div
+          class="d-flex align-center justify-space-between flex-wrap ga-3"
+      >
+        <div>
+          <div class="font-weight-bold">
+            Cliente elegible para solicitar sin prima
+          </div>
+
+          <div class="text-caption mt-1">
+            Activa esta opción para calcular el financiamiento con prima L 0.00.
+          </div>
+        </div>
+
+        <v-switch
+            v-model="form.sin_prima"
+            color="success"
+            label="Sin prima"
+            hide-details
+            density="compact"
+        />
+      </div>
+    </v-alert>
+
     <v-row class="mt-2" dense>
 
       <!-- PRIMA -->
@@ -97,6 +133,7 @@
             prefix="L"
             variant="outlined"
             density="comfortable"
+            :disabled="form.sin_prima"
             :error-messages="errors.prima_cliente"
             persistent-hint
             :hint="hintPrima"
@@ -208,6 +245,19 @@
 
           <strong>
             L {{ money(form.prima_cliente) }}
+          </strong>
+        </div>
+
+        <div
+            v-if="form.sin_prima"
+            class="payment-side-row"
+        >
+          <span>
+            Modalidad
+          </span>
+
+          <strong>
+            SIN PRIMA
           </strong>
         </div>
 
@@ -342,6 +392,7 @@ import {
 const props = defineProps<{
   item: any
   plan: any
+  aplicaSinPrima?: boolean | number
 }>()
 
 const emit = defineEmits<{
@@ -390,6 +441,7 @@ const periodos = [
 */
 
 const form = reactive({
+  sin_prima: false,
   prima_cliente: 0,
   plazo_meses: 1,
   periodo_pago: 'MENSUAL',
@@ -447,11 +499,26 @@ const tasaInteresAnual = computed(() => {
 
 /*
 |--------------------------------------------------------------------------
+| CLIENTE PUEDE SOLICITAR SIN PRIMA
+|--------------------------------------------------------------------------
+*/
+
+const puedeAplicarSinPrima = computed(() => {
+
+  return (
+      props.aplicaSinPrima === true
+      ||
+      Number(
+          props.aplicaSinPrima
+          ?? 0
+      ) === 1
+  )
+})
+
+/*
+|--------------------------------------------------------------------------
 | PLAZO MÁXIMO
 |--------------------------------------------------------------------------
-|
-| Ahora permitimos desde 1 mes.
-|
 */
 
 const plazoMaximo = computed(() => {
@@ -471,10 +538,6 @@ const plazoMaximo = computed(() => {
 |--------------------------------------------------------------------------
 | PLAZOS DISPONIBLES
 |--------------------------------------------------------------------------
-|
-| Antes comenzaba en 2.
-| Ahora comienza en 1.
-|
 */
 
 const plazosDisponibles = computed(() => {
@@ -533,13 +596,6 @@ const tipoTasa =
 |--------------------------------------------------------------------------
 | SALDO A FINANCIAR
 |--------------------------------------------------------------------------
-|
-| Precio final - prima del cliente.
-|
-| Ejemplo:
-|
-| 4,490.01 - 999.93 = 3,490.08
-|
 */
 
 const saldoFinanciar = computed(() => {
@@ -561,12 +617,6 @@ const saldoFinanciar = computed(() => {
 |--------------------------------------------------------------------------
 | FINANCIAMIENTO BASE
 |--------------------------------------------------------------------------
-|
-| El financiamiento SIEMPRE se calcula como mensual.
-|
-| SEMANAL y QUINCENAL únicamente distribuyen
-| la cuota mensual.
-|
 */
 
 const resultadoFinanciamiento =
@@ -622,16 +672,6 @@ const cuotaMensualBase = computed(() => {
 |--------------------------------------------------------------------------
 | FACTOR DE FRECUENCIA
 |--------------------------------------------------------------------------
-|
-| MENSUAL:
-| cuota mensual / 1
-|
-| QUINCENAL:
-| cuota mensual / 2
-|
-| SEMANAL:
-| cuota mensual / 4
-|
 */
 
 const factorPeriodo = computed(() => {
@@ -709,18 +749,6 @@ const cantidadCuotas = computed(() => {
 |--------------------------------------------------------------------------
 | CUOTA POR PERIODO
 |--------------------------------------------------------------------------
-|
-| NO recalculamos el financiamiento.
-|
-| Mensual:
-| cuota mensual
-|
-| Quincenal:
-| cuota mensual / 2
-|
-| Semanal:
-| cuota mensual / 4
-|
 */
 
 const cuotaPeriodo = computed(() => {
@@ -757,26 +785,6 @@ const interesTotal = computed(() => {
 |--------------------------------------------------------------------------
 | TOTAL DEL FINANCIAMIENTO
 |--------------------------------------------------------------------------
-|
-| MUY IMPORTANTE:
-|
-| El helper calcularCuota() YA devuelve el total correspondiente
-| al plan seleccionado.
-|
-| NO multiplicamos por cantidad del carrito.
-|
-| Antes:
-|
-| totalCreditoUnidad * cantidad
-|
-| Eso provocaba:
-|
-| 9,701.76 * 2 = 19,403.52
-|
-| Ahora:
-|
-| totalCredito = totalAPagar
-|
 */
 
 const totalCreditoUnidad = computed(() => {
@@ -844,6 +852,14 @@ const interesPorCuota = computed(() => {
 const hintPrima = computed(() => {
 
   if (
+      form.sin_prima
+      &&
+      puedeAplicarSinPrima.value
+  ) {
+    return 'El cliente está solicitando financiamiento sin prima.'
+  }
+
+  if (
       cuotaMensualBase.value <= 0
   ) {
     return 'Debe ser igual o mayor a la cuota mensual.'
@@ -907,6 +923,8 @@ watch(
     () => props.plan,
     () => {
 
+      form.sin_prima = false
+
       form.prima_cliente =
           primaSugerida.value
 
@@ -922,6 +940,85 @@ watch(
     },
     {
       immediate: true,
+    }
+)
+
+/*
+|--------------------------------------------------------------------------
+| CONTROLAR PERMISO SIN PRIMA
+|--------------------------------------------------------------------------
+*/
+
+watch(
+    () => props.aplicaSinPrima,
+    () => {
+
+      if (
+          !puedeAplicarSinPrima.value
+      ) {
+
+        form.sin_prima = false
+
+        form.prima_cliente =
+            primaSugerida.value
+      }
+
+      limpiarErrores()
+    }
+)
+
+/*
+|--------------------------------------------------------------------------
+| ACTIVAR / DESACTIVAR SIN PRIMA
+|--------------------------------------------------------------------------
+*/
+
+watch(
+    () => form.sin_prima,
+    (sinPrima) => {
+
+      /*
+       * Seguridad adicional.
+       *
+       * Si por cualquier motivo intentan activar
+       * el switch sin tener permiso, lo regresamos.
+       */
+      if (
+          sinPrima
+          &&
+          !puedeAplicarSinPrima.value
+      ) {
+
+        form.sin_prima = false
+
+        form.prima_cliente =
+            primaSugerida.value
+
+        return
+      }
+
+      /*
+       * SIN PRIMA
+       */
+      if (
+          sinPrima
+      ) {
+
+        form.prima_cliente = 0
+      }
+
+      /*
+       * REGRESA A PRIMA NORMAL
+       */
+      else {
+
+        form.prima_cliente =
+            primaSugerida.value
+      }
+
+      limpiarErrores()
+
+      validar()
     }
 )
 
@@ -949,9 +1046,6 @@ watch(
 |--------------------------------------------------------------------------
 | CAMBIO PLAZO
 |--------------------------------------------------------------------------
-|
-| Mínimo permitido: 1 mes.
-|
 */
 
 function alCambiarPlazo(
@@ -1013,30 +1107,52 @@ function alCambiarPlazo(
 
 function normalizarCampos() {
 
-  const prima =
-      Number(
-          form.prima_cliente
-          || 0
-      )
-
+  /*
+   * Si está en modalidad SIN PRIMA,
+   * la prima siempre debe permanecer en cero.
+   */
   if (
-      prima < 0
+      form.sin_prima
+      &&
+      puedeAplicarSinPrima.value
   ) {
 
-    form.prima_cliente =
-        0
-  }
+    if (
+        Number(
+            form.prima_cliente
+            || 0
+        ) !== 0
+    ) {
+      form.prima_cliente = 0
+    }
 
-  if (
-      prima >=
-      precioFinal.value
-  ) {
+  } else {
 
-    form.prima_cliente =
-        Math.max(
-            precioFinal.value - 1,
-            0
+    const prima =
+        Number(
+            form.prima_cliente
+            || 0
         )
+
+    if (
+        prima < 0
+    ) {
+
+      form.prima_cliente =
+          0
+    }
+
+    if (
+        prima >=
+        precioFinal.value
+    ) {
+
+      form.prima_cliente =
+          Math.max(
+              precioFinal.value - 1,
+              0
+          )
+    }
   }
 
   const plazo =
@@ -1054,9 +1170,6 @@ function normalizarCampos() {
         plazoMaximo.value
   }
 
-  /*
-   * Ahora mínimo = 1.
-   */
   if (
       plazo < 1
   ) {
@@ -1100,13 +1213,6 @@ function seleccionarDatos() {
                 ?.codigo_sistema
             ?? null,
 
-        /*
-         * Se conserva cantidad para el carrito.
-         *
-         * IMPORTANTE:
-         * cantidad NO se utiliza para multiplicar
-         * totalCredito.
-         */
         cantidad:
         cantidad.value,
 
@@ -1115,6 +1221,22 @@ function seleccionarDatos() {
 
         id_plan:
         props.plan.id,
+
+        /*
+         * Permiso que viene del límite de crédito.
+         */
+        aplica_sin_prima:
+            puedeAplicarSinPrima.value
+                ? 1
+                : 0,
+
+        /*
+         * Decisión tomada para ESTE plan.
+         */
+        sin_prima:
+            form.sin_prima
+                ? 1
+                : 0,
 
         prima_sugerida:
         primaSugerida.value,
@@ -1128,9 +1250,6 @@ function seleccionarDatos() {
         saldo_financiar:
         saldoFinanciar.value,
 
-        /*
-         * Ahora fallback = 1.
-         */
         plazo_meses:
             Number(
                 form.plazo_meses
@@ -1149,11 +1268,6 @@ function seleccionarDatos() {
         cantidad_cuotas:
         cantidadCuotas.value,
 
-        /*
-         * Se mantiene "cuota"
-         * porque tu sistema ya utiliza
-         * este campo.
-         */
         cuota:
         cuotaPeriodo.value,
 
@@ -1163,10 +1277,6 @@ function seleccionarDatos() {
         tasa_interes_anual:
         tasaInteresAnual.value,
 
-        /*
-         * Ya NO está multiplicado
-         * por cantidad.
-         */
         total_credito:
         totalCredito.value,
 
@@ -1227,15 +1337,56 @@ function validar(
           || 0
       )
 
-  /*
-   * Siempre validamos la prima contra
-   * la cuota mensual base.
-   */
   const cuotaBase =
       Number(
           cuotaMensualBase.value
           || 0
       )
+
+  /*
+   * VALIDAR AUTORIZACIÓN SIN PRIMA
+   */
+
+  if (
+      form.sin_prima
+      &&
+      !puedeAplicarSinPrima.value
+  ) {
+
+    if (
+        updateErrors
+    ) {
+
+      errors.prima_cliente =
+          'El cliente no está autorizado para solicitar financiamiento sin prima.'
+    }
+
+    ok = false
+  }
+
+  /*
+   * SI SELECCIONÓ SIN PRIMA,
+   * LA PRIMA DEBE SER EXACTAMENTE 0.
+   */
+
+  if (
+      form.sin_prima
+      &&
+      puedeAplicarSinPrima.value
+      &&
+      prima !== 0
+  ) {
+
+    if (
+        updateErrors
+    ) {
+
+      errors.prima_cliente =
+          'La prima debe ser L 0.00 para una solicitud sin prima.'
+    }
+
+    ok = false
+  }
 
   /*
    * PLAZO OBLIGATORIO
@@ -1278,9 +1429,7 @@ function validar(
   }
 
   /*
-   * MÍNIMO:
-   *
-   * Ahora permitimos 1 mes.
+   * MÍNIMO
    */
 
   if (
@@ -1350,48 +1499,65 @@ function validar(
   }
 
   /*
-   * PRIMA SUGERIDA
+   * ================================================================
+   * VALIDACIONES DE PRIMA
+   *
+   * IMPORTANTE:
+   *
+   * Estas reglas NO aplican cuando el cliente
+   * está autorizado y seleccionó SIN PRIMA.
+   * ================================================================
    */
 
   if (
-      prima <
-      primaSugerida.value
+      !form.sin_prima
   ) {
 
-    if (
-        updateErrors
-    ) {
-
-      errors.prima_cliente =
-          `La prima no puede ser menor a la prima sugerida de L ${money(
-              primaSugerida.value
-          )}.`
-    }
-
-    ok = false
-  }
-
-  /*
-   * PRIMA >= CUOTA MENSUAL BASE
-   */
-
-  if (
-      cuotaBase > 0
-      &&
-      prima < cuotaBase
-  ) {
+    /*
+     * PRIMA SUGERIDA
+     */
 
     if (
-        updateErrors
+        prima <
+        primaSugerida.value
     ) {
 
-      errors.prima_cliente =
-          `La prima debe ser igual o mayor a la cuota mensual base de L ${money(
-              cuotaBase
-          )}.`
+      if (
+          updateErrors
+      ) {
+
+        errors.prima_cliente =
+            `La prima no puede ser menor a la prima sugerida de L ${money(
+                primaSugerida.value
+            )}.`
+      }
+
+      ok = false
     }
 
-    ok = false
+    /*
+     * PRIMA >= CUOTA MENSUAL BASE
+     */
+
+    if (
+        cuotaBase > 0
+        &&
+        prima < cuotaBase
+    ) {
+
+      if (
+          updateErrors
+      ) {
+
+        errors.prima_cliente =
+            `La prima debe ser igual o mayor a la cuota mensual base de L ${money(
+                cuotaBase
+            )}.`
+      }
+
+      ok = false
+    }
+
   }
 
   /*
@@ -1468,60 +1634,24 @@ function money(
   )
 }
 
-function moneyPercent(
-    value: any
-) {
-
-  return Number(
-      value || 0
-  ).toLocaleString(
-      'es-HN',
-      {
-        minimumFractionDigits:
-            0,
-
-        maximumFractionDigits:
-            2,
-      }
-  )
-}
-
 </script>
 
 <style scoped>
-
-/*
-|--------------------------------------------------------------------------
-| CONTENEDOR
-|--------------------------------------------------------------------------
-*/
-
 .plan-form {
   width: 100%;
-  min-width: 0;
-  padding: 20px;
-  padding-bottom: 90px;
-
-  background:
-      rgb(
-          var(--v-theme-surface)
-      );
+  padding: 4px 0 8px;
 }
 
-/*
-|--------------------------------------------------------------------------
-| HEADER
-|--------------------------------------------------------------------------
-*/
+/* ============================================================
+   ENCABEZADO
+============================================================ */
 
 .plan-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-
   gap: 16px;
-
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 .plan-head-main {
@@ -1529,89 +1659,46 @@ function moneyPercent(
 }
 
 .plan-kicker {
-  font-size: 11px;
+  margin-bottom: 4px;
+  font-size: 0.78rem;
   font-weight: 700;
-
+  color: rgb(var(--v-theme-primary));
   text-transform: uppercase;
-
-  letter-spacing: .06em;
-
-  color:
-      rgba(
-          var(--v-theme-on-surface),
-          .46
-      );
+  letter-spacing: 0.06em;
 }
 
 .plan-title {
-  margin:
-      3px
-      0
-      0;
-
-  font-size: 24px;
-
-  line-height: 1.2;
-
-  font-weight: 900;
-
-  color:
-      rgb(
-          var(--v-theme-on-surface)
-      );
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.25;
+  font-weight: 800;
+  color: rgb(var(--v-theme-on-surface));
 }
 
 .plan-articulo {
-  margin-top: 6px;
-
-  font-size: 14px;
-
-  color:
-      rgba(
-          var(--v-theme-on-surface),
-          .55
-      );
+  margin-top: 5px;
+  font-size: 0.9rem;
+  color: rgba(var(--v-theme-on-surface), 0.68);
 }
 
-/*
-|--------------------------------------------------------------------------
-| FACTS
-|--------------------------------------------------------------------------
-*/
+/* ============================================================
+   DATOS DEL PLAN
+============================================================ */
 
 .plan-facts {
   display: flex;
   align-items: stretch;
-
-  width: 100%;
-
-  padding:
-      14px
-      0;
-
-  border-top:
-      1px solid
-      rgba(
-          var(--v-border-color),
-          var(--v-border-opacity)
-      );
-
-  border-bottom:
-      1px solid
-      rgba(
-          var(--v-border-color),
-          var(--v-border-opacity)
-      );
+  gap: 0;
+  padding: 16px 18px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 14px;
+  background: rgba(var(--v-theme-surface-variant), 0.28);
 }
 
 .fact-item {
   flex: 1;
-
   min-width: 0;
-
-  padding:
-      0
-      15px;
+  padding: 0 18px;
 }
 
 .fact-item:first-child {
@@ -1624,250 +1711,137 @@ function moneyPercent(
 
 .fact-item span {
   display: block;
-
-  font-size: 11px;
-
-  color:
-      rgba(
-          var(--v-theme-on-surface),
-          .5
-      );
+  margin-bottom: 4px;
+  font-size: 0.76rem;
+  color: rgba(var(--v-theme-on-surface), 0.6);
 }
 
 .fact-item strong {
   display: block;
-
-  margin-top: 4px;
-
-  font-size: 16px;
-
-  font-weight: 900;
-
-  overflow-wrap: anywhere;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: rgb(var(--v-theme-on-surface));
 }
 
 .fact-divider {
   width: 1px;
-
-  background:
-      rgba(
-          var(--v-border-color),
-          var(--v-border-opacity)
-      );
+  flex: 0 0 1px;
+  background: rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
-/*
-|--------------------------------------------------------------------------
-| TITULOS
-|--------------------------------------------------------------------------
-*/
+/* ============================================================
+   SECCIÓN CONFIGURACIÓN
+============================================================ */
 
 .section-title {
-  font-size: 16px;
-  font-weight: 900;
+  font-size: 1rem;
+  font-weight: 700;
+  color: rgb(var(--v-theme-on-surface));
 }
 
 .section-subtitle {
   margin-top: 3px;
-
-  font-size: 12px;
-
-  color:
-      rgba(
-          var(--v-theme-on-surface),
-          .5
-      );
+  font-size: 0.84rem;
+  color: rgba(var(--v-theme-on-surface), 0.62);
 }
 
-/*
-|--------------------------------------------------------------------------
-| VALIDACIÓN
-|--------------------------------------------------------------------------
-*/
-
-.validation-alert {
-  margin-top: 2px;
-}
-
-/*
-|--------------------------------------------------------------------------
-| PAYMENT SUMMARY
-|--------------------------------------------------------------------------
-*/
+/* ============================================================
+   RESUMEN DE CUOTA
+============================================================ */
 
 .payment-summary {
   display: grid;
-
-  grid-template-columns:
-      minmax(
-          0,
-          1.15fr
-      )
-      minmax(
-          0,
-          .85fr
-      );
-
-  gap: 24px;
-
-  margin-top: 10px;
-
-  padding:
-      20px
-      0;
-
-  border-top:
-      1px solid
-      rgba(
-          var(--v-border-color),
-          var(--v-border-opacity)
-      );
-
-  border-bottom:
-      1px solid
-      rgba(
-          var(--v-border-color),
-          var(--v-border-opacity)
-      );
+  grid-template-columns: minmax(230px, 0.9fr) minmax(320px, 1.1fr);
+  gap: 0;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 16px;
+  background: rgb(var(--v-theme-surface));
 }
 
 .payment-main {
   display: flex;
   flex-direction: column;
-
   justify-content: center;
-
-  min-width: 0;
+  padding: 22px 24px;
+  background: rgba(var(--v-theme-primary), 0.07);
+  border-right: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .payment-label {
-  font-size: 12px;
-
-  font-weight: 700;
-
-  color:
-      rgba(
-          var(--v-theme-primary),
-          .9
-      );
+  margin-bottom: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.65);
 }
 
 .payment-amount {
-  margin-top: 3px;
-
-  font-size: clamp(
-      30px,
-      5vw,
-      42px
-  );
-
-  line-height: 1.1;
-
-  font-weight: 900;
-
-  letter-spacing: -.02em;
-
-  color:
-      rgb(
-          var(--v-theme-on-surface)
-      );
+  font-size: 1.8rem;
+  line-height: 1.15;
+  font-weight: 800;
+  color: rgb(var(--v-theme-primary));
 }
 
 .payment-caption {
   margin-top: 7px;
-
-  font-size: 12px;
-
-  color:
-      rgba(
-          var(--v-theme-on-surface),
-          .52
-      );
+  font-size: 0.82rem;
+  color: rgba(var(--v-theme-on-surface), 0.62);
 }
 
 .payment-side {
-  display: flex;
-  flex-direction: column;
-
-  justify-content: center;
-
-  gap: 9px;
-
-  min-width: 0;
+  padding: 13px 20px;
 }
 
 .payment-side-row {
   display: flex;
-
   align-items: center;
-
   justify-content: space-between;
-
-  gap: 15px;
-
-  padding-bottom: 8px;
-
-  border-bottom:
-      1px dashed
-      rgba(
-          var(--v-border-color),
-          var(--v-border-opacity)
-      );
+  gap: 16px;
+  min-height: 38px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(var(--v-border-color), 0.09);
 }
 
 .payment-side-row:last-child {
-  padding-bottom: 0;
-
   border-bottom: 0;
 }
 
 .payment-side-row span {
-  font-size: 11px;
-
-  color:
-      rgba(
-          var(--v-theme-on-surface),
-          .5
-      );
+  font-size: 0.82rem;
+  color: rgba(var(--v-theme-on-surface), 0.62);
 }
 
 .payment-side-row strong {
   text-align: right;
-
-  font-size: 13px;
-
-  font-weight: 900;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: rgb(var(--v-theme-on-surface));
 }
 
-/*
-|--------------------------------------------------------------------------
-| DETALLE FINANCIERO
-|--------------------------------------------------------------------------
-*/
+/* ============================================================
+   DETALLE FINANCIERO
+============================================================ */
 
 .financial-detail {
-  margin-top: 20px;
+  margin-top: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 14px;
+  background: rgb(var(--v-theme-surface));
 }
 
 .detail-row {
   display: flex;
-
   align-items: center;
-
   justify-content: space-between;
+  gap: 24px;
+  padding: 15px 18px;
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
 
-  gap: 20px;
-
-  padding:
-      13px
-      0;
-
-  border-bottom:
-      1px solid
-      rgba(
-          var(--v-border-color),
-          var(--v-border-opacity)
-      );
+.detail-row:last-child {
+  border-bottom: 0;
 }
 
 .detail-row > div {
@@ -1876,142 +1850,89 @@ function moneyPercent(
 
 .detail-row span {
   display: block;
-
-  font-size: 13px;
-
-  font-weight: 700;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: rgb(var(--v-theme-on-surface));
 }
 
 .detail-row small {
   display: block;
-
   margin-top: 2px;
-
-  font-size: 10px;
-
-  color:
-      rgba(
-          var(--v-theme-on-surface),
-          .48
-      );
+  font-size: 0.75rem;
+  color: rgba(var(--v-theme-on-surface), 0.56);
 }
 
-.detail-row strong {
-  flex: 0 0 auto;
-
-  text-align: right;
-
-  font-size: 16px;
-
-  font-weight: 900;
+.detail-row > strong {
+  flex-shrink: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: rgb(var(--v-theme-on-surface));
 }
 
-.detail-row strong.total-value {
-  font-size: 19px;
-
-  color:
-      rgb(
-          var(--v-theme-primary)
-      );
+.detail-row .total-value {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: rgb(var(--v-theme-primary));
 }
 
-/*
-|--------------------------------------------------------------------------
-| COMENTARIO
-|--------------------------------------------------------------------------
-*/
+/* ============================================================
+   COMENTARIO DEL PLAN
+============================================================ */
 
 .comentario-card {
-  padding: 16px;
-
-  border:
-      1px solid
-      rgba(
-          var(--v-border-color),
-          var(--v-border-opacity)
-      );
-
-  border-radius: 12px;
-
-  background:
-      rgba(
-          var(--v-theme-surface-variant),
-          .08
-      );
+  padding: 16px 18px;
+  border: 1px solid rgba(var(--v-theme-info), 0.2);
+  border-radius: 14px;
+  background: rgba(var(--v-theme-info), 0.06);
 }
 
 .comentario-title {
   display: flex;
-
   align-items: center;
-
-  gap: 7px;
-
-  margin-bottom: 12px;
-
-  font-size: 14px;
-
-  font-weight: 900;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: rgb(var(--v-theme-info));
 }
 
 .comentario-html {
-  font-size: 12px;
-
-  line-height: 1.65;
-
-  color:
-      rgba(
-          var(--v-theme-on-surface),
-          .75
-      );
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: rgba(var(--v-theme-on-surface), 0.76);
 }
 
 .comentario-html :deep(p) {
-  margin-bottom: 8px;
+  margin: 0 0 8px;
+}
+
+.comentario-html :deep(p:last-child) {
+  margin-bottom: 0;
 }
 
 .comentario-html :deep(ul),
 .comentario-html :deep(ol) {
-  padding-left: 22px;
-
-  margin-bottom: 10px;
+  margin: 6px 0;
+  padding-left: 20px;
 }
 
-.comentario-html :deep(li) {
-  margin-bottom: 4px;
+/* ============================================================
+   VALIDACIÓN
+============================================================ */
+
+.validation-alert {
+  margin-top: 4px;
 }
 
-/*
-|--------------------------------------------------------------------------
-| TABLET / LAPTOP
-|--------------------------------------------------------------------------
-*/
+/* ============================================================
+   RESPONSIVE
+============================================================ */
 
-@media (
-min-width: 601px
-) and (
-max-width: 1024px
-) {
-
-  .plan-form {
-    padding: 18px;
-
-    padding-bottom: 80px;
-  }
-
+@media (max-width: 959px) {
   .plan-facts {
     display: grid;
-
-    grid-template-columns:
-        repeat(
-            2,
-            minmax(
-                0,
-                1fr
-            )
-        );
-
-    gap: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
   }
 
   .fact-item {
@@ -2020,122 +1941,61 @@ max-width: 1024px
 
   .fact-divider {
     display: none;
-  }
-}
-
-/*
-|--------------------------------------------------------------------------
-| MOBILE
-|--------------------------------------------------------------------------
-*/
-
-@media (
-max-width: 600px
-) {
-
-  .plan-form {
-    padding: 15px;
-
-    padding-bottom: 70px;
-  }
-
-  .plan-head {
-    gap: 10px;
-  }
-
-  .plan-title {
-    font-size: 20px;
-  }
-
-  .plan-articulo {
-    font-size: 12px;
-  }
-
-  .plan-facts {
-    display: grid;
-
-    grid-template-columns:
-        repeat(
-            2,
-            minmax(
-                0,
-                1fr
-            )
-        );
-
-    gap:
-        14px
-        18px;
-  }
-
-  .fact-item {
-    padding: 0;
-  }
-
-  .fact-divider {
-    display: none;
-  }
-
-  .fact-item strong {
-    font-size: 14px;
   }
 
   .payment-summary {
     grid-template-columns: 1fr;
-
-    gap: 18px;
-
-    padding:
-        17px
-        0;
   }
 
-  .payment-amount {
-    font-size: 32px;
-  }
-
-  .payment-side {
-    gap: 7px;
-  }
-
-  .detail-row {
-    gap: 12px;
-  }
-
-  .detail-row span {
-    font-size: 12px;
-  }
-
-  .detail-row strong {
-    font-size: 14px;
-  }
-
-  .detail-row strong.total-value {
-    font-size: 16px;
+  .payment-main {
+    border-right: 0;
+    border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   }
 }
 
-/*
-|--------------------------------------------------------------------------
-| MOBILE PEQUEÑO
-|--------------------------------------------------------------------------
-*/
+@media (max-width: 599px) {
+  .plan-form {
+    padding-bottom: 4px;
+  }
 
-@media (
-max-width: 390px
-) {
-
-  .plan-head {
-    flex-direction: column;
+  .plan-title {
+    font-size: 1.15rem;
   }
 
   .plan-facts {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
+    padding: 14px;
+  }
+
+  .fact-item {
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  }
+
+  .fact-item:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .payment-main {
+    padding: 18px;
+  }
+
+  .payment-amount {
+    font-size: 1.55rem;
+  }
+
+  .payment-side {
+    padding: 10px 16px;
   }
 
   .payment-side-row {
     align-items: flex-start;
   }
-}
 
+  .detail-row {
+    align-items: flex-start;
+    padding: 14px 16px;
+  }
+}
 </style>

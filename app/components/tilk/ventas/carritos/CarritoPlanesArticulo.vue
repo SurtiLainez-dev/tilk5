@@ -143,6 +143,7 @@
             v-else-if="esCreditoInteresSimple"
             :item="item"
             :plan="planSeleccionado"
+            :aplica-sin-prima="props.aplicaSinPrima ?? 0"
             @seleccionar="confirmarPlan"
         />
 
@@ -166,6 +167,7 @@ import PlanCreditoInteresSimple from '~/components/tilk/ventas/carritos/PlanCred
 
 const props = defineProps<{
   item: any
+  aplicaSinPrima?: boolean | number
 }>()
 
 const emit = defineEmits<{

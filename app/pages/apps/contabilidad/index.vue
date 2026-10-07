@@ -1,5 +1,5 @@
 <template>
-  <section class="tilk-home" >
+  <section class="tilk-home">
     <div class="home-header">
       <div>
         <p class="home-kicker">Contabilidad</p>
@@ -11,7 +11,8 @@
     </div>
 
     <v-row dense>
-      <v-col cols="12" sm="6" md="4" lg="3">
+      <!-- AJUSTES -->
+      <v-col cols="12" sm="6" md="4" lg="4">
         <v-card class="module-card" elevation="0">
           <div class="module-content" @click="toggleMenu('ajustes')">
             <div class="module-icon">
@@ -20,11 +21,11 @@
 
             <div class="module-text">
               <h3>Ajuste de Cuentas</h3>
-              <p>Gestiones con ajustes de cuentas</p>
+              <p>Gestiones contable de cuentas</p>
             </div>
 
             <v-icon class="arrow-icon">
-              {{ openMenu === 'sjustes' ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
+              {{ openMenu === 'ajustes' ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
             </v-icon>
           </div>
 
@@ -37,10 +38,10 @@
 
               <button @click="goTo('/apps/contabilidad/cuentas/ajustes')">
                 <v-icon>mdi-timer-sand</v-icon>
-                <span>mdi-file-document-multiple-outline</span>
+                <span>Ajustes</span>
               </button>
 
-              <button >
+              <button>
                 <v-icon>mdi-file-search-outline</v-icon>
                 <span>Busqueda Profunda</span>
               </button>
@@ -49,7 +50,8 @@
         </v-card>
       </v-col>
 
-      <v-col cols="12" sm="6" md="4" lg="3">
+      <!-- ANTICIPOS -->
+      <v-col cols="12" sm="6" md="4" lg="4">
         <v-card class="module-card" elevation="0">
           <div class="module-content" @click="toggleMenu('anticipos')">
             <div class="module-icon">
@@ -80,7 +82,7 @@
 
               <button @click="goTo('/apps/contabilidad/anticipos/')">
                 <v-icon>mdi-calendar-clock</v-icon>
-                <span>Anticipos del {{ano}}</span>
+                <span>Anticipos del {{ ano }}</span>
               </button>
 
               <button @click="goTo('/apps/contabilidad/anticipos/busqueda')">
@@ -92,82 +94,88 @@
         </v-card>
       </v-col>
 
-      <v-col cols="12" sm="6" md="4" lg="3">
+      <!-- INVENTARIO -->
+      <v-col cols="12" sm="6" md="4" lg="4">
         <v-card class="module-card" elevation="0">
-          <div class="module-content" @click="goTo('/apps/contabilidad/articulos/gestiones')">
+          <div class="module-content" @click="toggleMenu('inventario')">
             <div class="module-icon">
-              <v-icon size="32">mdi-cash-check</v-icon>
+              <v-icon size="32">mdi-warehouse</v-icon>
             </div>
 
             <div class="module-text">
               <h3>Inventario</h3>
               <p>Gestiones con el Inventario</p>
             </div>
+
+            <v-icon class="arrow-icon">
+              {{ openMenu === 'inventario' ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
+            </v-icon>
           </div>
+
+          <v-expand-transition>
+            <div v-if="openMenu === 'inventario'" class="submenu-list">
+              <button
+                  @click="openNewTab(
+                    '/apps/contabilidad/articulos/gestiones',
+                    'Inventario',
+                    'mdi-package-variant-closed'
+                  )"
+              >
+                <v-icon>mdi-package-variant-closed</v-icon>
+                <span>Inventario</span>
+              </button>
+
+              <button
+                  @click="openNewTab(
+                    '/apps/contabilidad/articulos/precio/lista_impresion',
+                    'Lista de Precios',
+                    'mdi-printer-outline'
+                  )"
+              >
+                <v-icon>mdi-printer-outline</v-icon>
+                <span>Imprimir Lista de Precio</span>
+              </button>
+            </div>
+          </v-expand-transition>
         </v-card>
       </v-col>
-
-<!--      &lt;!&ndash; SOLICITUDES &ndash;&gt;-->
-<!--      <v-col cols="12" sm="6" md="4" lg="3">-->
-<!--        <v-card class="module-card" elevation="0">-->
-<!--          <div class="module-content" @click="toggleMenu('solicitudes')">-->
-<!--            <div class="module-icon">-->
-<!--              <v-icon size="32">mdi-file-document-outline</v-icon>-->
-<!--            </div>-->
-
-<!--            <div class="module-text">-->
-<!--              <h3>Solicitudes</h3>-->
-<!--              <p>Carrito de compra</p>-->
-<!--            </div>-->
-
-<!--            <v-icon class="arrow-icon">-->
-<!--              {{ openMenu === 'solicitudes' ? 'mdi-chevron-up' : 'mdi-chevron-down' }}-->
-<!--            </v-icon>-->
-<!--          </div>-->
-
-<!--          <v-expand-transition>-->
-<!--            <div v-if="openMenu === 'solicitudes'" class="submenu-list">-->
-<!--              <button @click="goTo('/apps/tilk/solicitudes/mis-solicitudes')">-->
-<!--                <v-icon>mdi-clipboard-account</v-icon>-->
-<!--                <span>Mis solicitudes</span>-->
-<!--              </button>-->
-
-<!--              <button @click="goTo('/apps/tilk/solicitudes/sucursal')">-->
-<!--                <v-icon>mdi-store</v-icon>-->
-<!--                <span>Solicitudes de la sucursal</span>-->
-<!--              </button>-->
-
-<!--              <button @click="goTo('/apps/tilk/solicitudes/buscar-cliente')">-->
-<!--                <v-icon>mdi-account-search</v-icon>-->
-<!--                <span>Buscar solicitud por cliente</span>-->
-<!--              </button>-->
-
-<!--              <button @click="goTo('/apps/tilk/solicitudes/buscar-serie')">-->
-<!--                <v-icon>mdi-barcode-scan</v-icon>-->
-<!--                <span>Buscar solicitud por serie</span>-->
-<!--              </button>-->
-<!--            </div>-->
-<!--          </v-expand-transition>-->
-<!--        </v-card>-->
-<!--      </v-col>-->
     </v-row>
   </section>
 </template>
 
 <script setup lang="ts">
+import { useGoInOrNew } from '@/composables/useGoInOrNew'
+
 const router = useRouter()
+const { goInOrNew } = useGoInOrNew()
 
 const openMenu = ref<string | null>(null)
-const ano = computed(()=>{
-  let date = new Date();
-  return date.getFullYear()
+
+const ano = computed(() => {
+  return new Date().getFullYear()
 })
+
 function toggleMenu(menu: string) {
   openMenu.value = openMenu.value === menu ? null : menu
 }
 
 function goTo(path: string) {
   router.push(path)
+}
+
+const openNewTab = (
+    path: string,
+    title: string,
+    icon: string
+) => {
+  goInOrNew(new MouseEvent('click'), {
+    appKey: 'tilk',
+    path,
+    title,
+    icon,
+    forceNew: true,
+    focus: true,
+  })
 }
 </script>
 

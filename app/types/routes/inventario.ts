@@ -11,4 +11,5 @@ export const InventarioRoutes = {
         return `motocicleta/${chasis}`
     },
     inventario_precio_articulo_historial_id: (cod: string) => `/v2.0/inventario/precio/articulo/${cod}/historial`,
+    inveentario_planes_articulo:(cod:string) => `/v2.0/inventario/precio/articulo/${cod}/planes_activos`
 }

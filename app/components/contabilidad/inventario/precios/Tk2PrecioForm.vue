@@ -123,7 +123,6 @@ const emit = defineEmits<{
 }>()
 
 const activeSection = ref<'inicio' | 'contado' | 'planes' | 'historial' | 'proveedor'>('inicio')
-
 const menuItems = [
   {
     key: 'inicio',
@@ -156,12 +155,10 @@ const menuItems = [
     icon: 'mdi-file-document-outline',
   },
 ] as const
-
 function guardarContado(data: any) {
   emit('guardar', data)
   activeSection.value = 'inicio'
 }
-
 function guardarPlan(data: any) {
   emit('guardarPlan', data)
   activeSection.value = 'inicio'

@@ -61,6 +61,13 @@ export const useInventarioStore = defineStore("inventario",{
             // @ts-ignore
             const { data } = await $api.get(ruta)
             return data
+        },
+        async getPlanesArticulo(cod: string){
+            const { $api } = useNuxtApp()
+            const ruta = InventarioRoutes.inveentario_planes_articulo(cod)
+            // @ts-ignore
+            const { data } = await $api.get(ruta)
+            return data
         }
     }
 })
