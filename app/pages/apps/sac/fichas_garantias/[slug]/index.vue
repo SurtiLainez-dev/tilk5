@@ -668,6 +668,7 @@
               >
                 <GarantiaArchivos
                     :slug="slug"
+                    :archivos="archivos"
                     :editable="puedeModificar"
                     @actualizado="cargarDetalle"
                 />

@@ -1,4 +1,3 @@
-
 <template>
   <v-container class="portal-proveedor py-6 py-md-10">
     <div class="portal-encabezado mb-6">
@@ -180,86 +179,126 @@
 
       <!-- Nunca se renderiza si expediente es null -->
       <template v-else-if="expediente">
-        <!-- 1. DOCUMENTOS Y ARCHIVOS -->
-        <v-card rounded="xl" variant="outlined" class="mb-4">
+        <!-- 1. FOTOGRAFÍAS: GALERÍA HORIZONTAL -->
+        <v-card v-if="fotografias.length" rounded="xl" variant="outlined" class="mb-4">
           <v-card-title class="seccion-titulo">
-            <v-icon
-                icon="mdi-file-document-multiple-outline"
-                color="primary"
-                class="mr-2"
-            />
-            Documentos y archivos autorizados
+            <v-icon icon="mdi-image-multiple-outline" color="primary" class="mr-2" />
+            Fotografías ({{ fotografias.length }})
           </v-card-title>
-
           <v-card-text>
-            <v-alert
-                type="info"
-                variant="tonal"
-                density="compact"
-                class="mb-4"
-            >
-              Solamente se muestran los documentos, fotografías
-              y videos autorizados para compartir con el proveedor.
-            </v-alert>
-
-            <div
-                v-if="!documentos.length"
-                class="text-center py-8 text-medium-emphasis"
-            >
-              <v-icon
-                  icon="mdi-folder-open-outline"
-                  size="42"
-                  class="mb-2"
-              />
-              <div>No hay documentos públicos disponibles.</div>
-            </div>
-
-            <v-list v-else lines="two" class="lista-documentos">
-              <template
-                  v-for="(documento, index) in documentos"
-                  :key="documento.id ?? index"
+            <div class="galeria-fotos">
+              <button
+                  v-for="foto in fotografias"
+                  :key="foto.id"
+                  type="button"
+                  class="galeria-item"
+                  :disabled="!urlsFotografias[String(foto.id)]"
+                  :aria-label="'Ver ' + nombreDocumento(foto)"
+                  @click="verFotografia(foto)"
               >
-                <v-list-item>
-                  <template #prepend>
-                    <v-avatar
-                        color="primary"
-                        variant="tonal"
-                        rounded="lg"
-                    >
-                      <v-icon :icon="iconoDocumento(documento)" />
-                    </v-avatar>
-                  </template>
-
-                  <v-list-item-title class="font-weight-medium">
-                    {{ nombreDocumento(documento) }}
-                  </v-list-item-title>
-
-                  <v-list-item-subtitle>
-                    {{ descripcionDocumento(documento) }}
-                  </v-list-item-subtitle>
-
-                  <template #append>
-                    <v-btn
-                        color="primary"
-                        variant="tonal"
-                        size="small"
-                        prepend-icon="mdi-open-in-new"
-                        :loading="abriendoDocumento === String(documento.id)"
-                        @click="abrirDocumento(documento)"
-                    >
-                      Ver
-                    </v-btn>
-                  </template>
-                </v-list-item>
-
-                <v-divider
-                    v-if="index < documentos.length - 1"
+                <v-img
+                    v-if="urlsFotografias[String(foto.id)]"
+                    :src="urlsFotografias[String(foto.id)]"
+                    cover
+                    width="190"
+                    height="190"
+                    class="galeria-imagen"
                 />
-              </template>
+                <div v-else class="galeria-placeholder">
+                  <v-progress-circular v-if="cargandoFotos[String(foto.id)]" indeterminate size="24" color="primary" />
+                  <v-icon v-else icon="mdi-image-off-outline" size="28" color="grey" />
+                </div>
+                <div class="galeria-pie">{{ nombreDocumento(foto) }}</div>
+              </button>
+            </div>
+          </v-card-text>
+        </v-card>
+
+        <!-- 2. VIDEOS: LISTA -->
+        <v-card v-if="videos.length" rounded="xl" variant="outlined" class="mb-4">
+          <v-card-title class="seccion-titulo">
+            <v-icon icon="mdi-video-outline" color="primary" class="mr-2" />
+            Videos ({{ videos.length }})
+          </v-card-title>
+          <v-card-text>
+            <v-list lines="two" class="lista-documentos">
+              <v-list-item v-for="video in videos" :key="video.id">
+                <template #prepend><v-icon icon="mdi-file-video-outline" color="primary" size="30" class="mr-3" /></template>
+                <v-list-item-title>{{ nombreDocumento(video) }}</v-list-item-title>
+                <v-list-item-subtitle>{{ descripcionDocumento(video) }}</v-list-item-subtitle>
+                <template #append>
+                  <v-btn color="primary" variant="tonal" size="small"
+                         :loading="abriendoDocumento === String(video.id)"
+                         @click="abrirDocumento(video)">Ver</v-btn>
+                </template>
+              </v-list-item>
             </v-list>
           </v-card-text>
         </v-card>
 
+        <!-- 3. DOCUMENTOS: LISTA -->
+        <v-card v-if="otrosDocumentos.length" rounded="xl" variant="outlined" class="mb-4">
+          <v-card-title class="seccion-titulo">
+            <v-icon icon="mdi-file-document-multiple-outline" color="primary" class="mr-2" />
+            Documentos ({{ otrosDocumentos.length }})
+          </v-card-title>
+          <v-card-text>
+            <v-list lines="two" class="lista-documentos">
+              <v-list-item v-for="documento in otrosDocumentos" :key="documento.id">
+                <template #prepend><v-icon :icon="iconoDocumento(documento)" color="primary" size="30" class="mr-3" /></template>
+                <v-list-item-title>{{ nombreDocumento(documento) }}</v-list-item-title>
+                <v-list-item-subtitle>{{ descripcionDocumento(documento) }}</v-list-item-subtitle>
+                <template #append>
+                  <v-btn color="primary" variant="tonal" size="small"
+                         :loading="abriendoDocumento === String(documento.id)"
+                         @click="abrirDocumento(documento)">Ver</v-btn>
+                </template>
+              </v-list-item>
+            </v-list>
+          </v-card-text>
+        </v-card>
+
+        <v-dialog v-model="visorFoto" max-width="1100">
+          <v-card rounded="lg">
+            <v-toolbar density="compact">
+              <v-toolbar-title class="text-body-2">{{ nombreDocumento(fotoSeleccionada || {}) }}</v-toolbar-title>
+              <v-spacer />
+              <v-btn icon="mdi-close" variant="text" @click="visorFoto = false" />
+            </v-toolbar>
+            <v-img v-if="fotoSeleccionada" :src="urlsFotografias[String(fotoSeleccionada.id)]" contain max-height="80vh" />
+          </v-card>
+        </v-dialog>
+
+        <!-- FACTURAS: solo se muestra cuando existe al menos una -->
+        <v-card v-if="hayFacturas" rounded="xl" variant="outlined" class="mb-4">
+          <v-card-title class="seccion-titulo">
+            <v-icon icon="mdi-receipt-text-outline" color="primary" class="mr-2" />
+            Facturas
+          </v-card-title>
+          <v-card-text>
+            <v-list lines="two" class="lista-documentos">
+              <v-list-item v-if="facturas?.factura_proveedor?.tiene_archivo">
+                <template #prepend><v-icon icon="mdi-file-pdf-box" color="primary" size="30" class="mr-3" /></template>
+                <v-list-item-title>Factura del proveedor</v-list-item-title>
+                <v-list-item-subtitle>N.º {{ facturas.factura_proveedor.numero || facturas.factura_proveedor.codigo || 'Sin número' }}</v-list-item-subtitle>
+                <template #append>
+                  <v-btn color="primary" variant="tonal" size="small" prepend-icon="mdi-open-in-new"
+                         :loading="abriendoFactura === 'proveedor'" @click="abrirFacturaProveedor">Abrir</v-btn>
+                </template>
+              </v-list-item>
+              <v-divider v-if="facturas?.factura_proveedor?.tiene_archivo && facturas?.factura_compra?.disponible" />
+              <v-list-item v-if="facturas?.factura_compra?.disponible">
+                <template #prepend><v-icon icon="mdi-receipt-outline" color="primary" size="30" class="mr-3" /></template>
+                <v-list-item-title>Factura de compra</v-list-item-title>
+                <v-list-item-subtitle>N.º {{ facturas.factura_compra.contador || 'Sin número' }}</v-list-item-subtitle>
+                <template #append>
+                  <v-btn color="primary" variant="tonal" size="small" prepend-icon="mdi-open-in-new"
+                         :loading="abriendoFactura === 'compra'" @click="verFacturaCompra">Ver factura</v-btn>
+                </template>
+              </v-list-item>
+            </v-list>
+          </v-card-text>
+        </v-card>
         <!-- 2. PROVEEDOR Y CLIENTE -->
         <v-row>
           <v-col cols="12" md="6">
@@ -390,7 +429,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 definePageMeta({
   layout: false
@@ -451,6 +490,11 @@ interface ApiRespuesta<T> {
   data?: T
 }
 
+interface FacturasProveedor {
+  factura_proveedor?: { id: number; codigo?: string; numero?: string; fecha?: string; tiene_archivo?: boolean } | null
+  factura_compra?: { id: number; contador?: number | string; disponible?: boolean } | null
+}
+
 interface Verificacion {
   access_token?: string
   token?: string
@@ -484,6 +528,10 @@ const accessToken = ref('')
 const fechaAcceso = ref('')
 const expediente = ref<ExpedienteProveedor | null>(null)
 const abriendoDocumento = ref('')
+const facturas = ref<FacturasProveedor | null>(null)
+const abriendoFactura = ref<'proveedor' | 'compra' | ''>('')
+const hayFacturas = computed(() => Boolean(facturas.value?.factura_proveedor?.tiene_archivo || facturas.value?.factura_compra?.disponible))
+
 
 function normalizarPin(value: string) {
   pin.value = String(value || '')
@@ -599,6 +647,65 @@ const documentos = computed<DocumentoProveedor[]>(() => {
   return Array.isArray(archivos) ? archivos : []
 })
 
+const fotografias = computed(() => documentos.value.filter(doc => {
+  const tipo = `${doc.mime_type || ''} ${doc.tipo || ''}`.toLowerCase()
+  return tipo.includes('image/') || tipo.includes('imagen') || tipo.includes('foto')
+}))
+const videos = computed(() => documentos.value.filter(doc => {
+  const tipo = `${doc.mime_type || ''} ${doc.tipo || ''}`.toLowerCase()
+  return tipo.includes('video/') || tipo.includes('video')
+}))
+const otrosDocumentos = computed(() => documentos.value.filter(doc =>
+    !fotografias.value.includes(doc) && !videos.value.includes(doc)
+))
+
+const urlsFotografias = ref<Record<string, string>>({})
+const cargandoFotos = ref<Record<string, boolean>>({})
+const visorFoto = ref(false)
+const fotoSeleccionada = ref<DocumentoProveedor | null>(null)
+let versionGaleria = 0
+
+function verFotografia(foto: DocumentoProveedor) {
+  if (!urlsFotografias.value[String(foto.id)]) return
+  fotoSeleccionada.value = foto
+  visorFoto.value = true
+}
+
+// La API autoriza cada fotografía y devuelve una URL temporal de S3.
+// No usamos rutas privadas de S3 ni publicamos archivos privados.
+watch(fotografias, async (lista) => {
+  const version = ++versionGaleria
+  urlsFotografias.value = {}
+  cargandoFotos.value = {}
+  if (!accessToken.value) return
+
+  // Limitar solicitudes simultáneas para no saturar el servidor.
+  const pendientes = [...lista]
+  async function trabajador() {
+    while (pendientes.length && version === versionGaleria) {
+      const foto = pendientes.shift()!
+      if (foto.id === undefined || foto.id === null) continue
+      const id = String(foto.id)
+      cargandoFotos.value[id] = true
+      try {
+        const respuesta = await $fetch<ApiRespuesta<{ url?: string; signed_url?: string }>>(
+            `${baseEndpoint.value}/documentos/${encodeURIComponent(id)}`,
+            { method: 'GET', headers: headersAcceso(), credentials: 'omit' }
+        )
+        if (version === versionGaleria && respuesta.ok !== false) {
+          const url = respuesta.data?.url || respuesta.data?.signed_url
+          if (url && /^https?:\/\//i.test(url)) urlsFotografias.value[id] = url
+        }
+      } catch {
+        // El resto de la galería continúa si falla una fotografía.
+      } finally {
+        if (version === versionGaleria) cargandoFotos.value[id] = false
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(4, lista.length) }, () => trabajador()))
+}, { immediate: true })
+
 function nombreDocumento(doc: DocumentoProveedor): string {
   return (
       doc.nombre_original ||
@@ -690,6 +797,7 @@ async function verificarAcceso() {
     pin.value = ''
 
     await cargarExpediente()
+    await cargarFacturas()
 
     autorizado.value = true
   } catch (e: any) {
@@ -699,6 +807,71 @@ async function verificarAcceso() {
     error.value = mensajeError(e)
   } finally {
     verificando.value = false
+  }
+}
+
+function validarUrlTemporal(url: unknown): string {
+  if (typeof url !== 'string' || !url) throw new Error('El servidor no devolvió una URL válida.')
+  const destino = new URL(url)
+  if (!['https:', 'http:'].includes(destino.protocol)) throw new Error('La URL de la factura no es válida.')
+  return destino.href
+}
+
+async function cargarFacturas() {
+  facturas.value = null
+  if (!accessToken.value) return
+  try {
+    const respuesta = await $fetch<ApiRespuesta<FacturasProveedor>>(`${baseEndpoint.value}/facturas`, {
+      method: 'GET', headers: headersAcceso(), credentials: 'omit'
+    })
+    if (respuesta.ok === false) throw new Error(respuesta.message || 'No se pudieron consultar las facturas.')
+    facturas.value = respuesta.data || null
+  } catch (e: any) {
+    error.value = `No se pudieron cargar las facturas: ${mensajeError(e)}`
+  }
+}
+
+async function abrirFacturaProveedor() {
+  if (!accessToken.value || abriendoFactura.value) return
+  abriendoFactura.value = 'proveedor'
+  error.value = ''
+  const ventana = window.open('about:blank', '_blank')
+  try {
+    const respuesta = await $fetch<ApiRespuesta<{ url?: string }>>(`${baseEndpoint.value}/factura-proveedor`, {
+      method: 'GET', headers: headersAcceso(), credentials: 'omit'
+    })
+    if (respuesta.ok === false) throw new Error(respuesta.message || 'No se pudo obtener la factura.')
+    const url = validarUrlTemporal(respuesta.data?.url)
+    if (!ventana || ventana.closed) throw new Error('El navegador bloqueó la pestaña. Permite ventanas emergentes.')
+    ventana.opener = null
+    ventana.location.replace(url)
+  } catch (e: any) {
+    if (ventana && !ventana.closed) ventana.close()
+    error.value = mensajeError(e)
+  } finally {
+    abriendoFactura.value = ''
+  }
+}
+
+async function verFacturaCompra() {
+  if (!accessToken.value || abriendoFactura.value) return
+  abriendoFactura.value = 'compra'
+  error.value = ''
+  const ventana = window.open('about:blank', '_blank')
+  try {
+    const respuesta = await $fetch<ApiRespuesta<{ url?: string }>>(`${baseEndpoint.value}/factura-compra`, {
+      method: 'GET', headers: headersAcceso(), credentials: 'omit'
+    })
+    if (respuesta.ok === false) throw new Error(respuesta.message || 'No se pudo obtener la factura.')
+    const url = validarUrlTemporal(respuesta.data?.url)
+    if (!ventana || ventana.closed) throw new Error('El navegador bloqueó la pestaña. Permite ventanas emergentes.')
+    ventana.opener = null
+    ventana.location.replace(url)
+  } catch (e: any) {
+    if (ventana && !ventana.closed) ventana.close()
+    error.value = mensajeError(e)
+  } finally {
+    abriendoFactura.value = ''
   }
 }
 
@@ -820,6 +993,12 @@ async function cerrarSesion() {
   } catch {
     // Se elimina el acceso local incluso si falla la solicitud.
   } finally {
+    cerrarVisorFactura()
+    facturas.value = null
+    abriendoFactura.value = ''
+    ++versionGaleria
+    urlsFotografias.value = {}
+    visorFoto.value = false
     accessToken.value = ''
     fechaAcceso.value = ''
     expediente.value = null
@@ -902,6 +1081,44 @@ async function cerrarSesion() {
   border: 1px solid #e5ebf1;
   border-radius: 10px;
   overflow: hidden;
+}
+
+
+.galeria-fotos {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 4px 2px 12px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+.galeria-item {
+  flex: 0 0 190px;
+  width: 190px;
+  border: 1px solid #e5ebf1;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f6f8fb;
+  text-align: left;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+.galeria-item:disabled { cursor: default; }
+.galeria-imagen { border-radius: 10px 10px 0 0; }
+.galeria-placeholder {
+  height: 190px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.galeria-pie {
+  padding: 8px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 @media (max-width: 600px) {

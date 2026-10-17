@@ -12,7 +12,7 @@
 
     <v-row dense>
       <!-- PERFILES -->
-      <v-col cols="12" sm="6" md="4" lg="3">
+      <v-col cols="12" sm="6" md="4" lg="4">
         <v-card
             class="module-card"
             elevation="0"
@@ -30,7 +30,7 @@
           </div>
         </v-card>
       </v-col>
-      <v-col cols="12" sm="6" md="4" lg="3">
+      <v-col cols="12" sm="6" md="4" lg="4">
         <v-card
             class="module-card"
             elevation="0"
@@ -50,7 +50,7 @@
       </v-col>
 
       <!-- VENTAS -->
-      <v-col cols="12" sm="6" md="4" lg="3">
+      <v-col cols="12" sm="6" md="4" lg="4">
         <v-card class="module-card" elevation="0">
           <div class="module-content" @click="toggleMenu('ventas')">
             <div class="module-icon">
@@ -99,8 +99,8 @@
       </v-col>
 
       <!-- SOLICITUDES -->
-      <v-col cols="12" sm="6" md="4" lg="3">
-        <v-card class="module-card" elevation="0">
+      <v-col cols="12" sm="6" md="4" lg="4">
+        <v-card class="module-card" elevation="0" disabled>
           <div class="module-content" @click="toggleMenu('solicitudes')">
             <div class="module-icon">
               <v-icon size="32">mdi-file-document-outline</v-icon>
@@ -141,21 +141,101 @@
           </v-expand-transition>
         </v-card>
       </v-col>
+
+
+      <!-- GARANTÍAS -->
+      <v-col cols="12" sm="6" md="4" lg="4">
+        <v-card class="module-card" elevation="0">
+          <div class="module-content" @click="toggleMenu('garantias')">
+            <div class="module-icon">
+              <v-icon size="32">mdi-shield-check-outline</v-icon>
+            </div>
+            <div class="module-text">
+              <h3>Garantías</h3>
+              <p>Gestión de fichas de garantía</p>
+            </div>
+            <v-icon class="arrow-icon">
+              {{ openMenu === 'garantias' ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
+            </v-icon>
+          </div>
+          <v-expand-transition>
+            <div v-if="openMenu === 'garantias'" class="submenu-list">
+              <button @click="abrirGarantia('nueva')">
+                <v-icon>mdi-file-plus-outline</v-icon>
+                <span>Nueva ficha de garantía</span>
+              </button>
+              <button @click="abrirGarantia('listado')">
+                <v-icon>mdi-clipboard-list-outline</v-icon>
+                <span>Fichas de garantía</span>
+              </button>
+              <button @click="abrirGarantia('buscar')">
+                <v-icon>mdi-file-search-outline</v-icon>
+                <span>Buscar ficha de garantía</span>
+              </button>
+            </div>
+          </v-expand-transition>
+        </v-card>
+      </v-col>
     </v-row>
   </section>
 </template>
 
 <script setup lang="ts">
-const router = useRouter()
+import { ref } from "vue";
+import { useRouter } from "vue-router";
+import { useGoInOrNew } from "@/composables/useGoInOrNew";
 
-const openMenu = ref<string | null>(null)
+const router = useRouter();
+const { goInOrNew } = useGoInOrNew();
+
+const openMenu = ref<string | null>(null);
 
 function toggleMenu(menu: string) {
-  openMenu.value = openMenu.value === menu ? null : menu
+  openMenu.value = openMenu.value === menu ? null : menu;
 }
 
 function goTo(path: string) {
-  router.push(path)
+  router.push(path);
+}
+
+type GarantiaOpcion = "nueva" | "listado" | "buscar";
+
+const opcionesGarantia: Record<
+    GarantiaOpcion,
+    {
+      path: string;
+      title: string;
+      icon: string;
+    }
+> = {
+  nueva: {
+    path: "/apps/tilk/garantias/nueva_ficha",
+    title: "Nueva ficha de garantía",
+    icon: "mdi-file-plus-outline",
+  },
+  listado: {
+    path: "/apps/tilk/garantias",
+    title: "Fichas de garantía",
+    icon: "mdi-clipboard-list-outline",
+  },
+  buscar: {
+    path: "/apps/tilk/garantias/buscar",
+    title: "Buscar ficha de garantía",
+    icon: "mdi-file-search-outline",
+  },
+};
+
+function abrirGarantia(opcion: GarantiaOpcion) {
+  const config = opcionesGarantia[opcion];
+
+  goInOrNew(new MouseEvent("click"), {
+    appKey: "tilk",
+    path: config.path,
+    title: config.title,
+    icon: config.icon,
+    forceNew: true,
+    focus: true,
+  });
 }
 </script>
 

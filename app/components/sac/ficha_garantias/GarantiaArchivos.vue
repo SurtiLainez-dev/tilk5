@@ -1,3 +1,5 @@
+````
+```
 <template>
   <div class="garantia-archivos">
     <div class="ga-header">
@@ -32,12 +34,7 @@
 
     <v-alert v-if="errorVisibilidad" type="error" variant="tonal" density="compact" class="mb-2" closable @click:close="errorVisibilidad = ''">{{ errorVisibilidad }}</v-alert>
 
-    <div v-if="cargando" class="ga-empty">
-      <v-progress-circular indeterminate size="24" color="info" />
-      Cargando archivos...
-    </div>
-
-    <div v-else-if="!archivos.length" class="ga-empty">
+    <div v-if="!archivos.length" class="ga-empty">
       <v-icon icon="mdi-folder-open-outline" size="28" />
       No hay archivos adjuntos.
     </div>
@@ -70,7 +67,7 @@
               @click="verDocumento(archivo)"
           />
         </div>
-        <div class="ga-visibility">
+        <div v-if="!props.ocultarVisibilidad" class="ga-visibility">
           <div class="ga-visibility-label">
             <v-icon :icon="esPublico(archivo) ? 'mdi-earth' : 'mdi-lock-outline'" size="15" :color="esPublico(archivo) ? 'success' : 'grey'" />
             <span>{{ esPublico(archivo) ? 'Público' : 'Privado' }}</span>
@@ -339,7 +336,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, toRef } from 'vue'
+import { ref, toRef } from 'vue'
 import { FichaGarantiaService } from '@/services/sac/ficha_garantia.service'
 import {
   useGarantiaArchivos,
@@ -350,19 +347,25 @@ import {
 const props = withDefaults(
     defineProps<{
       slug: string
+      archivos?: ArchivoGarantia[]
       editable?: boolean
+      ocultarVisibilidad?: boolean
     }>(),
-    { editable: false }
+    {
+      editable: false,
+      archivos: () => [],
+      ocultarVisibilidad: false
+    }
 )
+
+const archivos = toRef(props, 'archivos')
 
 const emit = defineEmits<{
   actualizado: []
 }>()
 
 const {
-  archivos,
   cola,
-  cargando,
   subiendo,
   error,
   totalGuardados: guardados,
@@ -390,7 +393,6 @@ async function cambiarVisibilidad(archivo: ArchivoGarantia, publico: boolean) {
   try {
     const respuesta = await service.actualizarVisibilidadArchivo(props.slug, archivo.id, publico)
     if (!respuesta?.ok) throw new Error(respuesta?.message || 'No se pudo actualizar la visibilidad.')
-    archivo.is_publico = publico
     emit('actualizado')
   } catch (e: any) {
     errorVisibilidad.value = e?.response?.data?.message || e?.message || 'No se pudo guardar la visibilidad.'
@@ -775,3 +777,7 @@ function formatearFecha(valor: string) {
   }
 }
 </style>
+
+```
+
+````

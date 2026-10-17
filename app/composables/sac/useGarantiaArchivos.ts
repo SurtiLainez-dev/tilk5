@@ -1,9 +1,7 @@
-
 import {
     computed,
     ref,
     toValue,
-    watch,
     type MaybeRefOrGetter
 } from 'vue'
 
@@ -55,10 +53,8 @@ export function useGarantiaArchivos(
     const { comprimirVideo } = useCompresionVideo()
     const { subirVideo } = useGarantiaMultipart()
 
-    const archivos = ref<ArchivoGarantia[]>([])
     const cola = ref<ItemCola[]>([])
 
-    const cargando = ref(false)
     const subiendo = ref(false)
     const abriendo = ref(false)
     const error = ref('')
@@ -122,32 +118,6 @@ export function useGarantiaArchivos(
             e?.message ||
             'Ocurrió un error al procesar los documentos.'
         )
-    }
-
-    async function cargar() {
-        const codigo = toValue(slug)
-        if (!codigo) return
-
-        cargando.value = true
-        error.value = ''
-
-        try {
-            const respuesta =
-                await service.getArchivosGarantia(codigo)
-
-            if (!respuesta.ok) {
-                throw new Error(
-                    respuesta.message ||
-                    'No se pudieron cargar los archivos.'
-                )
-            }
-
-            archivos.value = respuesta.data || []
-        } catch (e: any) {
-            error.value = obtenerError(e)
-        } finally {
-            cargando.value = false
-        }
     }
 
     function agregarACola(seleccion: File[]) {
@@ -323,7 +293,6 @@ export function useGarantiaArchivos(
                 }
             }
 
-            await cargar()
 
             return (
                 totalErrores.value === 0 &&
@@ -396,22 +365,8 @@ export function useGarantiaArchivos(
         }
     }
 
-    watch(
-        () => toValue(slug),
-        () => {
-            if (!subiendo.value) {
-                cola.value = []
-            }
-
-            cargar()
-        },
-        { immediate: true }
-    )
-
     return {
-        archivos,
         cola,
-        cargando,
         subiendo,
         abriendo,
         error,
@@ -424,7 +379,6 @@ export function useGarantiaArchivos(
         porcentajeGeneral,
         puedeGuardar,
         puedeReintentar,
-        cargar,
         subir,
         agregarACola,
         limpiarCola,
@@ -433,3 +387,4 @@ export function useGarantiaArchivos(
         obtenerDocumento
     }
 }
+
