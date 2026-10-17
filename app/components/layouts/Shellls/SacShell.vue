@@ -1,5 +1,9 @@
+
 <template>
-  <div class="tilk-shell">
+  <div
+      class="tilk-shell"
+      :class="{ 'garantias-full-width': esRutaGarantias }"
+  >
     <div class="tilk-body">
       <div class="tilk-container tilk-content">
         <slot />
@@ -8,11 +12,28 @@
   </div>
 </template>
 
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+
+const route = useRoute()
+
+const esRutaGarantias = computed(() => {
+  const path = route.path.replace(/\/+$/, '')
+
+  return (
+      path === '/apps/sac/fichas_garantias' ||
+      path.startsWith('/apps/sac/fichas_garantias/')
+  )
+})
+</script>
+
 <style scoped>
 .tilk-shell {
   width: 100%;
   min-height: 100%;
 }
+
 :deep(.v-btn--icon) {
   color: rgba(255, 255, 255, 0.92);
 }
@@ -29,5 +50,29 @@
 
 .tilk-content {
   padding-top: 18px;
+}
+
+/*
+ * PÁGINAS DE FICHAS DE GARANTÍAS
+ * Sin restricción de ancho ni márgenes.
+ */
+.garantias-full-width {
+  width: 100%;
+  min-height: 100dvh;
+}
+
+.garantias-full-width .tilk-body {
+  width: 100%;
+  padding: 0;
+}
+
+.garantias-full-width .tilk-container {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+
+.garantias-full-width .tilk-content {
+  padding-top: 0;
 }
 </style>

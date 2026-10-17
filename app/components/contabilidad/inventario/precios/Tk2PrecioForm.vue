@@ -50,6 +50,8 @@
             v-else-if="activeSection === 'planes'"
             :precio="precio"
             :planes="planes"
+            :impuestos="impuestos"
+            :ultimo-precio-costo="ultimoPrecioCosto"
             :loading="loading"
             @guardar-plan="guardarPlan"
             @desactivar-plan="desactivarPlan"

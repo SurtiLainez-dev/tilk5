@@ -11,6 +11,8 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
+    "@ffmpeg/ffmpeg": "^0.12.15",
+    "@ffmpeg/util": "^0.12.2",
     "@mdi/font": "^7.4.47",
     "@techstark/opencv-js": "^4.12.0-release.1",
     "@tiptap/extension-link": "^3.31.3",

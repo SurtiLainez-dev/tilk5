@@ -147,6 +147,13 @@
             @seleccionar="confirmarPlan"
         />
 
+        <CarritoPromocionContado
+            v-else-if="esPromocionContado"
+            :item="item"
+            :plan="planSeleccionado"
+            @seleccionar="confirmarPlan"
+        />
+
         <v-alert
             v-else
             type="warning"
@@ -164,6 +171,7 @@ import { computed, ref, watch } from 'vue'
 import PlanContadoCuotasSinInteres from '~/components/tilk/ventas/carritos/PlanContadoCuotasSinInteres.vue'
 import PlanCreditoCuotaNivelada from '~/components/tilk/ventas/carritos/PlanCreditoCuotaNivelada.vue'
 import PlanCreditoInteresSimple from '~/components/tilk/ventas/carritos/PlanCreditoInteresSimple.vue'
+import CarritoPromocionContado from '~/components/tilk/ventas/carritos/CarritoPromocionContado.vue'
 
 const props = defineProps<{
   item: any
@@ -232,7 +240,20 @@ function irSiguiente() {
   if (!planSeleccionado.value) return
   vista.value = 'resumen'
 }
+const esPromocionContado = computed(() => {
+  const tipoVenta = String(
+      planSeleccionado.value?.tipo_venta || ''
+  ).trim()
 
+  const tipoCalculo = String(
+      planSeleccionado.value?.tipo_calculo || ''
+  ).trim()
+
+  return (
+      tipoVenta === 'CONTADO' &&
+      tipoCalculo === 'PROMOCION_CONTADO'
+  )
+})
 function volverPlanes() {
   vista.value = 'planes'
 }

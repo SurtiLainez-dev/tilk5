@@ -2,6 +2,7 @@
   <!-- ============================================================
        MODAL PRINCIPAL DEL CARRITO
   ============================================================ -->
+
   <v-dialog
       :model-value="modelValue"
       transition="dialog-bottom-transition"
@@ -37,13 +38,23 @@
             @click="$emit('update:modelValue', false)"
         />
       </header>
+      <v-alert
+          v-if="carritoSoloLectura"
+          type="info"
+          variant="tonal"
+          density="compact"
+          class="cart-readonly-alert mx-4 my-2"
+          icon="mdi-lock-outline"
+      >
+        Este carrito ya fue convertido a venta y no puede modificarse.
+      </v-alert>
 
       <v-divider />
 
       <!-- ========================================================
            CUERPO
       ========================================================= -->
-      <v-card-text class="detail-body">
+      <v-card-text class="detail-body" :inert="carritoSoloLectura" :class="{ 'detail-body--readonly': carritoSoloLectura }">
 
         <!-- LOADING -->
         <div
@@ -484,16 +495,16 @@
           <div class="footer-actions">
 
             <v-btn
-                v-if="puedeImprimirCotizacion"
-                color="secondary"
+                icon
+                color="info"
                 variant="tonal"
-                size="large"
-                prepend-icon="mdi-printer-outline"
+                size="default"
+                class="flex-shrink-0"
+                title="Imprimir cotización"
                 :disabled="guardandoPlanes"
-                class="footer-action"
                 @click="imprimirCotizacion"
             >
-              Imprimir
+              <v-icon icon="mdi-printer-outline" size="22" />
             </v-btn>
 
             <v-btn
@@ -501,7 +512,7 @@
                 color="warning"
                 size="large"
                 prepend-icon="mdi-file-sign"
-                :disabled="!puedeAvanzar || guardandoPlanes"
+                :disabled="carritoSoloLectura || !puedeAvanzar || guardandoPlanes"
                 class="footer-action"
                 @click="crearPrecalificacion"
             >
@@ -513,7 +524,7 @@
                 color="primary"
                 size="large"
                 prepend-icon="mdi-arrow-right"
-                :disabled="!puedeAvanzar || guardandoPlanes"
+                :disabled="carritoSoloLectura || !puedeAvanzar || guardandoPlanes"
                 :loading="guardandoPlanes"
                 class="footer-action"
                 @click="siguientePaso"
@@ -878,6 +889,37 @@
       :payload="payloadFirma"
       @guardado="enviarSolicitudCredito"
   />
+
+  <v-dialog
+      v-model="dialogSeriesSinSdc"
+      max-width="900"
+      scrollable
+      persistent
+  >
+    <v-card rounded="lg" class="position-relative">
+      <v-card-text class="pa-0">
+        <CarritoSeriesSinSdc
+            :articulos="detalleLocal?.items || []"
+            @volver="dialogSeriesSinSdc = false"
+            @continuar="continuarSeriesSinSdc"
+        />
+      </v-card-text>
+
+      <v-overlay
+          :model-value="generandoVentaContado"
+          contained
+          persistent
+          class="align-center justify-center"
+      >
+        <v-progress-circular
+            indeterminate
+            color="primary"
+            size="64"
+        />
+      </v-overlay>
+    </v-card>
+  </v-dialog>
+
 </template>
 
 <script setup lang="ts">
@@ -892,6 +934,9 @@ import { useRouter } from 'vue-router'
 import type {
   ClienteType,
 } from '@apptypes/api/cliente/ClienteType'
+
+import CarritoSeriesSinSdc from '~/components/tilk/ventas/carritos/CarritoSeriesSinSdc.vue'
+
 import {
   useCotizacionCarrito,
 } from '~/composables/useCotizacionCarrito'
@@ -998,7 +1043,7 @@ const emit = defineEmits<{
 
 const router = useRouter()
 const useUi = useUiStore()
-
+const dialogSeriesSinSdc = ref(false)
 const {
   eliminarArticuloCarrito,
   getDetallesCarrito,
@@ -1022,6 +1067,8 @@ const planesSeleccionados = ref<any[]>(
     []
 )
 
+const carritoService = CarritoCompraService()
+const generandoVentaContado = ref(false)
 const loadingInterno = ref(false)
 const guardandoPlanes = ref(false)
 const guardandoSdc = ref(false)
@@ -1031,6 +1078,14 @@ const itemEliminandoId = ref<
 >(null)
 
 const infoGuardada = ref(false)
+
+const carritoSoloLectura = computed(() => {
+  const estado = String(
+      detalleLocal.value?.carrito?.estado ?? ''
+  ).toUpperCase()
+
+  return !!detalleLocal.value?.carrito && estado !== 'ABIERTO'
+})
 
 const dialogCuotas = ref(false)
 const dialogReferencias = ref(false)
@@ -1280,52 +1335,48 @@ const aplicaSinPrima = computed(
     }
 )
 
-const planesTodosContado = computed(
-    () => {
-      return (
-          totalArticulos.value > 0 &&
-          planesConfigurados.value ===
-          totalArticulos.value &&
-          planesSeleccionados.value.every(
-              (plan) => !plan.id_plan
-          )
-      )
-    }
-)
+function requiereSdc(plan: any): boolean {
+  if (!plan.id_plan) return false
 
-const planesTodosConPlan = computed(
-    () => {
-      return (
-          totalArticulos.value > 0 &&
-          planesConfigurados.value ===
-          totalArticulos.value &&
-          planesSeleccionados.value.every(
-              (plan) => !!plan.id_plan
-          )
+  if (plan.necesario_sdc === null || plan.necesario_sdc === undefined) {
+    return true
+  }
+
+  return Number(plan.necesario_sdc) === 1
+}
+
+const planesTodosContado = computed(() => {
+  return (
+      totalArticulos.value > 0 &&
+      planesConfigurados.value === totalArticulos.value &&
+      planesSeleccionados.value.every(
+          (plan) => Number(plan.necesario_sdc) === 0
       )
-    }
-)
+  )
+})
+
+const planesTodosConPlan = computed(() => {
+  return (
+      totalArticulos.value > 0 &&
+      planesConfigurados.value === totalArticulos.value &&
+      planesSeleccionados.value.every(
+          (plan) => Number(plan.necesario_sdc) === 1
+      )
+  )
+})
 
 const carritoMixtoInvalido = computed(
     () => {
-      if (
-          planesConfigurados.value === 0
-      ) {
-        return false
-      }
+      if (planesConfigurados.value === 0) return false
 
-      const tieneContado =
-          planesSeleccionados.value.some(
-              (plan) => !plan.id_plan
-          )
+      const tieneContado = planesSeleccionados.value.some(
+          (plan) => !requiereSdc(plan)
+      )
+      const tieneCredito = planesSeleccionados.value.some(
+          (plan) => requiereSdc(plan)
+      )
 
-      const tieneCredito =
-          planesSeleccionados.value.some(
-              (plan) => !!plan.id_plan
-          )
-
-      return tieneContado &&
-          tieneCredito
+      return tieneContado && tieneCredito
     }
 )
 
@@ -2092,6 +2143,7 @@ function crearPlanContadoItem(
         'Precio de contado',
 
     id_plan: null,
+    necesario_sdc: 0,
 
     precio_contado:
         redondear(precioContado),
@@ -2206,6 +2258,17 @@ function normalizarPlanSeleccionado(
         data.id_plan
         ?? data.tk2_precio_plan_id
         ?? null,
+
+    necesario_sdc:
+        data.necesario_sdc !== undefined &&
+        data.necesario_sdc !== null
+            ? Number(data.necesario_sdc)
+            : (
+                data.tipo_calculo === 'PROMOCION_CONTADO' ||
+                !(data.id_plan ?? data.tk2_precio_plan_id)
+                    ? 0
+                    : 1
+            ),
 
     precio_contado:
         redondear(precioContado),
@@ -2510,9 +2573,12 @@ async function quitarPlanSeleccionadoPorLinea(
 }
 
 function siguientePaso() {
-  if (
-      carritoMixtoInvalido.value
-  ) {
+  if (carritoSoloLectura.value) {
+    useUi.notify('Este carrito ya fue convertido a venta y no puede modificarse.', 'warning')
+    return
+  }
+
+  if (carritoMixtoInvalido.value) {
     useUi.notify(
         'El carrito debe ser completamente de contado o completamente de crédito.',
         'warning'
@@ -2530,37 +2596,17 @@ function siguientePaso() {
     return
   }
 
-  if (
-      planesTodosContado.value
-  ) {
-    emit(
-        'siguiente',
-        {
-          carrito:
-          detalleLocal.value
-              .carrito,
-
-          planes:
-          planesSeleccionados.value,
-
-          aplica_sdc: false,
-          preview_cuotas: [],
-        }
-    )
-
+  // CONTADO: abrir registro de series sin SDC
+  if (planesTodosContado.value) {
+    dialogSeriesSinSdc.value = true
     return
   }
 
-  if (
-      planesTodosConPlan.value
-  ) {
-    if (
-        politicaCredito.value
-            ?.requierePrecalificacion
-    ) {
+  // CRÉDITO: mantener flujo original
+  if (planesTodosConPlan.value) {
+    if (politicaCredito.value?.requierePrecalificacion) {
       useUi.notify(
-          politicaCredito.value
-              .mensaje,
+          politicaCredito.value.mensaje,
           'warning'
       )
 
@@ -2575,6 +2621,45 @@ function siguientePaso() {
       'Los planes seleccionados no son válidos.',
       'warning'
   )
+}
+
+async function continuarSeriesSinSdc(series: any[]) {
+  if (generandoVentaContado.value) return
+
+  const slug = detalleLocal.value?.carrito?.slug
+
+  if (!slug) {
+    useUi.notify('No se encontró el carrito.', 'error')
+    return
+  }
+
+  generandoVentaContado.value = true
+
+  try {
+    const respuesta = await carritoService.generarVentaContado(
+        slug,
+        series
+    )
+
+    // El service puede devolver el JSON directamente
+    // o la respuesta completa de Axios.
+
+
+    // Cerrar modal de series
+    dialogSeriesSinSdc.value = false
+
+    useUi.notify('Se creo la venta exitosamente', 'success')
+    // Cerrar modal principal del carrito
+    emit('update:modelValue', false)
+
+
+  } catch (error: any) {
+
+
+    useUi.notify('Error al crear la venta', 'error')
+  } finally {
+    generandoVentaContado.value = false
+  }
 }
 
 function confirmarSiguiente() {
@@ -3426,6 +3511,19 @@ function obtenerMensajeError(
 </script>
 
 <style scoped>
+/* Estado de solo lectura: aviso compacto y contenido sin interacción */
+.cart-readonly-alert {
+  flex: 0 0 auto !important;
+  min-height: 0 !important;
+  height: auto !important;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.detail-body--readonly {
+  opacity: .58;
+  cursor: not-allowed;
+}
+
 /*
 |--------------------------------------------------------------------------
 | MODAL

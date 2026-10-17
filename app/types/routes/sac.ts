@@ -5,5 +5,6 @@ export const SacRoutes = {
     },
     traspaso_switch: 'traspasos/switch_estado',
     traspaso_update_dir: 'traspasos/update_dir',
-    traspaso_lotes: 'sac/traspasos/lotes'
+    traspaso_lotes: 'sac/traspasos/lotes',
+    fichas_garantias: 'sac/garantias'
 }

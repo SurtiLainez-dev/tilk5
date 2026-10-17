@@ -919,10 +919,10 @@ const imprimirContrato =
          * en generarDocumento().
          */
         const data = await useDocumentos.getUrlDocumentoVenta(
-                "contrato",
-                props.slug,
-                token
-            )
+            "contrato",
+            props.slug,
+            token
+        )
 
         if (!data?.url) {
 
