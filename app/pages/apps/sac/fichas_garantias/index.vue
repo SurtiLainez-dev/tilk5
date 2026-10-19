@@ -1,87 +1,130 @@
 
 <template>
-  <div class="garantias-workspace">
-    <header class="workspace-header">
-      <div class="d-flex align-center ga-2 min-width-0">
-        <v-avatar
-            color="primary"
-            variant="tonal"
-            rounded="lg"
-            size="36"
-        >
-          <v-icon
-              icon="mdi-shield-check-outline"
-              size="22"
-          />
-        </v-avatar>
+  <v-theme-provider
+      :theme="modoNoche ? 'dark' : 'light'"
+      with-background
+      class="theme-workspace"
+  >
+    <div
+        class="garantias-workspace"
+        :class="{ 'modo-noche': modoNoche }"
+    >
+      <header class="workspace-header">
+        <div class="d-flex align-center ga-2 min-width-0">
+          <v-avatar
+              color="primary"
+              variant="tonal"
+              rounded="lg"
+              size="36"
+          >
+            <v-icon
+                icon="mdi-shield-check-outline"
+                size="22"
+            />
+          </v-avatar>
 
-        <div class="min-width-0">
-          <div class="header-title">
-            Fichas de Garantía
-          </div>
-          <div class="header-subtitle">
-            Centro de gestión y seguimiento
+          <div class="min-width-0">
+            <div class="header-title">
+              Fichas de Garantía
+            </div>
+            <div class="header-subtitle">
+              Centro de gestión y seguimiento
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="d-flex align-center ga-1">
-        <v-btn
-            icon="mdi-refresh"
-            variant="text"
-            size="small"
-            :loading="loading || loadingIndicadores"
-            title="Actualizar"
-            @click="cargarTodo"
-        />
+        <div class="d-flex align-center ga-1">
+          <v-btn
+              icon="mdi-refresh"
+              variant="text"
+              size="small"
+              :loading="loading || loadingIndicadores"
+              title="Actualizar"
+              @click="cargarTodo"
+          />
 
-        <v-btn
-            color="primary"
-            size="small"
-            prepend-icon="mdi-table-cog"
-            @click="abrirNuevaPestana('/apps/sac/fichas_garantias/administrable')"
+          <v-btn
+              :color="mostrarIndicadores ? 'primary' : 'default'"
+              variant="tonal"
+              size="small"
+              :prepend-icon="
+              mostrarIndicadores
+                ? 'mdi-chart-box-outline'
+                : 'mdi-chart-box-plus-outline'
+            "
+              @click="mostrarIndicadores = !mostrarIndicadores"
+          >
+            <span v-if="!smAndDown">
+              {{ mostrarIndicadores ? 'Ocultar indicadores' : 'Mostrar indicadores' }}
+            </span>
+            <span v-else>
+              {{ mostrarIndicadores ? 'Ocultar' : 'Mostrar' }}
+            </span>
+          </v-btn>
+
+          <v-btn
+              :icon="modoNoche ? 'mdi-weather-sunny' : 'mdi-weather-night'"
+              :color="modoNoche ? 'warning' : 'primary'"
+              variant="tonal"
+              size="small"
+              :title="modoNoche ? 'Desactivar modo noche' : 'Activar modo noche'"
+              @click="modoNoche = !modoNoche"
+          />
+
+          <v-btn
+              color="primary"
+              size="small"
+              prepend-icon="mdi-table-cog"
+              @click="abrirNuevaPestana('/apps/sac/fichas_garantias/administrable')"
+          >
+            <span v-if="!smAndDown">
+              Administrar fichas
+            </span>
+            <span v-else>
+              Administrar
+            </span>
+          </v-btn>
+        </div>
+      </header>
+
+      <main
+          class="workspace-content"
+          :class="{ 'dashboard-hidden': !mostrarIndicadores }"
+      >
+        <section class="workspace-table">
+          <GarantiasTabla
+              :fichas="fichas"
+              :loading="loading"
+              :error="error"
+              :total="total"
+              :pagina="pagina"
+              :total-paginas="totalPaginas"
+              :vista="vista"
+              :buscar="buscar"
+              @update:vista="cambiarVista"
+              @update:buscar="buscar = $event"
+              @buscar="aplicarFiltros"
+              @cargar-mas="cargarMas"
+              @actualizar="cargarFichas"
+              @abrir-ficha="abrirFicha"
+          />
+        </section>
+
+        <aside
+            v-if="mostrarIndicadores"
+            class="workspace-dashboard"
         >
-          <span v-if="!smAndDown">
-            Administrar fichas
-          </span>
-          <span v-else>
-            Administrar
-          </span>
-        </v-btn>
-      </div>
-    </header>
-
-    <main class="workspace-content">
-      <section class="workspace-table">
-        <GarantiasTabla
-            :fichas="fichas"
-            :loading="loading"
-            :error="error"
-            :total="total"
-            :pagina="pagina"
-            :total-paginas="totalPaginas"
-            :vista="vista"
-            :buscar="buscar"
-            @update:vista="cambiarVista"
-            @update:buscar="buscar = $event"
-            @buscar="aplicarFiltros"
-            @pagina="cambiarPagina"
-            @actualizar="cargarFichas"
-            @abrir-ficha="abrirFicha"
-        />
-      </section>
-
-      <aside class="workspace-dashboard">
-        <GarantiaIndicadores
-            :indicadores="indicadores"
-            :loading="loadingIndicadores"
-            :error="errorIndicadores"
-            @actualizar="cargarIndicadores"
-            @administrar="abrirNuevaPestana('/apps/sac/fichas_garantias/administrable')"
-        />
-      </aside>
-    </main>
-  </div>
+          <GarantiaIndicadores
+              :indicadores="indicadores"
+              :loading="loadingIndicadores"
+              :error="errorIndicadores"
+              @actualizar="cargarIndicadores"
+              @administrar="abrirNuevaPestana('/apps/sac/fichas_garantias/administrable')"
+          />
+        </aside>
+      </main>
+    </div>
+  </v-theme-provider>
 </template>
 
 <script setup lang="ts">
@@ -103,11 +146,18 @@ definePageMeta({
   layout: 'garantias'
 })
 
+/*
+|--------------------------------------------------------------------------
+| TIPOS
+|--------------------------------------------------------------------------
+*/
+
 type VistaGarantias =
-    | 'activas'
     | 'pendientes'
+    | 'recibidas'
     | 'procesando'
     | 'cerradas'
+    | 'todas'
 
 type FichaListado = FichaGarantiaType & {
   venta_cod?: string | null
@@ -119,6 +169,11 @@ type FichaListado = FichaGarantiaType & {
   sucursal_nombre?: string | null
 }
 
+interface ProveedorGarantias {
+  id: number
+  nombre: string
+  total: number
+}
 interface Indicadores {
   total: number
   abiertas: number
@@ -130,11 +185,35 @@ interface Indicadores {
   notas_pendientes: number
   notas_aplicadas: number
   proveedor_sin_notificar: number
+
+  top_proveedores: {
+    id: number
+    nombre: string
+    total: number
+  }[]
+
+  top_sucursales: {
+    id: number
+    nombre: string
+    total: number
+  }[]
 }
+
+/*
+|--------------------------------------------------------------------------
+| CONFIGURACIÓN
+|--------------------------------------------------------------------------
+*/
 
 const router = useRouter()
 const { smAndDown } = useDisplay()
 const fichasService = FichasGarantiasService()
+
+/*
+|--------------------------------------------------------------------------
+| ESTADOS
+|--------------------------------------------------------------------------
+*/
 
 const loading = ref(false)
 const loadingIndicadores = ref(false)
@@ -144,12 +223,22 @@ const errorIndicadores = ref('')
 
 const fichas = ref<FichaListado[]>([])
 
-const vista = ref<VistaGarantias>('activas')
+const vista = ref<VistaGarantias>('pendientes')
 const buscar = ref('')
+const busquedaAplicada = ref('')
 
 const pagina = ref(1)
 const total = ref(0)
 const totalPaginas = ref(1)
+
+const mostrarIndicadores = ref(true)
+const modoNoche = ref(false)
+
+/*
+|--------------------------------------------------------------------------
+| INDICADORES
+|--------------------------------------------------------------------------
+*/
 
 const indicadores = ref<Indicadores>({
   total: 0,
@@ -161,8 +250,15 @@ const indicadores = ref<Indicadores>({
   rechazadas: 0,
   notas_pendientes: 0,
   notas_aplicadas: 0,
-  proveedor_sin_notificar: 0
+  proveedor_sin_notificar: 0,
+  top_proveedores: []
 })
+
+/*
+|--------------------------------------------------------------------------
+| ERRORES
+|--------------------------------------------------------------------------
+*/
 
 function mensajeError(e: any): string {
   return (
@@ -172,7 +268,15 @@ function mensajeError(e: any): string {
   )
 }
 
-async function cargarFichas() {
+/*
+|--------------------------------------------------------------------------
+| CARGAR FICHAS
+|--------------------------------------------------------------------------
+*/
+
+async function cargarFichas(agregar = false) {
+  if (loading.value) return
+
   loading.value = true
   error.value = ''
 
@@ -184,19 +288,41 @@ async function cargarFichas() {
       orden: 'desc'
     }
 
-    if (buscar.value.trim()) {
-      params.buscar = buscar.value.trim()
+    /*
+    |--------------------------------------------------------------------------
+    | BÚSQUEDA GLOBAL
+    |--------------------------------------------------------------------------
+    */
+
+    if (busquedaAplicada.value) {
+      params.buscar = busquedaAplicada.value
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | FILTROS POR PESTAÑA
+    |--------------------------------------------------------------------------
+    */
 
     if (vista.value === 'pendientes') {
       params.estado = 'Pendiente'
+    } else if (vista.value === 'recibidas') {
+      params.estado = 'Recibido'
     } else if (vista.value === 'procesando') {
       params.estado = 'Procesando'
     } else if (vista.value === 'cerradas') {
       params.estado = 'Cerrado'
-    } else {
-      params.solo_activas = 1
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | TODAS: SIN FILTROS DE ESTADO
+    |--------------------------------------------------------------------------
+    |
+    | No enviamos estado ni solo_activas.
+    | Esto permite consultar fichas abiertas y cerradas.
+    |
+    */
 
     const resultado =
         await fichasService.getDataFichasGarantias(params)
@@ -207,27 +333,53 @@ async function cargarFichas() {
       )
     }
 
-    fichas.value = (resultado.data || []) as FichaListado[]
+    const nuevas = (resultado.data || []) as FichaListado[]
+
+    if (agregar) {
+      const ids = new Set(
+          fichas.value.map(ficha => ficha.id)
+      )
+
+      fichas.value = [
+        ...fichas.value,
+        ...nuevas.filter(ficha => !ids.has(ficha.id))
+      ]
+    } else {
+      fichas.value = nuevas
+    }
 
     total.value = Number(
-        resultado.pagination?.total || 0
+        resultado.pagination?.total ?? 0
     )
 
     totalPaginas.value = Math.max(
         1,
-        Number(resultado.pagination?.last_page || 1)
+        Number(resultado.pagination?.last_page ?? 1)
     )
+
   } catch (e: any) {
     error.value = mensajeError(e)
-    fichas.value = []
-    total.value = 0
-    totalPaginas.value = 1
+
+    if (!agregar) {
+      fichas.value = []
+      total.value = 0
+      totalPaginas.value = 1
+    }
+
   } finally {
     loading.value = false
   }
 }
 
+/*
+|--------------------------------------------------------------------------
+| CARGAR INDICADORES
+|--------------------------------------------------------------------------
+*/
+
 async function cargarIndicadores() {
+  if (loadingIndicadores.value) return
+
   loadingIndicadores.value = true
   errorIndicadores.value = ''
 
@@ -253,16 +405,45 @@ async function cargarIndicadores() {
       rechazadas: Number(datos.rechazadas ?? 0),
       notas_pendientes: Number(datos.notas_pendientes ?? 0),
       notas_aplicadas: Number(datos.notas_aplicadas ?? 0),
+
       proveedor_sin_notificar: Number(
           datos.proveedor_sin_notificar ?? 0
-      )
+      ),
+
+      top_proveedores: Array.isArray(datos.top_proveedores)
+          ? datos.top_proveedores.map((proveedor: any) => ({
+            id: Number(proveedor.id),
+            nombre: String(proveedor.nombre || 'Sin nombre'),
+            total: Number(proveedor.total ?? 0)
+          }))
+          : [],
+      /*
+|--------------------------------------------------------------------------
+| TOP 5 SUCURSALES
+|--------------------------------------------------------------------------
+*/
+
+      top_sucursales: Array.isArray(datos.top_sucursales)
+          ? datos.top_sucursales.map((sucursal: any) => ({
+            id: Number(sucursal.id),
+            nombre: String(sucursal.nombre || 'Sin nombre'),
+            total: Number(sucursal.total ?? 0)
+          }))
+          : []
     }
+
   } catch (e: any) {
     errorIndicadores.value = mensajeError(e)
   } finally {
     loadingIndicadores.value = false
   }
 }
+
+/*
+|--------------------------------------------------------------------------
+| ACTUALIZAR TODO
+|--------------------------------------------------------------------------
+*/
 
 async function cargarTodo() {
   await Promise.all([
@@ -271,21 +452,63 @@ async function cargarTodo() {
   ])
 }
 
+/*
+|--------------------------------------------------------------------------
+| CAMBIAR PESTAÑA
+|--------------------------------------------------------------------------
+*/
+
 function cambiarVista(nuevaVista: VistaGarantias) {
   vista.value = nuevaVista
   pagina.value = 1
+
+  // Al cambiar manualmente de pestaña,
+  // se conserva la búsqueda aplicada.
   cargarFichas()
 }
+
+/*
+|--------------------------------------------------------------------------
+| BUSCAR
+|--------------------------------------------------------------------------
+*/
 
 function aplicarFiltros() {
+  busquedaAplicada.value = buscar.value.trim()
   pagina.value = 1
+
+  // Toda búsqueda se muestra en la pestaña Todas.
+  if (busquedaAplicada.value) {
+    vista.value = 'todas'
+  }
+
   cargarFichas()
 }
 
-function cambiarPagina(nuevaPagina: number) {
-  pagina.value = nuevaPagina
-  cargarFichas()
+/*
+|--------------------------------------------------------------------------
+| CARGAR MÁS
+|--------------------------------------------------------------------------
+*/
+
+async function cargarMas() {
+  if (loading.value) return
+  if (pagina.value >= totalPaginas.value) return
+
+  pagina.value += 1
+
+  await cargarFichas(true)
+
+  if (error.value) {
+    pagina.value -= 1
+  }
 }
+
+/*
+|--------------------------------------------------------------------------
+| NAVEGACIÓN
+|--------------------------------------------------------------------------
+*/
 
 function abrirNuevaPestana(path: string) {
   if (!import.meta.client) return
@@ -305,12 +528,24 @@ function abrirFicha(ficha: FichaListado) {
   )
 }
 
+/*
+|--------------------------------------------------------------------------
+| INICIALIZACIÓN
+|--------------------------------------------------------------------------
+*/
+
 onMounted(() => {
   cargarTodo()
 })
 </script>
 
 <style scoped>
+.theme-workspace {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .garantias-workspace {
   width: 100%;
   height: calc(100dvh - 16px);
@@ -319,6 +554,7 @@ onMounted(() => {
   flex-direction: column;
   overflow: hidden;
   background: rgb(var(--v-theme-background));
+  color: rgb(var(--v-theme-on-background));
 }
 
 .workspace-header {
@@ -345,8 +581,14 @@ onMounted(() => {
 
 .header-subtitle {
   font-size: 11px;
-  color: rgba(var(--v-theme-on-surface), .55);
+  color: rgba(var(--v-theme-on-surface), .65);
 }
+
+/*
+|--------------------------------------------------------------------------
+| CONTENIDO
+|--------------------------------------------------------------------------
+*/
 
 .workspace-content {
   flex: 1;
@@ -356,6 +598,7 @@ onMounted(() => {
   gap: 10px;
   padding: 10px;
   overflow: hidden;
+  transition: grid-template-columns .2s ease;
 }
 
 .workspace-table,
@@ -364,6 +607,40 @@ onMounted(() => {
   min-height: 0;
   overflow: hidden;
 }
+
+.workspace-content.dashboard-hidden {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workspace-content.dashboard-hidden .workspace-table {
+  width: 100%;
+}
+
+/*
+|--------------------------------------------------------------------------
+| MODO NOCHE
+|--------------------------------------------------------------------------
+*/
+
+.modo-noche {
+  background: #080b10;
+  color: #ffffff;
+}
+
+.modo-noche .workspace-header {
+  background: #11161e;
+  border-bottom-color: #303a48;
+}
+
+.modo-noche .workspace-content {
+  background: #080b10;
+}
+
+/*
+|--------------------------------------------------------------------------
+| RESPONSIVE
+|--------------------------------------------------------------------------
+*/
 
 @media (max-width: 960px) {
   .garantias-workspace {
