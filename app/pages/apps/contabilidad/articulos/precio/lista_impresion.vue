@@ -1,3 +1,5 @@
+````
+```
 <template>
   <div class="lista-precios-page">
 
@@ -55,49 +57,47 @@
     <div class="workspace">
 
       <!-- ===================================================
-           IZQUIERDA - BUSCADOR
+           IZQUIERDA - FILTROS
       ==================================================== -->
       <section class="search-panel no-print">
 
         <div class="panel-header">
           <div class="panel-icon">
-            <v-icon icon="mdi-magnify" />
+            <v-icon icon="mdi-filter-variant" />
           </div>
 
           <div>
             <div class="panel-title">
-              Buscar artículo
+              Filtrar planes
             </div>
 
             <div class="panel-description">
-              Modelo, código, nombre o marca.
+              Selecciona una modalidad de precios.
             </div>
           </div>
         </div>
 
-        <!-- BUSCADOR -->
-        <div class="search-box">
-          <v-text-field
-              v-model="busqueda"
-              placeholder="Ej. Pulsar, HEM-600..."
-              variant="outlined"
-              density="compact"
-              prepend-inner-icon="mdi-magnify"
-              clearable
-              hide-details
-              :loading="buscando"
-              @keyup.enter="buscar"
-              @click:clear="limpiarBusqueda"
-          />
-
+        <!-- FILTROS DE PRECIOS -->
+        <div class="search-box filtros-precios">
           <v-btn
               color="primary"
-              height="40"
-              :loading="buscando"
-              :disabled="!busqueda.trim()"
-              @click="buscar"
+              :variant="filtroActivo === 'PORCENTAJE_CONTADO' ? 'flat' : 'tonal'"
+              prepend-icon="mdi-calendar-clock"
+              :loading="buscando && filtroActivo === 'PORCENTAJE_CONTADO'"
+              :disabled="buscando"
+              @click="cargarPlanes('PORCENTAJE_CONTADO')"
           >
-            Buscar
+            Contado a pagos
+          </v-btn>
+          <v-btn
+              color="success"
+              :variant="filtroActivo === 'PROMOCION_CONTADO' ? 'flat' : 'tonal'"
+              prepend-icon="mdi-tag-percent-outline"
+              :loading="buscando && filtroActivo === 'PROMOCION_CONTADO'"
+              :disabled="buscando"
+              @click="cargarPlanes('PROMOCION_CONTADO')"
+          >
+            Promoción contado
           </v-btn>
         </div>
 
@@ -112,11 +112,11 @@
           />
 
           <strong>
-            Busca un artículo
+            Selecciona una modalidad
           </strong>
 
           <span>
-            Ingresa modelo, código, nombre o marca.
+            Elige una modalidad para consultar los planes disponibles.
           </span>
         </div>
 
@@ -132,7 +132,7 @@
           />
 
           <span>
-            Buscando...
+            Cargando planes...
           </span>
         </div>
 
@@ -154,7 +154,7 @@
           </strong>
 
           <span>
-            Intenta con otra búsqueda.
+            No hay planes activos para esta modalidad.
           </span>
         </div>
 
@@ -177,174 +177,176 @@
             </v-chip>
           </div>
 
-          <!-- ARTÍCULO -->
+
+          <!-- ARTÍCULOS: TARJETAS PREMIUM -->
           <article
               v-for="articulo in articulos"
-              :key="articulo.codigo_sistema"
-              class="article-card"
+              :key="articulo.id || articulo.codigo_sistema"
+              class="premium-card"
           >
-
-            <!-- CABECERA ARTÍCULO -->
-            <div class="article-header">
-              <div class="article-main">
-                <div class="article-name">
-                  {{ articulo.nombre_articulo }}
-                </div>
-
-                <div class="article-meta">
-                  <span v-if="articulo.marca">
-                    {{ articulo.marca }}
-                  </span>
-
-                  <span v-if="articulo.modelo">
-                    {{ articulo.modelo }}
-                  </span>
-
-                  <span>
-                    {{ articulo.codigo_sistema }}
-                  </span>
-                </div>
+            <div class="premium-top">
+              <div class="premium-photo">
+                <img
+                    v-if="articulo.foto"
+                    :src="articulo.foto"
+                    :alt="articulo.nombre_articulo"
+                    loading="lazy"
+                />
+                <v-icon
+                    v-else
+                    icon="mdi-image-outline"
+                    size="32"
+                />
               </div>
 
-              <v-chip
-                  size="x-small"
-                  variant="tonal"
-                  color="primary"
-              >
-                {{ articulo.planes.length }}
-                {{ articulo.planes.length === 1
-                  ? 'plan'
-                  : 'planes'
-                }}
-              </v-chip>
+              <div class="premium-info">
+                <div class="premium-title-row">
+                  <div class="premium-title-area">
+          <span class="premium-category">
+            ARTÍCULO
+          </span>
+
+                    <h3>{{ articulo.nombre_articulo }}</h3>
+
+                    <div class="premium-meta">
+                      {{ articulo.marca || '—' }}
+                      &nbsp; • &nbsp;
+                      {{ articulo.modelo || '—' }}
+                      &nbsp; • &nbsp;
+                      {{ articulo.codigo_sistema }}
+                    </div>
+                  </div>
+
+                  <span class="premium-count">
+          <v-icon
+              icon="mdi-layers-triple-outline"
+              size="16"
+          />
+          {{ articulo.planes.length }}
+          {{ articulo.planes.length === 1 ? 'plan' : 'planes' }}
+        </span>
+                </div>
+
+                <div class="premium-specs">
+                  <div class="premium-spec">
+          <span class="premium-icon blue">
+            <v-icon icon="mdi-cube-outline" />
+          </span>
+                    <div>
+                      <small>Marca</small>
+                      <strong>{{ articulo.marca || '—' }}</strong>
+                    </div>
+                  </div>
+
+                  <div class="premium-spec">
+          <span class="premium-icon purple">
+            <v-icon icon="mdi-cog-outline" />
+          </span>
+                    <div>
+                      <small>Modelo</small>
+                      <strong>{{ articulo.modelo || '—' }}</strong>
+                    </div>
+                  </div>
+
+                  <div class="premium-spec">
+          <span class="premium-icon purple">
+            <v-icon icon="mdi-barcode" />
+          </span>
+                    <div>
+                      <small>Código</small>
+                      <strong>{{ articulo.codigo_sistema }}</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <!-- PLANES -->
-            <div class="plans-list">
-
+            <div class="premium-plans">
               <div
                   v-for="plan in articulo.planes"
                   :key="clavePlan(articulo, plan)"
-                  class="plan-card"
+                  class="premium-plan"
                   :class="{
-                    selected:
-                      estaSeleccionado(
-                        articulo,
-                        plan
-                      )
-                  }"
+        'premium-selected': estaSeleccionado(articulo, plan)
+      }"
               >
+                <div class="premium-plan-header">
+                  <div class="premium-plan-title">
+          <span class="premium-tag">
+            <v-icon
+                icon="mdi-tag-percent-outline"
+                size="18"
+            />
+          </span>
 
-                <!-- PARTE SUPERIOR -->
-                <div class="plan-top">
-                  <div class="plan-title-area">
-                    <div class="plan-name">
-                      {{ plan.nombre }}
-                    </div>
+                    <strong>{{ plan.nombre }}</strong>
 
-                    <div class="plan-type">
-                      {{
-                        formatearTipoVenta(
-                            plan.tipo_venta
-                        )
-                      }}
-                    </div>
+                    <span class="premium-type">
+            {{ formatearTipoVenta(plan.tipo_venta) }}
+          </span>
                   </div>
 
                   <v-btn
-                      v-if="
-                        !estaSeleccionado(
-                          articulo,
-                          plan
-                        )
-                      "
-                      color="primary"
-                      variant="tonal"
+                      :color="estaSeleccionado(articulo, plan) ? 'success' : 'primary'"
+                      :variant="estaSeleccionado(articulo, plan) ? 'tonal' : 'flat'"
                       size="small"
-                      prepend-icon="mdi-plus"
-                      @click="
-                        agregarPlan(
-                          articulo,
-                          plan
-                        )
-                      "
+                      :prepend-icon="estaSeleccionado(articulo, plan) ? 'mdi-check' : 'mdi-plus'"
+                      @click="estaSeleccionado(articulo, plan)
+            ? quitarPlanPorKey(clavePlan(articulo, plan))
+            : agregarPlan(articulo, plan)"
                   >
-                    Agregar
-                  </v-btn>
-
-                  <v-btn
-                      v-else
-                      color="success"
-                      variant="tonal"
-                      size="small"
-                      prepend-icon="mdi-check"
-                      @click="
-                        quitarPlanPorKey(
-                          clavePlan(
-                            articulo,
-                            plan
-                          )
-                        )
-                      "
-                  >
-                    Agregado
+                    {{ estaSeleccionado(articulo, plan) ? 'Agregado' : 'Agregar' }}
                   </v-btn>
                 </div>
 
-                <!-- DATOS -->
-                <div class="plan-values">
-
-                  <div class="plan-value">
-                    <span>
-                      Precio final
-                    </span>
-
-                    <strong>
-                      L {{ money(plan.precio_final) }}
-                    </strong>
+                <div class="premium-values">
+                  <div class="premium-value">
+          <span class="premium-icon green">
+            <v-icon icon="mdi-tag-outline" />
+          </span>
+                    <div>
+                      <small>Precio final</small>
+                      <strong>L {{ money(plan.precio_final) }}</strong>
+                    </div>
                   </div>
 
-                  <div class="plan-value">
-                    <span>
-                      Prima
-                    </span>
-
-                    <strong>
-                      L {{ money(plan.prima) }}
-                    </strong>
+                  <div class="premium-value">
+          <span class="premium-icon orange">
+            <v-icon icon="mdi-cash-multiple" />
+          </span>
+                    <div>
+                      <small>Prima</small>
+                      <strong>L {{ money(plan.prima) }}</strong>
+                    </div>
                   </div>
 
-                  <div class="plan-value">
-                    <span>
-                      Cuota
-                    </span>
-
-                    <strong>
-                      L {{ money(plan.cuota) }}
-                    </strong>
+                  <div class="premium-value">
+          <span class="premium-icon blue">
+            <v-icon icon="mdi-wallet-outline" />
+          </span>
+                    <div>
+                      <small>Cuota</small>
+                      <strong>L {{ money(plan.cuota) }}</strong>
+                    </div>
                   </div>
 
-                  <div class="plan-value">
-                    <span>
-                      Plazo
-                    </span>
-
-                    <strong>
-                      {{ plan.plazo_meses }}
-                      {{
-                        Number(
-                            plan.plazo_meses
-                        ) === 1
-                            ? 'mes'
-                            : 'meses'
-                      }}
-                    </strong>
+                  <div class="premium-value">
+          <span class="premium-icon orange">
+            <v-icon icon="mdi-calendar-month-outline" />
+          </span>
+                    <div>
+                      <small>Plazo</small>
+                      <strong>
+                        {{ plan.plazo_meses }}
+                        {{ Number(plan.plazo_meses) === 1 ? 'mes' : 'meses' }}
+                      </strong>
+                    </div>
                   </div>
-
                 </div>
               </div>
             </div>
           </article>
+
         </div>
       </section>
 
@@ -447,7 +449,7 @@
             </strong>
 
             <span>
-              Agrega planes desde el buscador.
+              Agrega planes desde los filtros.
             </span>
           </div>
 
@@ -1045,6 +1047,8 @@ type PlanPrecio = {
 }
 
 type ArticuloPrecio = {
+  id?: number
+  foto: string | null
   nombre_articulo: string
   modelo: string | null
   codigo_sistema: string
@@ -1066,10 +1070,11 @@ type ItemSeleccionado = {
   prima: number
 }
 
-const inventarioStore =
-    useInventarioStore()
+const inventarioStore = useInventarioStore()
 
-const busqueda = ref('')
+type TipoFiltro = 'PORCENTAJE_CONTADO' | 'PROMOCION_CONTADO'
+
+const filtroActivo = ref<TipoFiltro | null>(null)
 
 const buscando = ref(false)
 
@@ -1106,8 +1111,7 @@ const obtenerTituloInicial = () => {
   return `Lista de precios - ${mesCapitalizado} ${fecha.getFullYear()}`
 }
 
-const titulo =
-    ref(obtenerTituloInicial())
+const titulo = ref(obtenerTituloInicial())
 
 const fechaDocumento =
     computed(() => {
@@ -1222,61 +1226,32 @@ const agregarLink = () => {
 }
 
 /*
-|--------------------------------------------------------------------------
-| BUSCAR
-|--------------------------------------------------------------------------
-*/
-
-const buscar = async () => {
-  const texto =
-      busqueda.value.trim()
-
-  if (
-      !texto ||
-      buscando.value
-  ) {
-    return
-  }
+ |--------------------------------------------------------------------------
+ | FILTRAR PLANES
+ |--------------------------------------------------------------------------
+ */
+const cargarPlanes = async (tipo: TipoFiltro) => {
+  if (buscando.value) return
 
   buscando.value = true
-
-  busquedaRealizada.value =
-      true
+  filtroActivo.value = tipo
+  busquedaRealizada.value = true
+  articulos.value = []
 
   try {
-    const response =
-        await inventarioStore
-            .getPlanesArticulo(
-                texto
-            )
+    const response = tipo === 'PORCENTAJE_CONTADO'
+        ? await inventarioStore.getPlanesPrecioContados()
+        : await inventarioStore.getPlanesPromoContado()
 
-    articulos.value =
-        Array.isArray(
-            response?.articulos
-        )
-            ? response.articulos
-            : []
-
+    articulos.value = Array.isArray(response?.articulos)
+        ? response.articulos
+        : []
   } catch (error) {
-    console.error(
-        'Error buscando artículos:',
-        error
-    )
-
+    console.error('Error cargando planes:', error)
     articulos.value = []
-
   } finally {
     buscando.value = false
   }
-}
-
-const limpiarBusqueda = () => {
-  busqueda.value = ''
-
-  articulos.value = []
-
-  busquedaRealizada.value =
-      false
 }
 
 /*
@@ -2785,4 +2760,447 @@ max-width: 700px
     break-inside: avoid;
   }
 }
+
+/* Filtros de modalidad */
+.filtros-precios {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.filtros-precios :deep(.v-btn) {
+  min-width: 0;
+  width: 100%;
+  height: 44px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: none;
+}
+@media (max-width: 700px) {
+  .filtros-precios { grid-template-columns: 1fr; }
+}
+
+/* Tarjetas de artículos con fotografía principal */
+.compact-product {
+  overflow: hidden;
+  margin-bottom: 9px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 12px;
+  background: rgb(var(--v-theme-surface));
+  transition: box-shadow .18s ease, border-color .18s ease;
+}
+.compact-product:hover {
+  border-color: rgba(var(--v-theme-primary), .25);
+  box-shadow: 0 4px 16px rgba(0,0,0,.045);
+}
+.compact-product-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+}
+.compact-photo {
+  width: 68px;
+  height: 68px;
+  flex: 0 0 68px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 9px;
+  color: rgba(var(--v-theme-on-surface), .35);
+  background: rgba(var(--v-theme-on-surface), .045);
+}
+.compact-photo img { width: 100%; height: 100%; object-fit: contain; }
+.compact-product-info { flex: 1; min-width: 0; }
+.compact-product-name { font-size: 13px; font-weight: 800; line-height: 1.3; }
+.compact-product-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 5px;
+  font-size: 10px;
+  color: rgba(var(--v-theme-on-surface), .58);
+}
+.compact-count { flex-shrink: 0; }
+.compact-plans { padding: 0 10px 10px; display: grid; gap: 7px; }
+.compact-plan {
+  padding: 9px 11px;
+  border: 1px solid rgba(var(--v-border-color), .18);
+  border-radius: 9px;
+  background: rgba(var(--v-theme-on-surface), .018);
+}
+.compact-plan-selected {
+  border-color: rgba(var(--v-theme-success), .32);
+  background: rgba(var(--v-theme-success), .045);
+}
+.compact-plan-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.compact-plan-label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.compact-plan-label strong { font-size: 11.5px; line-height: 1.3; }
+.compact-plan-label span { font-size: 10px; color: rgba(var(--v-theme-on-surface), .55); }
+.compact-plan-data {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr .8fr;
+  gap: 8px;
+  margin-top: 9px;
+  align-items: end;
+}
+.compact-plan-data > div { min-width: 0; }
+.compact-plan-data small { display: block; font-size: 9px; color: rgba(var(--v-theme-on-surface), .55); }
+.compact-plan-data strong { display: block; font-size: 10px; font-weight: 750; white-space: nowrap; }
+.compact-primary-price strong { font-size: 14px; color: rgb(var(--v-theme-primary)); }
+@media (max-width: 600px) {
+  .compact-photo { width: 54px; height: 54px; flex-basis: 54px; }
+  .compact-product-head { gap: 8px; padding: 9px; }
+  .compact-count { display: none; }
+  .compact-plan-data { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+}
+
+/* TARJETAS PREMIUM */
+
+.workspace {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  max-width: 1800px;
+}
+
+.premium-card {
+  background: #fff;
+  color: #102349;
+  border: 1px solid #e8edf3;
+  border-radius: 16px;
+  padding: 15px;
+  margin-bottom: 14px;
+  box-shadow: 0 4px 18px rgba(21, 41, 71, .07);
+}
+
+.premium-top {
+  display: flex;
+  gap: 16px;
+  min-width: 0;
+}
+
+.premium-photo {
+  flex: 0 0 135px;
+  width: 135px;
+  height: 145px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f6f8fa;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.premium-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.premium-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.premium-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.premium-title-area {
+  min-width: 0;
+}
+
+.premium-category {
+  display: inline-block;
+  background: #d8f5ff;
+  color: #009bc8;
+  border-radius: 9px;
+  padding: 4px 9px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.premium-title-area h3 {
+  font-size: 18px;
+  line-height: 1.2;
+  margin: 7px 0 4px;
+  font-weight: 850;
+}
+
+.premium-meta {
+  color: #7585a0;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.premium-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  border-radius: 10px;
+  background: #e1f7ff;
+  color: #00a0c9;
+  padding: 9px;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.premium-specs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 18px;
+}
+
+.premium-spec {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  border-right: 1px solid #e6ebf2;
+  padding: 0 9px;
+}
+
+.premium-spec:first-child {
+  padding-left: 0;
+}
+
+.premium-spec:last-child {
+  border: 0;
+}
+
+.premium-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 35px;
+  width: 35px;
+  height: 35px;
+  border-radius: 10px;
+}
+
+.premium-icon.blue {
+  background: #e2f7ff;
+  color: #00a5d4;
+}
+
+.premium-icon.purple {
+  background: #efefff;
+  color: #6455bf;
+}
+
+.premium-icon.green {
+  background: #e0f8ec;
+  color: #00a55c;
+}
+
+.premium-icon.orange {
+  background: #fff1df;
+  color: #e78b00;
+}
+
+.premium-spec small,
+.premium-value small {
+  display: block;
+  color: #73839e;
+  font-size: 10px;
+}
+
+.premium-spec strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.premium-plans {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.premium-plan {
+  background: linear-gradient(110deg, #f3fdf8, #f8fffc);
+  border: 1px solid #c7eed9;
+  border-radius: 13px;
+  padding: 13px;
+}
+
+.premium-selected {
+  background: linear-gradient(110deg, #eafaf1, #f5fffa);
+  border-color: #9ce6bb;
+}
+
+.premium-plan-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.premium-plan-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.premium-plan-title strong {
+  color: #07823e;
+  font-size: 14px;
+  font-weight: 850;
+}
+
+.premium-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #00a551;
+  color: white;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+
+.premium-type {
+  background: #dff8e8;
+  color: #008c45;
+  border-radius: 30px;
+  padding: 4px 9px;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.premium-plan-header :deep(.v-btn) {
+  flex-shrink: 0;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.premium-values {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 15px;
+}
+
+.premium-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 8px;
+  border-right: 1px solid #dcece4;
+}
+
+.premium-value:first-child {
+  padding-left: 0;
+}
+
+.premium-value:last-child {
+  border: 0;
+}
+
+.premium-value strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+
+.premium-value:first-child strong {
+  font-size: 15px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1450px) {
+  .premium-photo {
+    flex-basis: 105px;
+    width: 105px;
+    height: 120px;
+  }
+
+  .premium-spec .premium-icon,
+  .premium-value .premium-icon {
+    display: none;
+  }
+
+  .premium-value {
+    padding: 0 5px;
+  }
+
+  .premium-value strong {
+    font-size: 11px;
+  }
+
+  .premium-value:first-child strong {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 1200px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .premium-spec .premium-icon,
+  .premium-value .premium-icon {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 700px) {
+  .premium-card {
+    padding: 10px;
+  }
+
+  .premium-photo {
+    flex: 0 0 80px;
+    width: 80px;
+    height: 90px;
+  }
+
+  .premium-title-area h3 {
+    font-size: 14px;
+  }
+
+  .premium-count {
+    display: none;
+  }
+
+  .premium-specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .premium-spec {
+    padding: 0;
+    border: 0;
+  }
+
+  .premium-spec .premium-icon {
+    display: none;
+  }
+
+  .premium-values {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .premium-value {
+    padding: 0;
+    border: 0;
+  }
+
+  .premium-value .premium-icon {
+    display: inline-flex;
+  }
+}
+
 </style>
+
+```
+
+````

@@ -68,6 +68,21 @@ export const useInventarioStore = defineStore("inventario",{
             // @ts-ignore
             const { data } = await $api.get(ruta)
             return data
-        }
+        },
+        async getPlanesPrecioContados() {
+            const { $api } = useNuxtApp()
+            const ruta = InventarioRoutes.inventario_plane_impresion_precio_contados()
+            // @ts-ignore
+            const { data } = await $api.get(ruta)
+            return data
+        },
+        async getPlanesPromoContado() {
+            const { $api } = useNuxtApp()
+            const ruta = InventarioRoutes.inventario_plane_impresion_promo_contado()
+            // @ts-ignore
+            const { data } = await $api.get(ruta)
+            return data
+        },
+
     }
 })
