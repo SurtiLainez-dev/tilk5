@@ -241,7 +241,7 @@ const estados = [
     color: 'warning'
   },
   {
-    estado: 'RECIBIDA',
+    estado: 'RECIBIDO',
     titulo: 'Recibidas',
     descripcion: 'Artículos recibidos',
     icono: 'mdi-package-check',
