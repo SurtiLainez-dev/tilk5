@@ -1,4 +1,3 @@
-
 import type {
     FichasGarantiasResponse,
     FichasGarantiasFiltrosType,
@@ -8,6 +7,78 @@ import type {
 
 import { SacRoutes } from '@apptypes/routes/sac'
 import { useUiStore } from '~/store/ui'
+
+/*
+|--------------------------------------------------------------------------
+| TIPOS PARA EL NUEVO ADMINISTRADOR
+|--------------------------------------------------------------------------
+*/
+
+export interface FiltrosAdministrableGarantias {
+    page?: number
+    per_page?: number
+    buscar?: string
+    estado?: string
+    ubicacion_articulo?: string
+
+    sucursales?: number[]
+    proveedores?: number[]
+    marcas?: number[]
+    modelos?: string[]
+
+    notificado_proveedor?: boolean
+    is_rechazado?: boolean
+    is_nota_aplicada?: boolean
+    con_nota_credito?: boolean
+    solo_activas?: boolean
+
+    venta_id?: number
+    factura_proveedor_id?: number
+
+    campo_id?: number
+    campo_valor?: string
+
+    ordenar_por?: string
+    orden?: 'asc' | 'desc'
+}
+
+export interface OpcionSucursalGarantia {
+    id: number
+    nombre: string
+}
+
+export interface OpcionProveedorGarantia {
+    id: number
+    nombre: string
+}
+
+export interface OpcionMarcaGarantia {
+    id: number
+    nombre: string
+    proveedor_id: number | null
+}
+
+export interface OpcionModeloGarantia {
+    modelo: string
+    marca_id: number | null
+}
+
+export interface OpcionesAdministradorGarantiasResponse {
+    ok: boolean
+    message: string
+    data: {
+        sucursales: OpcionSucursalGarantia[]
+        proveedores: OpcionProveedorGarantia[]
+        marcas: OpcionMarcaGarantia[]
+        modelos: OpcionModeloGarantia[]
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
+| SERVICIO DE FICHAS DE GARANTÍA
+|--------------------------------------------------------------------------
+*/
 
 export const FichasGarantiasService = () => {
     const { $api } = useNuxtApp()
@@ -24,6 +95,10 @@ export const FichasGarantiasService = () => {
      * - Notas de crédito
      * - Campos dinámicos
      * - Fichas activas
+     *
+     * IMPORTANTE:
+     * Esta función permanece sin modificaciones.
+     * La utiliza la primera pantalla.
      */
     const getDataFichasGarantias = async (
         filtros: FichasGarantiasFiltrosType = {}
@@ -101,6 +176,9 @@ export const FichasGarantiasService = () => {
      * Recargar información completa del administrador.
      *
      * Incluye fichas y configuración de columnas.
+     *
+     * IMPORTANTE:
+     * Se conserva exactamente su funcionamiento anterior.
      */
     const getAdministradorFichasGarantias = async (
         filtros: FichasGarantiasFiltrosType = {}
@@ -135,6 +213,9 @@ export const FichasGarantiasService = () => {
         useUi.notify(texto, 'error')
     }
 
+    /**
+     * Obtener campos personalizados.
+     */
     const getCamposPersonalizados = async (
         incluirInactivos = false
     ) => {
@@ -146,9 +227,13 @@ export const FichasGarantiasService = () => {
                 }
             }
         )
+
         return data
     }
 
+    /**
+     * Crear campo personalizado.
+     */
     const crearCampoPersonalizado = async (
         payload: GuardarCampoGarantia
     ) => {
@@ -156,9 +241,13 @@ export const FichasGarantiasService = () => {
             '/sac/garantias/campos',
             payload
         )
+
         return data
     }
 
+    /**
+     * Actualizar campo personalizado.
+     */
     const actualizarCampoPersonalizado = async (
         id: number,
         payload: GuardarCampoGarantia
@@ -167,18 +256,26 @@ export const FichasGarantiasService = () => {
             `/sac/garantias/campos/${id}`,
             payload
         )
+
         return data
     }
 
+    /**
+     * Desactivar campo personalizado.
+     */
     const desactivarCampoPersonalizado = async (
         id: number
     ) => {
         const { data } = await $api.delete(
             `/sac/garantias/campos/${id}`
         )
+
         return data
     }
 
+    /**
+     * Guardar valor personalizado de una ficha.
+     */
     const guardarValorPersonalizado = async (
         fichaId: number,
         campoId: number,
@@ -199,7 +296,110 @@ export const FichasGarantiasService = () => {
         return data
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | NUEVO: LISTADO DEL ADMINISTRADOR PARA AG GRID
+    |--------------------------------------------------------------------------
+    |
+    | Endpoint:
+    | GET /sac/garantias/administrable
+    |
+    | Esta función NO utiliza getDataFichasGarantias().
+    | Consulta exclusivamente el nuevo endpoint administrativo.
+    |
+    | Soporta filtros múltiples por:
+    | - Sucursales
+    | - Proveedores
+    | - Marcas
+    | - Modelos
+    |
+    | Conserva la paginación del backend.
+    */
+
+    const getListadoAdministrableFichasGarantias = async (
+        filtros: FiltrosAdministrableGarantias = {}
+    ): Promise<FichasGarantiasResponse> => {
+
+        const params = new URLSearchParams()
+
+        Object.entries(filtros).forEach(([key, value]) => {
+
+            if (
+                value === undefined ||
+                value === null ||
+                value === ''
+            ) {
+                return
+            }
+
+            if (Array.isArray(value)) {
+
+                value.forEach((item) => {
+                    params.append(
+                        `${key}[]`,
+                        String(item)
+                    )
+                })
+
+            } else {
+
+                params.append(
+                    key,
+                    String(value)
+                )
+            }
+        })
+
+        const urlBase = '/sac/garantias/administrable'
+        const queryString = params.toString()
+
+        const url = queryString
+            ? `${urlBase}?${queryString}`
+            : urlBase
+
+        // @ts-ignore - Tipado del plugin $api existente
+        const { data } = await $api.get<FichasGarantiasResponse>(url)
+
+        return data
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | NUEVO: OPCIONES DE FILTROS DEL ADMINISTRADOR
+    |--------------------------------------------------------------------------
+    |
+    | Endpoint:
+    | GET /sac/garantias/administrable/opciones
+    |
+    | Devuelve:
+    | - Sucursales
+    | - Proveedores
+    | - Marcas
+    | - Modelos
+    |
+    | Se utiliza para los filtros con checkboxes.
+    */
+
+    const getOpcionesAdministradorFichasGarantias =
+        async (): Promise<OpcionesAdministradorGarantiasResponse> => {
+
+            const url = '/sac/garantias/administrable/opciones'
+
+            // @ts-ignore - Tipado del plugin $api existente
+            const { data } =
+                await $api.get<OpcionesAdministradorGarantiasResponse>(url)
+
+            return data
+        }
+
+    /*
+    |--------------------------------------------------------------------------
+    | RETORNAR FUNCIONES
+    |--------------------------------------------------------------------------
+    */
+
     return {
+        // Funciones existentes
         getDataFichasGarantias,
         getIndicadoresFichasGarantias,
         getFiltrosFichasGarantias,
@@ -211,8 +411,18 @@ export const FichasGarantiasService = () => {
         actualizarCampoPersonalizado,
         crearCampoPersonalizado,
         getCamposPersonalizados,
+
+        // Nuevas funciones para AG Grid
+        getListadoAdministrableFichasGarantias,
+        getOpcionesAdministradorFichasGarantias,
     }
 }
+
+/*
+|--------------------------------------------------------------------------
+| TIPOS EXISTENTES PARA CAMPOS PERSONALIZADOS
+|--------------------------------------------------------------------------
+*/
 
 type TipoCampoGarantia =
     | 'texto'

@@ -21,6 +21,8 @@
     "@tiptap/starter-kit": "^3.31.3",
     "@tiptap/vue-3": "^3.31.3",
     "@vueup/vue-quill": "^1.2.0",
+    "ag-grid-community": "^36.2.0",
+    "ag-grid-vue3": "^36.2.0",
     "axios": "^1.13.2",
     "chart.js": "^4.5.1",
     "chartjs-plugin-datalabels": "^2.2.0",
