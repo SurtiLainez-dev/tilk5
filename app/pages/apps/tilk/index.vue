@@ -176,6 +176,28 @@
           </v-expand-transition>
         </v-card>
       </v-col>
+
+
+      <!-- INVENTARIO -->
+      <v-col cols="12" sm="6" md="4" lg="4">
+        <v-card
+            class="module-card"
+            elevation="0"
+            @click="abrirInventario"
+        >
+          <div class="module-content">
+            <div class="module-icon">
+              <v-icon size="32">mdi-package-variant-closed</v-icon>
+            </div>
+
+            <div>
+              <h3>Inventario</h3>
+              <p>Consulta de artículos y disponibilidad</p>
+            </div>
+          </div>
+        </v-card>
+      </v-col>
+
     </v-row>
   </section>
 </template>
@@ -196,6 +218,17 @@ function toggleMenu(menu: string) {
 
 function goTo(path: string) {
   router.push(path);
+}
+
+function abrirInventario(event: MouseEvent) {
+  goInOrNew(event, {
+    appKey: "tilk",
+    path: "/apps/tilk/inventario",
+    title: "Inventario",
+    icon: "mdi-package-variant-closed",
+    forceNew: true,
+    focus: true,
+  });
 }
 
 type GarantiaOpcion = "nueva" | "listado" | "buscar";

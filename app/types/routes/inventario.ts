@@ -14,4 +14,7 @@ export const InventarioRoutes = {
     inveentario_planes_articulo:(cod:string) => `/v2.0/inventario/precio/articulo/${cod}/planes_activos`,
     inventario_plane_impresion_promo_contado: ()=> `/v2.0/inventario/precio/planes_promo_contado`,
     inventario_plane_impresion_precio_contados: ()=> `/v2.0/inventario/precio/planes_precio_contados`,
+    inventario_catalogo:()=> `/inventario-vendedor/catalogo`,
+    inventario_filtros:()=> `/inventario-vendedor/filtros`,
+    inventario_articulo:(slug:string)=> `/inventario-vendedor/articulo/${slug}`
 }

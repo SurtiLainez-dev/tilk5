@@ -1,27 +1,31 @@
 
 <template>
-  <div class="comentarios-workspace">
-    <div class="comentarios-header">
+  <div class="garantia-comentarios">
+    <!-- Encabezado -->
+    <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-3">
       <div class="d-flex align-center ga-2">
         <v-icon
             icon="mdi-comment-text-multiple-outline"
             color="primary"
-            size="24"
+            size="20"
         />
-        <div>
-          <div class="titulo">Comentarios de la garantía</div>
-          <div class="subtitulo">
-            Historial de seguimiento y observaciones
-          </div>
-        </div>
+
+        <span class="text-subtitle-1 font-weight-bold">
+          Comentarios
+        </span>
+
+        <v-chip size="x-small" color="default">
+          {{ comentariosOrdenados.length }}
+        </v-chip>
       </div>
 
       <v-btn
           v-if="editable"
           color="primary"
           size="small"
+          variant="flat"
           prepend-icon="mdi-plus"
-          @click="modalComentario = true"
+          @click="abrirModal"
       >
         Agregar comentario
       </v-btn>
@@ -33,106 +37,116 @@
         variant="tonal"
         density="compact"
         class="mb-3"
+        closable
+        @click:close="error = ''"
     >
       {{ error }}
     </v-alert>
 
-    <div v-if="!comentariosOrdenados.length" class="sin-comentarios">
-      <v-icon
-          icon="mdi-comment-text-outline"
-          size="34"
-          color="grey-lighten-1"
-      />
-      <strong>No hay comentarios registrados</strong>
-      <span>Los comentarios de seguimiento aparecerán aquí.</span>
-    </div>
-
-    <div v-else class="comentarios-lista">
-      <section
-          v-for="grupo in comentariosAgrupados"
-          :key="grupo.clave"
-          class="grupo-dia"
+    <!-- Tabla agrupada por día -->
+    <div class="comentarios-tabla">
+      <div
+          v-if="!comentariosOrdenados.length"
+          class="text-center py-10 text-medium-emphasis"
       >
-        <div class="grupo-fecha">
-          <v-icon
-              icon="mdi-calendar-month-outline"
-              size="18"
-              color="primary"
-          />
-          <span>{{ grupo.fecha }}</span>
-          <span class="grupo-contador">
-            {{ grupo.comentarios.length }}
-            {{ grupo.comentarios.length === 1 ? 'comentario' : 'comentarios' }}
-          </span>
+        <v-icon
+            icon="mdi-comment-outline"
+            size="34"
+            class="mb-2"
+        />
+        <div class="text-body-2">
+          No hay comentarios registrados.
         </div>
+      </div>
 
-        <div class="grupo-contenido">
-          <div
-              v-for="comentario in grupo.comentarios"
-              :key="comentario.id"
-              class="comentario-item"
-          >
-            <div class="comentario-avatar">
-              <v-avatar
-                  v-if="comentario.user?.colaborador?.foto_perfil"
-                  size="38"
-                  :image="comentario.user.colaborador.foto_perfil"
+      <template v-else>
+        <div
+            v-for="grupo in comentariosAgrupados"
+            :key="grupo.fecha"
+            class="grupo-comentarios"
+        >
+          <div class="grupo-fecha">
+            <div class="d-flex align-center ga-2">
+              <v-icon
+                  icon="mdi-calendar-blank-outline"
+                  size="15"
+                  color="primary"
               />
-              <v-avatar
-                  v-else
-                  size="38"
-                  color="blue-lighten-5"
+              <span>{{ grupo.titulo }}</span>
+            </div>
+
+            <span class="grupo-contador">
+              {{ grupo.items.length }}
+              {{ grupo.items.length === 1 ? 'comentario' : 'comentarios' }}
+            </span>
+          </div>
+
+          <div
+              v-for="comentario in grupo.items"
+              :key="comentario.id"
+              class="comentario-fila"
+          >
+            <div class="comentario-autor">
+              <span class="autor-nombre">
+                {{ nombreAutor(comentario) }}
+              </span>
+
+              <span
+                  v-if="comentario.user?.usuario"
+                  class="autor-usuario"
               >
-                <span class="avatar-iniciales">
-                  {{ iniciales(comentario) }}
-                </span>
-              </v-avatar>
+                @{{ comentario.user.usuario }}
+              </span>
             </div>
 
             <div class="comentario-contenido">
-              <div class="comentario-top">
-                <div class="comentario-autor">
-                  <strong>{{ nombreAutor(comentario) }}</strong>
-                  <span
-                      v-if="comentario.user?.usuario"
-                      class="usuario"
-                  >
-                    @{{ comentario.user.usuario }}
-                  </span>
-                </div>
-
-                <div class="comentario-fecha">
-                  <v-icon icon="mdi-clock-outline" size="15" />
-                  {{ formatearHora(comentario.created_at) }}
-                </div>
-              </div>
-
               <div class="comentario-texto">
-                {{ comentario.comentario }}
+                {{ textoComentario(comentario) }}
               </div>
 
               <div
                   v-if="comentario.file"
                   class="comentario-adjunto"
               >
-                <v-icon icon="mdi-paperclip" size="16" />
+                <v-icon icon="mdi-paperclip" size="13" />
                 Archivo adjunto
               </div>
             </div>
+
+            <div class="comentario-hora">
+              {{ formatearHora(comentario.created_at) }}
+            </div>
           </div>
         </div>
-      </section>
+      </template>
     </div>
 
-    <v-dialog v-model="modalComentario" max-width="560">
+    <!-- Modal -->
+    <v-dialog
+        v-model="modalComentario"
+        max-width="520"
+        :fullscreen="smAndDown"
+        persistent
+    >
       <v-card rounded="lg">
-        <v-card-title class="modal-titulo">
+        <v-card-title class="d-flex align-center ga-2">
           <v-icon
               icon="mdi-comment-plus-outline"
               color="primary"
-              class="mr-2"
           />
-          Nuevo comentario
+          <span class="text-subtitle-1 font-weight-bold">
+            Agregar comentario
+          </span>
+
+          <v-spacer />
+
+          <v-btn
+              icon="mdi-close"
+              variant="text"
+              size="small"
+              :disabled="guardando"
+              @click="modalComentario = false"
+          />
         </v-card-title>
 
         <v-divider />
@@ -141,14 +155,13 @@
           <v-textarea
               v-model="nuevoComentario"
               label="Comentario"
-              placeholder="Escribe el seguimiento o la observación..."
+              placeholder="Escribe el seguimiento de la garantía..."
               variant="outlined"
               density="comfortable"
-              rows="5"
+              rows="4"
               auto-grow
-              counter="2000"
               maxlength="2000"
-              autofocus
+              counter
               :disabled="guardando"
           />
         </v-card-text>
@@ -167,12 +180,12 @@
           <v-btn
               color="primary"
               variant="flat"
-              prepend-icon="mdi-content-save-outline"
+              prepend-icon="mdi-send"
               :loading="guardando"
               :disabled="!nuevoComentario.trim()"
               @click="guardarComentario"
           >
-            Guardar comentario
+            Publicar
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -182,46 +195,35 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useDisplay } from 'vuetify'
 import { FichaGarantiaService } from '@/services/sac/ficha_garantia.service'
-
-interface Colaborador {
-  id: number
-  nombres: string | null
-  apellidos: string | null
-  foto_perfil?: string | null
-}
-
-interface Usuario {
-  id: number
-  usuario: string | null
-  colaborador?: Colaborador | null
-}
 
 interface ComentarioGarantia {
   id: number
-  comentario: string
+  comentario?: string | null
+  contenido?: string | null
   created_at: string | null
-  updated_at?: string | null
   user_id?: number | null
   file?: string | null
-  user?: Usuario | null
-}
-
-interface GrupoComentarios {
-  clave: string
-  fecha: string
-  comentarios: ComentarioGarantia[]
+  user?: {
+    id: number
+    usuario?: string | null
+    colaborador?: {
+      nombres?: string | null
+      apellidos?: string | null
+    } | null
+  } | null
 }
 
 const props = withDefaults(
     defineProps<{
       slug: string
-      comentarios: ComentarioGarantia[]
+      comentarios?: ComentarioGarantia[]
       editable?: boolean
     }>(),
     {
-      editable: false,
-      comentarios: () => []
+      comentarios: () => [],
+      editable: false
     }
 )
 
@@ -230,20 +232,12 @@ const emit = defineEmits<{
 }>()
 
 const service = FichaGarantiaService()
+const { smAndDown } = useDisplay()
 
 const modalComentario = ref(false)
 const nuevoComentario = ref('')
 const guardando = ref(false)
 const error = ref('')
-
-const comentariosOrdenados = computed(() => {
-  return [...props.comentarios].sort((a, b) => {
-    const fechaA = new Date(a.created_at || 0).getTime()
-    const fechaB = new Date(b.created_at || 0).getTime()
-
-    return fechaB - fechaA
-  })
-})
 
 function obtenerFecha(valor: string | null): Date | null {
   if (!valor) return null
@@ -253,36 +247,22 @@ function obtenerFecha(valor: string | null): Date | null {
   return Number.isNaN(fecha.getTime()) ? null : fecha
 }
 
-function claveDia(valor: string | null): string {
+function fechaClave(valor: string | null): string {
   const fecha = obtenerFecha(valor)
 
   if (!fecha) return 'sin-fecha'
 
-  const anio = fecha.getFullYear()
-  const mes = String(fecha.getMonth() + 1).padStart(2, '0')
-  const dia = String(fecha.getDate()).padStart(2, '0')
-
-  return `${anio}-${mes}-${dia}`
+  return [
+    fecha.getFullYear(),
+    String(fecha.getMonth() + 1).padStart(2, '0'),
+    String(fecha.getDate()).padStart(2, '0')
+  ].join('-')
 }
 
 function formatearDia(valor: string | null): string {
   const fecha = obtenerFecha(valor)
 
   if (!fecha) return 'Sin fecha'
-
-  const hoy = new Date()
-  const ayer = new Date()
-  ayer.setDate(hoy.getDate() - 1)
-
-  const clave = claveDia(valor)
-
-  if (clave === claveDia(hoy.toISOString())) {
-    return 'Hoy'
-  }
-
-  if (clave === claveDia(ayer.toISOString())) {
-    return 'Ayer'
-  }
 
   const texto = fecha.toLocaleDateString('es-HN', {
     weekday: 'long',
@@ -297,7 +277,7 @@ function formatearDia(valor: string | null): string {
 function formatearHora(valor: string | null): string {
   const fecha = obtenerFecha(valor)
 
-  if (!fecha) return 'Sin hora'
+  if (!fecha) return '--'
 
   return fecha.toLocaleTimeString('es-HN', {
     hour: '2-digit',
@@ -306,61 +286,66 @@ function formatearHora(valor: string | null): string {
   })
 }
 
-const comentariosAgrupados = computed<GrupoComentarios[]>(() => {
-  const grupos: GrupoComentarios[] = []
-  const indice = new Map<string, GrupoComentarios>()
+function nombreAutor(comentario: ComentarioGarantia): string {
+  const colaborador = comentario.user?.colaborador
+
+  const nombre = [
+    colaborador?.nombres,
+    colaborador?.apellidos
+  ].filter(Boolean).join(' ').trim()
+
+  if (nombre) return nombre
+
+  return comentario.user?.usuario || 'No disponible'
+}
+
+function textoComentario(comentario: ComentarioGarantia): string {
+  return comentario.comentario ||
+      comentario.contenido ||
+      'Sin descripción'
+}
+
+const comentariosOrdenados = computed(() => {
+  return [...props.comentarios].sort((a, b) => {
+    const fechaA = obtenerFecha(a.created_at)?.getTime() ?? 0
+    const fechaB = obtenerFecha(b.created_at)?.getTime() ?? 0
+
+    return fechaB - fechaA || b.id - a.id
+  })
+})
+
+const comentariosAgrupados = computed(() => {
+  const grupos: {
+    fecha: string
+    titulo: string
+    items: ComentarioGarantia[]
+  }[] = []
 
   for (const comentario of comentariosOrdenados.value) {
-    const clave = claveDia(comentario.created_at)
+    const fecha = fechaClave(comentario.created_at)
 
-    let grupo = indice.get(clave)
+    let grupo = grupos.find(item => item.fecha === fecha)
 
     if (!grupo) {
       grupo = {
-        clave,
-        fecha: formatearDia(comentario.created_at),
-        comentarios: []
+        fecha,
+        titulo: formatearDia(comentario.created_at),
+        items: []
       }
 
-      indice.set(clave, grupo)
       grupos.push(grupo)
     }
 
-    grupo.comentarios.push(comentario)
+    grupo.items.push(comentario)
   }
 
   return grupos
 })
 
-function nombreAutor(comentario: ComentarioGarantia): string {
-  const colaborador = comentario.user?.colaborador
-
-  if (colaborador) {
-    const nombre = [
-      colaborador.nombres,
-      colaborador.apellidos
-    ].filter(Boolean).join(' ').trim()
-
-    if (nombre) return nombre
-  }
-
-  if (comentario.user?.usuario) {
-    return comentario.user.usuario
-  }
-
-  return comentario.user_id
-      ? `Usuario #${comentario.user_id}`
-      : 'Usuario no disponible'
-}
-
-function iniciales(comentario: ComentarioGarantia): string {
-  const nombre = nombreAutor(comentario)
-  const palabras = nombre.trim().split(/\s+/)
-
-  return palabras
-      .slice(0, 2)
-      .map(palabra => palabra.charAt(0).toUpperCase())
-      .join('')
+function abrirModal() {
+  error.value = ''
+  nuevoComentario.value = ''
+  modalComentario.value = true
 }
 
 async function guardarComentario() {
@@ -385,12 +370,13 @@ async function guardarComentario() {
 
     nuevoComentario.value = ''
     modalComentario.value = false
+
     emit('actualizado')
   } catch (e: any) {
     error.value =
         e?.response?.data?.message ||
         e?.message ||
-        'Ocurrió un error al guardar el comentario.'
+        'Error al publicar el comentario.'
   } finally {
     guardando.value = false
   }
@@ -398,158 +384,81 @@ async function guardarComentario() {
 </script>
 
 <style scoped>
-.comentarios-workspace {
+.garantia-comentarios {
   width: 100%;
   min-width: 0;
 }
 
-.comentarios-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 18px;
-}
-
-.titulo {
-  font-size: 18px;
-  font-weight: 800;
-  color: #293746;
-}
-
-.subtitulo {
-  font-size: 13px;
-  color: #82909e;
-  margin-top: 3px;
-}
-
-.sin-comentarios {
-  min-height: 180px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: #8995a3;
-  font-size: 14px;
-}
-
-.sin-comentarios strong {
-  font-size: 15px;
-  color: #667587;
-}
-
-.comentarios-lista {
-  display: flex;
-  flex-direction: column;
-  gap: 17px;
-  max-height: 570px;
-  overflow-y: auto;
-  padding-right: 5px;
-}
-
-.grupo-dia {
-  border: 1px solid #e1e8ef;
-  border-radius: 10px;
-  background: #fff;
+.comentarios-tabla {
+  border: 1px solid #e5eaf0;
+  border-radius: 9px;
   overflow: hidden;
+  background: #fff;
+}
+
+.grupo-comentarios + .grupo-comentarios {
+  border-top: 1px solid #dce5ec;
 }
 
 .grupo-fecha {
+  background: #f0f5f9;
+  padding: 9px 12px;
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 9px;
-  padding: 11px 15px;
-  background: #f3f8fc;
-  border-bottom: 1px solid #e1e8ef;
-  font-size: 14px;
-  font-weight: 800;
+  gap: 8px;
   color: #344b60;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .grupo-contador {
-  margin-left: auto;
-  font-size: 12px;
-  font-weight: 600;
-  color: #8795a3;
+  color: #8798a9;
+  font-size: 10px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
-.grupo-contenido {
-  width: 100%;
+.comentario-fila {
+  display: grid;
+  grid-template-columns: minmax(130px, 190px) minmax(0, 1fr) 90px;
+  gap: 14px;
+  align-items: start;
+  padding: 11px 13px;
+  border-top: 1px solid #edf0f3;
 }
 
-.comentario-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 13px 15px;
-  background: #fff;
-}
-
-.comentario-item + .comentario-item {
-  border-top: 1px solid #e7edf2;
-}
-
-.comentario-avatar {
-  flex-shrink: 0;
-}
-
-.avatar-iniciales {
-  font-size: 13px;
-  font-weight: 800;
-  color: #009fc8;
-}
-
-.comentario-contenido {
-  flex: 1;
-  min-width: 0;
-}
-
-.comentario-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  margin-bottom: 7px;
+.comentario-fila:hover {
+  background: #fafcfe;
 }
 
 .comentario-autor {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.comentario-autor strong {
-  font-size: 14px;
-  font-weight: 800;
-  color: #263747;
-  line-height: 1.3;
+.autor-nombre {
+  font-size: 12px;
+  font-weight: 700;
+  color: #33465a;
+  overflow-wrap: anywhere;
 }
 
-.usuario {
-  font-size: 12px;
-  color: #82909e;
+.autor-usuario {
+  font-size: 10px;
+  color: #8a9bab;
 }
 
-.comentario-fecha {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  color: #83919f;
-  white-space: nowrap;
+.comentario-contenido {
+  min-width: 0;
 }
 
 .comentario-texto {
-  padding: 0;
-  background: transparent;
-  border-radius: 0;
-  font-size: 15px;
-  color: #344454;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #425466;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -557,52 +466,49 @@ async function guardarComentario() {
 .comentario-adjunto {
   display: flex;
   align-items: center;
-  gap: 5px;
-  margin-top: 8px;
-  color: #009fc8;
-  font-size: 13px;
+  gap: 4px;
+  margin-top: 5px;
+  font-size: 11px;
+  color: #00a5c8;
 }
 
-.modal-titulo {
-  display: flex;
-  align-items: center;
-  font-size: 17px;
-  font-weight: 800;
+.comentario-hora {
+  font-size: 11px;
+  color: #8898a8;
+  text-align: right;
+  white-space: nowrap;
 }
 
 @media (max-width: 600px) {
-  .comentarios-header {
-    align-items: flex-start;
-  }
-
-  .titulo {
-    font-size: 16px;
-  }
-
   .grupo-fecha {
-    padding: 10px 12px;
-    font-size: 13px;
-  }
-
-  .grupo-contador {
+    padding: 8px 10px;
     font-size: 11px;
   }
 
-  .comentario-item {
-    padding: 11px 10px;
-    gap: 9px;
+  .comentario-fila {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    padding: 10px;
   }
 
-  .comentario-autor strong {
-    font-size: 13px;
+  .comentario-autor {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .comentario-hora {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 10px;
+  }
+
+  .comentario-contenido {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 
   .comentario-texto {
-    font-size: 14px;
-  }
-
-  .comentario-fecha {
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 </style>
