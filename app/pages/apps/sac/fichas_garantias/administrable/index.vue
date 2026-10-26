@@ -56,6 +56,7 @@ type Filtros = {
   proveedores: number[]
   marcas: number[]
   modelos: string[]
+  estados: string[]
 }
 
 type ColumnaAdmin = {
@@ -97,7 +98,8 @@ const filtrosActivos = ref<Filtros>({
   sucursales: [],
   proveedores: [],
   marcas: [],
-  modelos: []
+  modelos: [],
+  estados: []
 })
 
 // COLUMNAS
@@ -145,7 +147,8 @@ const cantidadFiltrosActivos = computed(() =>
     filtrosActivos.value.sucursales.length +
     filtrosActivos.value.proveedores.length +
     filtrosActivos.value.marcas.length +
-    filtrosActivos.value.modelos.length
+    filtrosActivos.value.modelos.length +
+    filtrosActivos.value.estados.length
 )
 
 // CARGAR OPCIONES DE FILTROS
@@ -203,7 +206,8 @@ async function cargarListadoFiltrado() {
     sucursales: filtrosActivos.value.sucursales,
     proveedores: filtrosActivos.value.proveedores,
     marcas: filtrosActivos.value.marcas,
-    modelos: filtrosActivos.value.modelos
+    modelos: filtrosActivos.value.modelos,
+    estados: filtrosActivos.value.estados
   } as any)
 }
 
@@ -212,7 +216,8 @@ async function aplicarFiltros(filtros: Filtros) {
     sucursales: [...filtros.sucursales],
     proveedores: [...filtros.proveedores],
     marcas: [...filtros.marcas],
-    modelos: [...filtros.modelos]
+    modelos: [...filtros.modelos],
+    estados: [...filtros.estados]
   }
 
   pagina.value = 1

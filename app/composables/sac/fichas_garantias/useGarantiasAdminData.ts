@@ -1,3 +1,4 @@
+
 import { ref } from 'vue'
 import {
     FichasGarantiasService,
@@ -16,8 +17,14 @@ export function useGarantiasAdminData() {
     const total = ref(0)
     const totalPaginas = ref(1)
 
+    // Incluye el nuevo filtro múltiple de estados
+    // sin modificar los filtros anteriores.
+    type FiltrosGarantias = FiltrosAdministrableGarantias & {
+        estados?: string[]
+    }
+
     const cargarFichas = async (
-        filtros: FiltrosAdministrableGarantias = {}
+        filtros: FiltrosGarantias = {}
     ) => {
         cargando.value = true
         error.value = ''
@@ -63,6 +70,7 @@ export function useGarantiasAdminData() {
             fichas.value = []
             total.value = 0
             totalPaginas.value = 1
+
         } finally {
             cargando.value = false
         }

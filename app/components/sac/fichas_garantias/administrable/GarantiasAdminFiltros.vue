@@ -13,7 +13,8 @@ export interface FiltrosSeleccionados {
   sucursales: number[]
   proveedores: number[]
   marcas: number[]
-  modelos: string[]
+  modelos: string[],
+  estados: string[]
 }
 
 const props = withDefaults(defineProps<{
@@ -34,28 +35,32 @@ const seleccion = ref<FiltrosSeleccionados>({
   sucursales: [],
   proveedores: [],
   marcas: [],
-  modelos: []
+  modelos: [],
+  estados: []
 })
 
 const busquedas = ref({
   sucursales: '',
   proveedores: '',
   marcas: '',
-  modelos: ''
+  modelos: '',
+  estados: ''
 })
 
 const menus = ref({
   sucursales: false,
   proveedores: false,
   marcas: false,
-  modelos: false
+  modelos: false,
+  estados: false
 })
 
 const grupos = [
   { key: 'sucursales', titulo: 'Sucursales', icono: 'mdi-store' },
   { key: 'proveedores', titulo: 'Proveedores', icono: 'mdi-truck' },
   { key: 'marcas', titulo: 'Marcas', icono: 'mdi-tag' },
-  { key: 'modelos', titulo: 'Modelos', icono: 'mdi-package-variant' }
+  { key: 'modelos', titulo: 'Modelos', icono: 'mdi-package-variant' },
+  { key: 'estados', titulo: 'Estados', icono: 'mdi-list-status' }
 ] as const
 
 type Grupo = typeof grupos[number]['key']
@@ -68,23 +73,39 @@ function nombreOpcion(item: OpcionFiltro, grupo: Grupo) {
   )
 }
 
+
 function valorOpcion(item: OpcionFiltro, grupo: Grupo) {
-  return grupo === 'modelos'
-      ? String(item.modelo ?? '')
-      : Number(item.id)
+  if (grupo === 'modelos') {
+    return String(item.modelo ?? '')
+  }
+
+  if (grupo === 'estados') {
+    return String(item.nombre ?? '')
+  }
+
+  return Number(item.id)
 }
 
 const opciones = computed<Record<Grupo, OpcionFiltro[]>>(() => ({
   sucursales: props.sucursales,
   proveedores: props.proveedores,
+
   marcas: props.marcas.filter(item =>
       seleccion.value.proveedores.length === 0 ||
       seleccion.value.proveedores.includes(Number(item.proveedor_id))
   ),
+
   modelos: props.modelos.filter(item =>
       seleccion.value.marcas.length === 0 ||
       seleccion.value.marcas.includes(Number(item.marca_id))
-  )
+  ),
+
+  estados: [
+    { nombre: 'Pendiente' },
+    { nombre: 'Recibido' },
+    { nombre: 'Procesando' },
+    { nombre: 'Cerrado' }
+  ]
 }))
 
 function opcionesFiltradas(grupo: Grupo) {
@@ -100,6 +121,26 @@ function estaSeleccionado(grupo: Grupo, valor: number | string) {
       .includes(valor)
 }
 
+function asignarSeleccion(
+    grupo: Grupo,
+    valores: (number | string)[]
+) {
+  if (grupo === 'estados') {
+    seleccion.value.estados = valores.map(String)
+  } else if (grupo === 'modelos') {
+    seleccion.value.modelos = valores.map(String)
+  } else if (grupo === 'sucursales') {
+    seleccion.value.sucursales = valores.map(Number)
+  } else if (grupo === 'proveedores') {
+    seleccion.value.proveedores = valores.map(Number)
+    seleccion.value.marcas = []
+    seleccion.value.modelos = []
+  } else {
+    seleccion.value.marcas = valores.map(Number)
+    seleccion.value.modelos = []
+  }
+}
+
 function alternar(grupo: Grupo, valor: number | string) {
   const actual = seleccion.value[grupo] as (number | string)[]
 
@@ -107,19 +148,7 @@ function alternar(grupo: Grupo, valor: number | string) {
       ? actual.filter(item => item !== valor)
       : [...actual, valor]
 
-  // Se mantiene el tipo de cada selección.
-  if (grupo === 'modelos') {
-    seleccion.value.modelos = siguiente.map(String)
-  } else if (grupo === 'sucursales') {
-    seleccion.value.sucursales = siguiente.map(Number)
-  } else if (grupo === 'proveedores') {
-    seleccion.value.proveedores = siguiente.map(Number)
-    seleccion.value.marcas = []
-    seleccion.value.modelos = []
-  } else {
-    seleccion.value.marcas = siguiente.map(Number)
-    seleccion.value.modelos = []
-  }
+  asignarSeleccion(grupo, siguiente)
 }
 
 function seleccionarTodos(grupo: Grupo) {
@@ -128,35 +157,14 @@ function seleccionarTodos(grupo: Grupo) {
   )
 
   const actual = seleccion.value[grupo] as (number | string)[]
-  const siguiente = [...new Set([...actual, ...valores])]
 
-  if (grupo === 'modelos') {
-    seleccion.value.modelos = siguiente.map(String)
-  } else if (grupo === 'sucursales') {
-    seleccion.value.sucursales = siguiente.map(Number)
-  } else if (grupo === 'proveedores') {
-    seleccion.value.proveedores = siguiente.map(Number)
-    seleccion.value.marcas = []
-    seleccion.value.modelos = []
-  } else {
-    seleccion.value.marcas = siguiente.map(Number)
-    seleccion.value.modelos = []
-  }
+  asignarSeleccion(grupo, [
+    ...new Set([...actual, ...valores])
+  ])
 }
 
 function limpiarGrupo(grupo: Grupo) {
-  if (grupo === 'sucursales') {
-    seleccion.value.sucursales = []
-  } else if (grupo === 'proveedores') {
-    seleccion.value.proveedores = []
-    seleccion.value.marcas = []
-    seleccion.value.modelos = []
-  } else if (grupo === 'marcas') {
-    seleccion.value.marcas = []
-    seleccion.value.modelos = []
-  } else {
-    seleccion.value.modelos = []
-  }
+  asignarSeleccion(grupo, [])
 }
 
 function aplicar() {
@@ -164,7 +172,8 @@ function aplicar() {
     sucursales: [...seleccion.value.sucursales],
     proveedores: [...seleccion.value.proveedores],
     marcas: [...seleccion.value.marcas],
-    modelos: [...seleccion.value.modelos]
+    modelos: [...seleccion.value.modelos],
+    estados: [...seleccion.value.estados]
   })
 }
 
@@ -173,7 +182,8 @@ function limpiarTodo() {
     sucursales: [],
     proveedores: [],
     marcas: [],
-    modelos: []
+    modelos: [],
+    estados: []
   }
 
   aplicar()
