@@ -285,7 +285,7 @@ export function FichaGarantiaService() {
 
     async function guardarNotaCredito(
         slug: string,
-        num_nota_credito: string
+        num_nota_credito: number
     ) {
         const response = await $api.put(
             `${ruta(slug)}/nota-credito`,
@@ -320,6 +320,66 @@ export function FichaGarantiaService() {
         return response.data
     }
 
+    async function getNotasCreditosProveedor(
+        slug: string,
+        proveedorId: number
+    ): Promise<NotasCreditoProveedorResponse> {
+        const { data } = await $api.get(
+            `${ruta(slug)}/notas-creditos/proveedor/${proveedorId}`
+        )
+
+        return data
+    }
+
+    async function getNotasCreditosProveedor(
+        slug: string,
+        proveedorId: number
+    ): Promise<ApiResponse<NotaCreditoProveedor[]>> {
+        const { data } = await $api.get(
+            `${ruta(slug)}/notas-creditos/proveedor/${proveedorId}`
+        )
+
+        return data
+    }
+
+    async function crearNotaCredito(
+        slug: string,
+        payload: {
+            referencia: string
+            concepto: string
+            total: number
+            factura_proveedor_id?: number | null
+            file: File
+        }
+    ) {
+        const formData = new FormData()
+
+        formData.append('referencia', payload.referencia.trim())
+        formData.append('concepto', payload.concepto.trim())
+        formData.append('total', String(payload.total))
+        formData.append('file', payload.file, payload.file.name)
+
+        if (payload.factura_proveedor_id != null) {
+            formData.append(
+                'factura_proveedor_id',
+                String(payload.factura_proveedor_id)
+            )
+        }
+
+        const { data } = await $api.post(
+            `${ruta(slug)}/notas-credito`,
+            formData,
+            {
+                headers: {
+                    'Content-Type': 'multipart/form-data'
+                },
+                timeout: 120000
+            }
+        )
+
+        return data
+    }
+
     return {
         getDetalle,
         recibirFicha,
@@ -342,6 +402,37 @@ export function FichaGarantiaService() {
         firmarParteMultipart,
         estadoMultipart,
         completarMultipart,
-        cancelarMultipart
+        cancelarMultipart,
+        getNotasCreditosProveedor,
+        crearNotaCredito
     }
 }
+
+
+
+export interface NotasCreditoProveedorResponse {
+    ok: boolean
+    message?: string
+    data: NotaCreditoProveedor[]
+    total: number
+}
+
+export interface NotaCreditoProveedor {
+    id: number
+    referencia: string
+    factura_proveedor_id: number | null
+    concepto: string
+    fecha_creado: string
+    total: number
+    created_at?: string | null
+}
+
+export interface CrearNotaCreditoPayload {
+    referencia: string
+    concepto: string
+    total: number
+    factura_proveedor_id?: number | null
+    file: File
+}
+
+

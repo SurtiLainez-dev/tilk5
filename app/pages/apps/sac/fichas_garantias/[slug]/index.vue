@@ -571,7 +571,7 @@
                     <GarantiaComentarios
                         :slug="slug"
                         :comentarios="ficha.comentario_ficha_garantias || []"
-                        :editable="puedeModificar"
+                        :editable="true"
                         @actualizado="cargarDetalle"
                     />
                   </div>
@@ -582,30 +582,11 @@
                       class="modulo-container"
                   >
                     <GarantiaFacturaProveedor
-                        v-if="puedeModificar"
                         :key="`factura-${slug}`"
                         :slug="slug"
                         :factura-actual="ficha.factura_proveedor_id"
                         @actualizado="cargarDetalle"
                     />
-
-                    <div v-else class="readonly-info">
-                      <v-icon
-                          icon="mdi-file-document-check-outline"
-                          color="primary"
-                          size="32"
-                      />
-
-                      <strong>Factura del proveedor</strong>
-
-                      <span>
-                        {{
-                          ficha.factura_proveedor_id
-                              ? `Factura vinculada #${ficha.factura_proveedor_id}`
-                              : 'No se vinculó una factura.'
-                        }}
-                      </span>
-                    </div>
                   </div>
 
                   <!-- ENLACES PARA EL PROVEEDOR -->
@@ -616,7 +597,7 @@
                     <GarantiaProveedorEnlaces
                         :key="`proveedor-${slug}`"
                         :slug="slug"
-                        :editable="puedeModificar"
+                        :editable="true"
                         :proveedor-id-inicial="proveedorIdGarantia"
                     />
                   </div>
@@ -626,7 +607,7 @@
                     <GarantiaUbicacion
                         :slug="slug"
                         :ubicacion-actual="ficha.ubicacion_articulo"
-                        :editable="puedeModificar"
+                        :editable="true"
                         @actualizado="alActualizarModulo('Ubicación actualizada.')"
                     />
                   </div>
@@ -636,7 +617,7 @@
                     <GarantiaNotasCredito
                         :slug="slug"
                         :ficha="ficha"
-                        :editable="puedeModificar"
+                        :editable="true"
                         @actualizado="alActualizarModulo('Nota de crédito actualizada.')"
                     />
                   </div>
@@ -669,7 +650,7 @@
                 <GarantiaArchivos
                     :slug="slug"
                     :archivos="archivos"
-                    :editable="puedeModificar"
+                    :editable="true"
                     @actualizado="cargarDetalle"
                 />
               </v-card>

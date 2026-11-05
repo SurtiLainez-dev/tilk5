@@ -1,3 +1,4 @@
+
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
@@ -13,8 +14,10 @@ export interface FiltrosSeleccionados {
   sucursales: number[]
   proveedores: number[]
   marcas: number[]
-  modelos: string[],
+  modelos: string[]
   estados: string[]
+  fecha_desde: string
+  fecha_hasta: string
 }
 
 const props = withDefaults(defineProps<{
@@ -31,13 +34,47 @@ const emit = defineEmits<{
   aplicar: [filtros: FiltrosSeleccionados]
 }>()
 
-const seleccion = ref<FiltrosSeleccionados>({
-  sucursales: [],
-  proveedores: [],
-  marcas: [],
-  modelos: [],
-  estados: []
-})
+function formatoFecha(fecha: Date): string {
+  const anio = fecha.getFullYear()
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0')
+  const dia = String(fecha.getDate()).padStart(2, '0')
+  return `${anio}-${mes}-${dia}`
+}
+
+function fechasPredeterminadas() {
+  const hoy = new Date()
+  const anterior = new Date(hoy)
+
+  // Un año calendario antes, ajustando el 29 de febrero
+  // cuando el año anterior no tiene ese día.
+  const anioAnterior = anterior.getFullYear() - 1
+  const mes = anterior.getMonth()
+  const dia = anterior.getDate()
+
+  anterior.setDate(1)
+  anterior.setFullYear(anioAnterior, mes, 1)
+
+  const ultimoDia = new Date(anioAnterior, mes + 1, 0).getDate()
+  anterior.setDate(Math.min(dia, ultimoDia))
+
+  return {
+    fecha_desde: formatoFecha(anterior),
+    fecha_hasta: formatoFecha(hoy)
+  }
+}
+
+function seleccionInicial(): FiltrosSeleccionados {
+  return {
+    sucursales: [],
+    proveedores: [],
+    marcas: [],
+    modelos: [],
+    estados: [],
+    ...fechasPredeterminadas()
+  }
+}
+
+const seleccion = ref<FiltrosSeleccionados>(seleccionInicial())
 
 const busquedas = ref({
   sucursales: '',
@@ -52,7 +89,8 @@ const menus = ref({
   proveedores: false,
   marcas: false,
   modelos: false,
-  estados: false
+  estados: false,
+  fechas: false
 })
 
 const grupos = [
@@ -65,6 +103,43 @@ const grupos = [
 
 type Grupo = typeof grupos[number]['key']
 
+const fechaMaxima = computed(() => formatoFecha(new Date()))
+
+const errorFechas = computed(() => {
+  const desde = seleccion.value.fecha_desde
+  const hasta = seleccion.value.fecha_hasta
+
+  if (!desde || !hasta) {
+    return 'Selecciona ambas fechas.'
+  }
+
+  if (desde > hasta) {
+    return 'La fecha Desde no puede superar la fecha Hasta.'
+  }
+
+  if (hasta > fechaMaxima.value) {
+    return 'La fecha Hasta no puede ser futura.'
+  }
+
+  return ''
+})
+
+const rangoModificado = computed(() => {
+  const predeterminadas = fechasPredeterminadas()
+
+  return seleccion.value.fecha_desde !== predeterminadas.fecha_desde ||
+      seleccion.value.fecha_hasta !== predeterminadas.fecha_hasta
+})
+
+function mostrarFecha(fecha: string): string {
+  if (!fecha) return 'Seleccionar'
+
+  const partes = fecha.split('-')
+  if (partes.length !== 3) return fecha
+
+  return `${partes[2]}/${partes[1]}/${partes[0]}`
+}
+
 function nombreOpcion(item: OpcionFiltro, grupo: Grupo) {
   return String(
       grupo === 'modelos'
@@ -72,7 +147,6 @@ function nombreOpcion(item: OpcionFiltro, grupo: Grupo) {
           : item.nombre ?? ''
   )
 }
-
 
 function valorOpcion(item: OpcionFiltro, grupo: Grupo) {
   if (grupo === 'modelos') {
@@ -168,25 +242,35 @@ function limpiarGrupo(grupo: Grupo) {
 }
 
 function aplicar() {
+  if (errorFechas.value) return
+
   emit('aplicar', {
     sucursales: [...seleccion.value.sucursales],
     proveedores: [...seleccion.value.proveedores],
     marcas: [...seleccion.value.marcas],
     modelos: [...seleccion.value.modelos],
-    estados: [...seleccion.value.estados]
+    estados: [...seleccion.value.estados],
+    fecha_desde: seleccion.value.fecha_desde,
+    fecha_hasta: seleccion.value.fecha_hasta
   })
 }
 
 function limpiarTodo() {
-  seleccion.value = {
-    sucursales: [],
-    proveedores: [],
-    marcas: [],
-    modelos: [],
-    estados: []
+  seleccion.value = seleccionInicial()
+
+  busquedas.value = {
+    sucursales: '',
+    proveedores: '',
+    marcas: '',
+    modelos: '',
+    estados: ''
   }
 
   aplicar()
+}
+
+function restaurarFechas() {
+  Object.assign(seleccion.value, fechasPredeterminadas())
 }
 </script>
 
@@ -211,6 +295,7 @@ function limpiarTodo() {
               :disabled="cargando"
           >
             {{ grupo.titulo }}
+
             <v-chip
                 v-if="seleccion[grupo.key].length"
                 size="x-small"
@@ -303,6 +388,114 @@ function limpiarTodo() {
           </v-card-actions>
         </v-card>
       </v-menu>
+
+      <!-- FILTRO POR RANGO DE FECHAS -->
+      <v-menu
+          v-model="menus.fechas"
+          :close-on-content-click="false"
+          location="bottom start"
+      >
+        <template #activator="{ props: menuProps }">
+          <v-btn
+              v-bind="menuProps"
+              variant="outlined"
+              color="primary"
+              size="small"
+              prepend-icon="mdi-calendar-range"
+              append-icon="mdi-chevron-down"
+              :disabled="cargando"
+          >
+            Fechas
+
+            <v-chip
+                v-if="rangoModificado"
+                size="x-small"
+                color="primary"
+                class="ml-2"
+            >
+              1
+            </v-chip>
+          </v-btn>
+        </template>
+
+        <v-card width="350" max-width="94vw">
+          <v-card-title class="d-flex align-center ga-2 text-subtitle-2">
+            <v-icon icon="mdi-calendar-range" color="primary" />
+            Rango de fechas
+          </v-card-title>
+
+          <v-card-subtitle class="pb-3">
+            Filtrar por fecha de creación de la ficha
+          </v-card-subtitle>
+
+          <v-divider />
+
+          <v-card-text>
+            <div class="d-flex flex-column ga-3">
+              <v-text-field
+                  v-model="seleccion.fecha_desde"
+                  label="Desde"
+                  type="date"
+                  variant="outlined"
+                  density="compact"
+                  prepend-inner-icon="mdi-calendar-start"
+                  :max="seleccion.fecha_hasta || fechaMaxima"
+                  hide-details
+              />
+
+              <v-text-field
+                  v-model="seleccion.fecha_hasta"
+                  label="Hasta"
+                  type="date"
+                  variant="outlined"
+                  density="compact"
+                  prepend-inner-icon="mdi-calendar-end"
+                  :min="seleccion.fecha_desde || undefined"
+                  :max="fechaMaxima"
+                  hide-details
+              />
+
+              <v-alert
+                  v-if="errorFechas"
+                  type="warning"
+                  variant="tonal"
+                  density="compact"
+              >
+                {{ errorFechas }}
+              </v-alert>
+
+              <div class="text-caption text-medium-emphasis">
+                Desde {{ mostrarFecha(seleccion.fecha_desde) }}
+                hasta {{ mostrarFecha(seleccion.fecha_hasta) }}
+              </div>
+            </div>
+          </v-card-text>
+
+          <v-divider />
+
+          <v-card-actions>
+            <v-btn
+                variant="text"
+                size="small"
+                @click="restaurarFechas"
+            >
+              Último año
+            </v-btn>
+
+            <v-spacer />
+
+            <v-btn
+                color="primary"
+                variant="tonal"
+                size="small"
+                :disabled="Boolean(errorFechas)"
+                @click="menus.fechas = false"
+            >
+              Listo
+            </v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-menu>
     </div>
 
     <div class="d-flex ga-2">
@@ -311,6 +504,7 @@ function limpiarTodo() {
           size="small"
           prepend-icon="mdi-filter-check"
           :loading="cargando"
+          :disabled="Boolean(errorFechas)"
           @click="aplicar"
       >
         Aplicar filtros
@@ -337,12 +531,13 @@ function limpiarTodo() {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 20px;
-  border-bottom: 1px solid rgba(128,128,128,.2);
+  border-bottom: 1px solid rgba(128, 128, 128, 0.2);
 }
 
 .filtros-grupos {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
@@ -351,3 +546,5 @@ function limpiarTodo() {
   overflow-y: auto;
 }
 </style>
+
+

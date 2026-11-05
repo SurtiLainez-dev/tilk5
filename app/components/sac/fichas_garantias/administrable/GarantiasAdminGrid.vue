@@ -63,6 +63,28 @@ const gridWrapper = ref<HTMLElement | null>(null)
 const configuracionColumnasAdmin = ref<ColumnaAdmin[]>([])
 
 let restaurando = false
+let estadoInicialRestaurado = false
+
+// Conserva las preferencias de columnas aunque los campos personalizados
+// lleguen después de que AG Grid haya iniciado.
+function leerEstadoGuardado(): any[] {
+  if (!import.meta.client) return []
+  try {
+    const valor = localStorage.getItem(STORAGE_KEY)
+    const estado = valor ? JSON.parse(valor) : []
+    return Array.isArray(estado) ? estado.filter(e => e && typeof e.colId === 'string') : []
+  } catch (e) {
+    console.warn('No se pudo leer la configuración de columnas', e)
+    return []
+  }
+}
+
+function visibilidadGuardada(colId: string, porDefecto: boolean): boolean {
+  const estado = leerEstadoGuardado().find(e => e.colId === colId)
+  return estado && typeof estado.hide === 'boolean'
+      ? !estado.hide
+      : porDefecto
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -338,7 +360,8 @@ const nombresBase: Array<[string, string]> = [
   ['factura_proveedor_id', 'ID factura proveedor'],
   ['comentario_cliente', 'Comentario cliente'],
   ['comentario_inicial_usuario', 'Comentario inicial'],
-  ['num_nota_credito', 'Nota de crédito'],
+  ['num_nota_credito', 'Número nota (legacy)'],
+  ['nota_credito', 'Nota de crédito'],
   ['notificado_proveedor', 'Proveedor notificado'],
   ['is_nota_aplicada', 'Nota aplicada'],
   ['is_rechazado', 'Rechazada'],
@@ -432,7 +455,7 @@ const columnasBase = computed<ColDef[]>(() =>
       width: id === 'articulo_nombre' ? 260 : 175,
       minWidth: 120,
       pinned: id === 'cod' ? 'left' : undefined,
-      hide: !columnasIniciales.has(id),
+      hide: !visibilidadGuardada(id, columnasIniciales.has(id)),
 
       valueFormatter: (params: any) => {
         const valor = params.value
@@ -470,7 +493,7 @@ const columnasDinamicas = computed<ColDef[]>(() =>
           headerName: campo.nombre,
           width: 200,
           minWidth: 140,
-          hide: !Boolean(campo.visible_en_tabla),
+          hide: !visibilidadGuardada(`dinamico_${campo.id}`, Boolean(campo.visible_en_tabla)),
 
           cellClass: Boolean(campo.editable)
               ? 'celda-dinamica'
@@ -558,16 +581,21 @@ function guardarEstado() {
   if (
       !gridApi.value ||
       restaurando ||
+      !estadoInicialRestaurado ||
       !import.meta.client
-  ) {
-    return
-  }
+  ) return
 
-  localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(gridApi.value.getColumnState())
-  )
+  // No eliminar estados de columnas dinámicas que temporalmente
+  // desaparezcan al actualizar la lista de campos desde Laravel.
+  const anteriores = leerEstadoGuardado()
+  const actuales = gridApi.value.getColumnState()
+  const idsActuales = new Set(actuales.map(c => c.colId))
+  const combinados = [
+    ...actuales,
+    ...anteriores.filter(c => !idsActuales.has(c.colId))
+  ]
 
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(combinados))
   sincronizarColumnas()
 }
 
@@ -575,33 +603,20 @@ async function restaurarEstado() {
   if (!gridApi.value) return
 
   restaurando = true
-
   try {
-    const guardado = import.meta.client
-        ? localStorage.getItem(STORAGE_KEY)
-        : null
-
-    if (guardado) {
-      const estado = JSON.parse(guardado)
-
-      if (Array.isArray(estado)) {
-        gridApi.value.applyColumnState({
-          state: estado,
-          applyOrder: true
-        })
-      }
+    const estado = leerEstadoGuardado()
+    if (estado.length) {
+      gridApi.value.applyColumnState({
+        state: estado,
+        applyOrder: true
+      })
     }
-  } catch (e) {
-    console.warn(
-        'No se pudieron restaurar las columnas',
-        e
-    )
+    await nextTick()
+    sincronizarColumnas()
+    estadoInicialRestaurado = true
+  } finally {
+    restaurando = false
   }
-
-  await nextTick()
-
-  restaurando = false
-  sincronizarColumnas()
 }
 
 function actualizarColumnasAdmin(nuevas: ColumnaAdmin[]) {
@@ -618,6 +633,7 @@ function actualizarColumnasAdmin(nuevas: ColumnaAdmin[]) {
       actuales.map(c => [c.colId, c])
   )
 
+  restaurando = true
   gridApi.value.applyColumnState({
     state: nuevas
         .filter(c => mapa.has(c.id))
@@ -628,6 +644,7 @@ function actualizarColumnasAdmin(nuevas: ColumnaAdmin[]) {
     applyOrder: true
   })
 
+  restaurando = false
   guardarEstado()
 }
 
@@ -913,3 +930,4 @@ defineExpose({
   color: #93c5fd;
 }
 </style>
+

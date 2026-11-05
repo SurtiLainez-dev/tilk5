@@ -39,7 +39,9 @@ export interface FiltrosAdministrableGarantias {
     campo_valor?: string
 
     ordenar_por?: string
-    orden?: 'asc' | 'desc'
+    orden?: 'asc' | 'desc',
+    fecha_desde?: string
+    fecha_hasta?: string
 }
 
 export interface OpcionSucursalGarantia {
@@ -131,6 +133,15 @@ export const FichasGarantiasService = () => {
 
             return data
         }
+
+    const cerrarDesdeEstados = async (slug: string, comentario: string) => {
+        const { data } = await $api.post(
+            `/sac/garantias/${encodeURIComponent(slug)}/cerrar`,
+            { comentario }
+        )
+
+        return data
+    }
 
     /**
      * Obtener configuración de filtros.
@@ -415,6 +426,7 @@ export const FichasGarantiasService = () => {
         // Nuevas funciones para AG Grid
         getListadoAdministrableFichasGarantias,
         getOpcionesAdministradorFichasGarantias,
+        cerrarDesdeEstados
     }
 }
 

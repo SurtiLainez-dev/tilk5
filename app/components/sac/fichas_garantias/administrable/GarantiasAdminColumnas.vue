@@ -190,12 +190,14 @@ function mostrarTodas() {
 
         <v-btn
             icon="mdi-pencil-outline"
-            size="x-small"
-            variant="text"
-            title="Editar campo"
+            size="small"
+            variant="tonal"
+            color="primary"
+            title="Editar columna personalizada"
+            class="ml-2"
             @click="
-            emit('editarCampo', Number(columna.id.replace('dinamico_', '')))
-          "
+    emit('editarCampo', Number(columna.id.replace('dinamico_', '')))
+  "
         />
         <v-btn
             icon="mdi-chevron-up"
