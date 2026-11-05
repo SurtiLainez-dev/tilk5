@@ -1,3 +1,4 @@
+
 <template>
   <section class="tilk-home">
     <div class="home-header">
@@ -14,7 +15,10 @@
       <!-- AJUSTES -->
       <v-col cols="12" sm="6" md="4" lg="4">
         <v-card class="module-card" elevation="0">
-          <div class="module-content" @click="toggleMenu('ajustes')">
+          <div
+              class="module-content"
+              @click="toggleMenu('ajustes')"
+          >
             <div class="module-icon">
               <v-icon size="32">mdi-tune-variant</v-icon>
             </div>
@@ -30,13 +34,20 @@
           </div>
 
           <v-expand-transition>
-            <div v-if="openMenu === 'ajustes'" class="submenu-list">
-              <button @click="goTo('/apps/contabilidad/cuentas/nuevo_ajuste')">
+            <div
+                v-if="openMenu === 'ajustes'"
+                class="submenu-list"
+            >
+              <button
+                  @click="goTo('/apps/contabilidad/cuentas/nuevo_ajuste')"
+              >
                 <v-icon>mdi-file-plus-outline</v-icon>
                 <span>Crear Nuevo Ajuste</span>
               </button>
 
-              <button @click="goTo('/apps/contabilidad/cuentas/ajustes')">
+              <button
+                  @click="goTo('/apps/contabilidad/cuentas/ajustes')"
+              >
                 <v-icon>mdi-timer-sand</v-icon>
                 <span>Ajustes</span>
               </button>
@@ -53,7 +64,10 @@
       <!-- ANTICIPOS -->
       <v-col cols="12" sm="6" md="4" lg="4">
         <v-card class="module-card" elevation="0">
-          <div class="module-content" @click="toggleMenu('anticipos')">
+          <div
+              class="module-content"
+              @click="toggleMenu('anticipos')"
+          >
             <div class="module-icon">
               <v-icon size="32">mdi-cash-check</v-icon>
             </div>
@@ -69,23 +83,34 @@
           </div>
 
           <v-expand-transition>
-            <div v-if="openMenu === 'anticipos'" class="submenu-list">
-              <button @click="goTo('/apps/contabilidad/anticipos/aplicar')">
+            <div
+                v-if="openMenu === 'anticipos'"
+                class="submenu-list"
+            >
+              <button
+                  @click="goTo('/apps/contabilidad/anticipos/aplicar')"
+              >
                 <v-icon>mdi-cash-check</v-icon>
                 <span>Aplicar Anticipo</span>
               </button>
 
-              <button @click="goTo('/apps/contabilidad/anticipos/pendientes')">
+              <button
+                  @click="goTo('/apps/contabilidad/anticipos/pendientes')"
+              >
                 <v-icon>mdi-timer-sand</v-icon>
                 <span>Anticipos Pendientes</span>
               </button>
 
-              <button @click="goTo('/apps/contabilidad/anticipos/')">
+              <button
+                  @click="goTo('/apps/contabilidad/anticipos/')"
+              >
                 <v-icon>mdi-calendar-clock</v-icon>
                 <span>Anticipos del {{ ano }}</span>
               </button>
 
-              <button @click="goTo('/apps/contabilidad/anticipos/busqueda')">
+              <button
+                  @click="goTo('/apps/contabilidad/anticipos/busqueda')"
+              >
                 <v-icon>mdi-file-search-outline</v-icon>
                 <span>Busqueda Profunda</span>
               </button>
@@ -97,7 +122,10 @@
       <!-- INVENTARIO -->
       <v-col cols="12" sm="6" md="4" lg="4">
         <v-card class="module-card" elevation="0">
-          <div class="module-content" @click="toggleMenu('inventario')">
+          <div
+              class="module-content"
+              @click="toggleMenu('inventario')"
+          >
             <div class="module-icon">
               <v-icon size="32">mdi-warehouse</v-icon>
             </div>
@@ -113,13 +141,16 @@
           </div>
 
           <v-expand-transition>
-            <div v-if="openMenu === 'inventario'" class="submenu-list">
+            <div
+                v-if="openMenu === 'inventario'"
+                class="submenu-list"
+            >
               <button
                   @click="openNewTab(
-                    '/apps/contabilidad/articulos/gestiones',
-                    'Inventario',
-                    'mdi-package-variant-closed'
-                  )"
+                  '/apps/contabilidad/articulos/gestiones',
+                  'Inventario',
+                  'mdi-package-variant-closed'
+                )"
               >
                 <v-icon>mdi-package-variant-closed</v-icon>
                 <span>Inventario</span>
@@ -127,13 +158,128 @@
 
               <button
                   @click="openNewTab(
-                    '/apps/contabilidad/articulos/precio/lista_impresion',
-                    'Lista de Precios',
-                    'mdi-printer-outline'
-                  )"
+                  '/apps/contabilidad/articulos/precio/lista_impresion',
+                  'Lista de Precios',
+                  'mdi-printer-outline'
+                )"
               >
                 <v-icon>mdi-printer-outline</v-icon>
                 <span>Imprimir Lista de Precio</span>
+              </button>
+            </div>
+          </v-expand-transition>
+        </v-card>
+      </v-col>
+
+      <!-- CAJAS GENERALES -->
+      <v-col cols="12" sm="6" md="4" lg="4">
+        <v-card class="module-card" elevation="0">
+          <div
+              class="module-content"
+              @click="toggleMenu('cajas_generales')"
+          >
+            <div class="module-icon">
+              <v-icon size="32">mdi-cash-register</v-icon>
+            </div>
+
+            <div class="module-text">
+              <h3>Cajas Generales</h3>
+              <p>Consulta y gestión de cajas generales</p>
+            </div>
+
+            <v-icon class="arrow-icon">
+              {{ openMenu === 'cajas_generales' ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
+            </v-icon>
+          </div>
+
+          <v-expand-transition>
+            <div
+                v-if="openMenu === 'cajas_generales'"
+                class="submenu-list"
+            >
+              <button
+                  @click="openNewTab(
+                  '/apps/contabilidad/cajas-generales/hoy',
+                  'Cajas de Hoy',
+                  'mdi-calendar-today'
+                )"
+              >
+                <v-icon>mdi-calendar-today</v-icon>
+                <span>Ver Cajas Hoy</span>
+              </button>
+
+              <button
+                  @click="openNewTab(
+                  '/apps/contabilidad/cajas-generales',
+                  'Cajas Generales',
+                  'mdi-cash-register'
+                )"
+              >
+                <v-icon>mdi-cash-register</v-icon>
+                <span>Ver Cajas Generales</span>
+              </button>
+            </div>
+          </v-expand-transition>
+        </v-card>
+      </v-col>
+
+      <!-- CAJAS CHICAS -->
+      <v-col cols="12" sm="6" md="4" lg="4">
+        <v-card class="module-card" elevation="0">
+          <div
+              class="module-content"
+              @click="toggleMenu('cajas_chicas')"
+          >
+            <div class="module-icon">
+              <v-icon size="32">mdi-wallet-outline</v-icon>
+            </div>
+
+            <div class="module-text">
+              <h3>Cajas Chicas</h3>
+              <p>Administración y control de caja chica</p>
+            </div>
+
+            <v-icon class="arrow-icon">
+              {{ openMenu === 'cajas_chicas' ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
+            </v-icon>
+          </div>
+
+          <v-expand-transition>
+            <div
+                v-if="openMenu === 'cajas_chicas'"
+                class="submenu-list"
+            >
+              <button
+                  @click="openNewTab(
+                  '/apps/contabilidad/cajas-chicas',
+                  'Cajas Chicas',
+                  'mdi-wallet-outline'
+                )"
+              >
+                <v-icon>mdi-wallet-outline</v-icon>
+                <span>Cajas Chicas</span>
+              </button>
+
+              <button
+                  @click="openNewTab(
+                  '/apps/contabilidad/cajas-chicas/asignaciones',
+                  'Asignaciones de Caja Chica',
+                  'mdi-account-cash-outline'
+                )"
+              >
+                <v-icon>mdi-account-cash-outline</v-icon>
+                <span>Asignaciones</span>
+              </button>
+
+              <button
+                  @click="openNewTab(
+                  '/apps/contabilidad/cajas-chicas/facturas/busqueda',
+                  'Búsqueda Profunda de Facturas',
+                  'mdi-file-search-outline'
+                )"
+              >
+                <v-icon>mdi-file-search-outline</v-icon>
+                <span>Búsqueda Profunda de una Factura</span>
               </button>
             </div>
           </v-expand-transition>
@@ -144,6 +290,8 @@
 </template>
 
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useGoInOrNew } from '@/composables/useGoInOrNew'
 
 const router = useRouter()
