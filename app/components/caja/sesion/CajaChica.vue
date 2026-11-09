@@ -2,10 +2,8 @@
 
 </template>
 
-<script>
-export default {
-  name: "CajaChica"
-}
+<script lang="ts" setup>
+
 </script>
 
 <style scoped>

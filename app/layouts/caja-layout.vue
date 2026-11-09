@@ -6,10 +6,8 @@
   </v-app>
 </template>
 
-<script setup >
-export default {
-  name: "caja-inicio-layout"
-}
+<script setup lang="ts">
+
 </script>
 
 <style scoped>

@@ -2,10 +2,7 @@
 
 </template>
 
-<script>
-export default {
-  name: "CajaHacerCierre"
-}
+<script setup lang="ts">
 </script>
 
 <style scoped>

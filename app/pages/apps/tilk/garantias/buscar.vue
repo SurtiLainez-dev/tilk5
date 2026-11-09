@@ -2,10 +2,8 @@
 
 </template>
 
-<script>
-export default {
-  name: "buscar"
-}
+<script setup lang="ts">
+
 </script>
 
 <style scoped>
