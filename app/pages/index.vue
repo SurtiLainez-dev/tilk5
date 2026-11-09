@@ -62,64 +62,84 @@
   </div>
 </template>
 
+
 <script setup lang="ts">
-definePageMeta({ layout: "auth" })
+import { ref } from 'vue'
+import { useTKStore } from '~/store/tk/tk.store'
+import { useUiStore } from '@/store/ui'
+import { useLoginAuthUser } from '@/composables/login/useLoginAuthUser'
 
-import { useTKStore } from "~/store/tk/tk.store"
-import { ref } from "vue"
-import { useUiStore } from "@/store/ui"
-import { useLoginAuthUser } from "@/composables/login/useLoginAuthUser"
-
-const ui = useUiStore()
-const { login, saveToken } = useLoginAuthUser()
-
-const email = ref("")
-const password = ref("")
-const showPassword = ref(false)
-const tkStore = useTKStore()
-const loading = ref(false)
-const errorMessage = ref("")
-
-onMounted(()=>{
-  localStorage.removeItem('idUser')
-  localStorage.removeItem('usuario')
-  localStorage.removeItem('admin')
+definePageMeta({
+  layout: 'auth'
 })
 
-const onLogin = async () => {
+const ui = useUiStore()
+const tkStore = useTKStore()
 
+const { login } = useLoginAuthUser()
+
+const email = ref('')
+const password = ref('')
+const showPassword = ref(false)
+const loading = ref(false)
+const errorMessage = ref('')
+
+const onLogin = async () => {
   if (loading.value) return
 
-  errorMessage.value = ""
+  errorMessage.value = ''
 
   if (!email.value.trim()) {
-    errorMessage.value = "Ingresa el email"
+    errorMessage.value = 'Ingresa el email'
     return
   }
 
   if (!password.value.trim()) {
-    errorMessage.value = "Ingresa la contraseña"
+    errorMessage.value = 'Ingresa la contraseña'
     return
   }
 
   loading.value = true
 
   try {
-    const res = await login(email.value.trim(), password.value)
-    saveToken(res.success.token)
+    // El composable guarda el access token en memoria,
+    // recupera los datos del usuario y carga sus módulos.
+    await login(
+        email.value.trim(),
+        password.value
+    )
 
-    ui.notify("Haz accedido exitosamente", "success")
+    ui.notify(
+        'Has accedido exitosamente',
+        'success'
+    )
+
+    // Mantener las conexiones en tiempo real.
     tkStore.initRealtime()
-    await navigateTo("/inicio")
+
+    await navigateTo('/inicio', {
+      replace: true
+    })
   } catch (e: any) {
-    console.error(e)
-    errorMessage.value = e?.response?.data?.message || "Hubo un error al iniciar sesión"
-    ui.notify("Hubo un error al iniciar sesión", "error")
+    console.error('Error al iniciar sesión:', e)
+
+    errorMessage.value =
+        e?.data?.message ||
+        e?.response?._data?.message ||
+        e?.response?.data?.message ||
+        e?.message ||
+        'Hubo un error al iniciar sesión'
+
+    ui.notify(
+        'Hubo un error al iniciar sesión',
+        'error'
+    )
   } finally {
     loading.value = false
   }
 }
 </script>
+
 
 <style scoped>
 .login-page {

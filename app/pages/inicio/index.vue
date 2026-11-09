@@ -1,3 +1,4 @@
+```
 <template>
   <div class="welcome-page">
     <div class="welcome-shell">
@@ -58,14 +59,46 @@
               <v-icon size="22">mdi-chevron-right</v-icon>
             </div>
           </button>
+
+          <!-- Cerrar sesión con el mismo diseño de los módulos -->
+          <button
+              type="button"
+              class="app-tile app-tile--red"
+              :disabled="cerrandoSesion"
+              @click="confirmarLogout = true"
+          >
+            <div class="app-tile__accent"></div>
+            <div class="app-tile__icon-wrap">
+              <v-icon size="34" class="app-tile__icon">mdi-logout</v-icon>
+            </div>
+            <div class="app-tile__body">
+              <div class="app-tile__title">Cerrar sesión</div>
+              <div class="app-tile__desc">Salir de Tilk de forma segura</div>
+            </div>
+            <div class="app-tile__action">
+              <v-icon size="22">mdi-chevron-right</v-icon>
+            </div>
+          </button>
         </div>
       </section>
+
+      <v-dialog v-model="confirmarLogout" max-width="420">
+        <v-card>
+          <v-card-title class="text-h6">Cerrar sesión</v-card-title>
+          <v-card-text>¿Deseas cerrar tu sesión de Tilk?</v-card-text>
+          <v-card-actions>
+            <v-spacer />
+            <v-btn variant="text" :disabled="cerrandoSesion" @click="confirmarLogout = false">Cancelar</v-btn>
+            <v-btn color="error" variant="flat" :loading="cerrandoSesion" @click="cerrarSesion">Cerrar sesión</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted } from "vue"
+import { onMounted, ref } from "vue"
 import { storeToRefs } from "pinia"
 import { useTabsStore } from "~/store/tabs.store"
 import { useTKStore } from "~/store/tk/tk.store"
@@ -78,6 +111,34 @@ const { initRealtime } = useTKStore()
 
 const modulosStore = useModulosStore()
 const { activos: apps } = storeToRefs(modulosStore)
+const confirmarLogout = ref(false)
+const cerrandoSesion = ref(false)
+
+async function cerrarSesion() {
+  if (cerrandoSesion.value) return
+  cerrandoSesion.value = true
+  console.log('[TILK LOGOUT] Solicitando cierre de sesión a Nitro')
+
+  try {
+    await $fetch('/api/auth/session/logout', {
+      method: 'POST',
+      credentials: 'same-origin'
+    })
+    console.log('[TILK LOGOUT] Sesión revocada correctamente')
+    confirmarLogout.value = false
+    window.location.replace('/')
+  } catch (error: any) {
+    console.error('[TILK LOGOUT] No se pudo cerrar sesión', {
+      statusCode: error?.response?.status ?? error?.statusCode,
+      message: error?.data?.statusMessage ?? error?.message
+    })
+    useUi.notifyText = 'No se pudo cerrar la sesión. Intenta nuevamente.'
+    useUi.notifyColor = 'error'
+    useUi.notifyOpen = true
+  } finally {
+    cerrandoSesion.value = false
+  }
+}
 
 onMounted(() => {
   modulosStore.cargarDesdeLocalStorage()
@@ -578,3 +639,5 @@ const toggleLeftDrawer = () => {
   }
 }
 </style>
+
+```

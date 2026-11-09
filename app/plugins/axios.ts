@@ -1,41 +1,55 @@
-import axios, { AxiosError } from 'axios'
+
+import axios, {
+    AxiosError,
+    type InternalAxiosRequestConfig
+} from 'axios'
+
 import { useUiStore } from '@/store/ui'
+import { useAuthStore } from '@/store/auth.store'
+import { useModulosStore } from '@/store/modulos.store'
+import { useTilkSession } from '@/composables/useTilkSession'
 
 let handlingForbidden = false
 let handlingUnauthorized = false
 
-const esRutaSurtiLainez = (path: string) => {
-    return (
-        path === '/surtilainez' ||
-        path.startsWith('/surtilainez/')
-    )
+type RetryConfig = InternalAxiosRequestConfig & {
+    _tilkRetry?: boolean
 }
 
-const esEndpointSurtiLainez = (url: string) => {
-    return (
-        url.startsWith('microservicios/') ||
-        url.startsWith('/microservicios/')
-    )
-}
+const esRutaSurtiLainez = (path: string) =>
+    path === '/surtilainez' ||
+    path.startsWith('/surtilainez/')
+
+const esEndpointSurtiLainez = (url: string) =>
+    url.startsWith('microservicios/') ||
+    url.startsWith('/microservicios/')
+
+const esEndpointLogin = (url: string) =>
+    url === 'login' ||
+    url === '/login' ||
+    url.endsWith('/login')
+
+const esEndpointSesion = (url: string) =>
+    url.includes('auth/session/')
 
 export default defineNuxtPlugin(async (nuxtApp) => {
     const config = useRuntimeConfig()
+    const session = useTilkSession()
 
     const api = axios.create({
         baseURL:
             config.public.apiBase ||
             'https://grupolainez.com/api/',
-
         timeout: 15000,
-
         headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json'
         }
     })
 
+    // Conservar servidor dinámico de TILK
     if (
-        process.client &&
+        import.meta.client &&
         window?.tilkDB?.servers?.getActive
     ) {
         try {
@@ -51,6 +65,15 @@ export default defineNuxtPlugin(async (nuxtApp) => {
                     active.baseURL
                 )
             }
+            if (import.meta.dev) {
+                api.defaults.baseURL =
+                    'http://127.0.0.1:8000/api/'
+
+                console.log(
+                    '🔐 API TILK desarrollo:',
+                    api.defaults.baseURL
+                )
+            }
         } catch (error) {
             console.warn(
                 'No se pudo obtener servidor activo:',
@@ -59,58 +82,70 @@ export default defineNuxtPlugin(async (nuxtApp) => {
         }
     }
 
+    const currentPath = () =>
+        nuxtApp.$router?.currentRoute?.value?.path || '/'
+
+    const clearLocalAuth = () => {
+        session.clearSession()
+
+        const auth = useAuthStore()
+        const modulos = useModulosStore()
+
+        modulos.limpiarModulos()
+
+        auth.saveDataAuth({
+            usuario: '',
+            idUser: 0
+        })
+
+        if (import.meta.client) {
+            for (const key of [
+                'auth_token',
+                'idUser',
+                'usuario',
+                'admin',
+                'modulos'
+            ]) {
+                localStorage.removeItem(key)
+            }
+        }
+    }
+
     api.interceptors.request.use(
-        (req) => {
-            try {
-                req.headers = req.headers || {}
+        async (req) => {
+            const url = String(req.url || '')
+            const path = currentPath()
 
-                const url =
-                    String(req.url || '')
+            const esPeticionPortal =
+                esEndpointSurtiLainez(url)
 
-                const currentPath =
-                    nuxtApp.$router
-                        .currentRoute
-                        .value
-                        .path
+            const estaEnPortal =
+                esRutaSurtiLainez(path)
 
-                const esPeticionPortal =
-                    esEndpointSurtiLainez(url)
+            // Nunca adjuntar el token TILK al portal público.
+            if (esPeticionPortal || estaEnPortal) {
+                delete req.headers.Authorization
+            } else if (!esEndpointSesion(url)) {
+                const token = await session.ensureToken()
 
-                const estaEnPortal =
-                    esRutaSurtiLainez(currentPath)
-
-                const token =
-                    localStorage.getItem('auth_token')
-
-                /*
-                 * El token principal de Tilk no debe enviarse
-                 * a los endpoints públicos del portal.
-                 */
-                if (
-                    token &&
-                    !esPeticionPortal
-                ) {
+                if (token) {
                     req.headers.Authorization =
                         `Bearer ${token}`
-                } else if (
-                    esPeticionPortal ||
-                    estaEnPortal
-                ) {
+                } else {
                     delete req.headers.Authorization
                 }
+            }
 
-                if (process.client) {
-                    req.headers['X-Tilk-Client'] =
-                        'tilk_v2'
-
-                    req.headers['X-Frontend-Path'] =
-                        window.location.pathname
-                }
-            } catch {}
+            if (import.meta.client) {
+                req.headers.set('X-Tilk-Client', 'tilk_v2')
+                req.headers.set(
+                    'X-Frontend-Path',
+                    window.location.pathname
+                )
+            }
 
             return req
         },
-
         (error) => Promise.reject(error)
     )
 
@@ -125,57 +160,46 @@ export default defineNuxtPlugin(async (nuxtApp) => {
                     'Sin conexión con el servidor',
                     'error'
                 )
-
                 return Promise.reject(err)
             }
 
-            const status =
-                err.response.status
-
-            const data =
-                err.response.data
-
-            const currentPath =
-                nuxtApp.$router
-                    .currentRoute
-                    .value
-                    .path
-
-            const url =
-                String(err.config?.url || '')
+            const status = err.response.status
+            const data = err.response.data
+            const path = currentPath()
+            const url = String(err.config?.url || '')
 
             const extractMsg = () => {
-                if (typeof data === 'string') {
-                    return null
-                }
+                if (
+                    !data ||
+                    typeof data !== 'object'
+                ) return null
 
                 return (
-                    data?.msg ||
-                    data?.message ||
-                    data?.error ||
+                    data.msg ||
+                    data.message ||
+                    data.error ||
                     null
                 )
             }
 
             const extractCode = () => {
-                if (typeof data === 'string') {
-                    return null
-                }
+                if (
+                    !data ||
+                    typeof data !== 'object'
+                ) return null
 
-                return data?.code || null
+                return data.code || null
             }
 
             const isSurtiLainezRoute =
-                esRutaSurtiLainez(currentPath)
+                esRutaSurtiLainez(path)
 
             const isSurtiLainezEndpoint =
                 esEndpointSurtiLainez(url)
 
-            /*
-             * El portal Surtidora Lainez tiene una sesión
-             * independiente. Nunca debe limpiar la sesión
-             * principal de Tilk ni redirigir al login principal.
-             */
+            // IMPORTANTE:
+            // La sesión del portal es independiente.
+            // Sus errores 401 jamás cierran sesión TILK.
             if (
                 status === 401 &&
                 (
@@ -186,63 +210,69 @@ export default defineNuxtPlugin(async (nuxtApp) => {
                 return Promise.reject(err)
             }
 
-            const isLoginEndpoint =
-                url === 'login' ||
-                url === '/login' ||
-                url.endsWith('/login')
-
-            /*
-             * Error de credenciales en el login principal.
-             */
+            // Login: mostrar error sin cerrar otras sesiones.
             if (
                 status === 401 &&
                 (
-                    currentPath === '/login' ||
-                    currentPath === '/' ||
-                    isLoginEndpoint
+                    path === '/login' ||
+                    path === '/' ||
+                    esEndpointLogin(url)
                 )
             ) {
                 ui.notify(
-                    extractMsg() ||
-                    'Credenciales incorrectas',
+                    extractMsg() || 'Credenciales incorrectas',
                     'error'
                 )
-
                 return Promise.reject(err)
             }
 
-            /*
-             * Sesión principal de Tilk expirada.
-             */
+            // Renovación y reintento una sola vez.
+            if (
+                status === 401 &&
+                err.config &&
+                !esEndpointSesion(url)
+            ) {
+                const original = err.config as RetryConfig
+
+                if (!original._tilkRetry) {
+                    original._tilkRetry = true
+
+                    const restored = await session.refresh()
+
+                    if (restored) {
+                        const token = session.getToken()
+
+                        if (token) {
+                            original.headers.Authorization =
+                                `Bearer ${token}`
+
+                            return api.request(original)
+                        }
+                    }
+                }
+            }
+
+            // Sesión TILK expirada.
             if (status === 401) {
                 ui.notify(
                     'Sesión expirada, inicia sesión de nuevo',
                     'error'
                 )
 
-                try {
-                    localStorage.removeItem(
-                        'auth_token'
-                    )
-
-                    localStorage.removeItem(
-                        'modulos'
-                    )
-                } catch {}
+                clearLocalAuth()
 
                 if (!handlingUnauthorized) {
                     handlingUnauthorized = true
 
                     try {
                         if (
-                            currentPath !== '/' &&
-                            currentPath !== '/login'
+                            path !== '/' &&
+                            path !== '/login'
                         ) {
                             await nuxtApp.runWithContext(
-                                () =>
-                                    navigateTo('/', {
-                                        replace: true
-                                    })
+                                () => navigateTo('/', {
+                                    replace: true
+                                })
                             )
                         }
                     } finally {
@@ -255,40 +285,29 @@ export default defineNuxtPlugin(async (nuxtApp) => {
                 return Promise.reject(err)
             }
 
-            /*
-             * Error de validación.
-             */
+            // Error de validación.
             if (status === 422) {
                 ui.notify(
-                    extractMsg() ||
-                    'Datos inválidos',
+                    extractMsg() || 'Datos inválidos',
                     'error'
                 )
 
                 return Promise.reject({
                     ...err,
-
                     validationErrors:
                         typeof data === 'object'
                             ? data?.errors || null
                             : null,
-
                     message:
-                        extractMsg() ||
-                        'Datos inválidos'
+                        extractMsg() || 'Datos inválidos'
                 })
             }
 
-            /*
-             * Sin permisos.
-             */
+            // Control de permisos.
             if (status === 403) {
-                const code =
-                    extractCode()
+                const code = extractCode()
 
-                if (
-                    code === 'MODULE_FORBIDDEN'
-                ) {
+                if (code === 'MODULE_FORBIDDEN') {
                     ui.notify(
                         extractMsg() ||
                         'No tienes acceso a este módulo',
@@ -299,14 +318,11 @@ export default defineNuxtPlugin(async (nuxtApp) => {
                         handlingForbidden = true
 
                         try {
-                            if (
-                                currentPath !== '/inicio'
-                            ) {
+                            if (path !== '/inicio') {
                                 await nuxtApp.runWithContext(
-                                    () =>
-                                        navigateTo('/inicio', {
-                                            replace: true
-                                        })
+                                    () => navigateTo('/inicio', {
+                                        replace: true
+                                    })
                                 )
                             }
                         } finally {
@@ -328,9 +344,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
                 return Promise.reject(err)
             }
 
-            /*
-             * Error del servidor.
-             */
+            // Errores del servidor.
             if (status >= 500) {
                 ui.notify(
                     extractMsg() ||
@@ -342,8 +356,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
             }
 
             ui.notify(
-                extractMsg() ||
-                'Ocurrió un error',
+                extractMsg() || 'Ocurrió un error',
                 'error'
             )
 

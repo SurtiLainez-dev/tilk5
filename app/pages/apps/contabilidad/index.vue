@@ -285,6 +285,71 @@
           </v-expand-transition>
         </v-card>
       </v-col>
+
+
+      <!-- PROVEEDORES -->
+      <v-col cols="12" sm="6" md="4" lg="4">
+        <v-card class="module-card" elevation="0">
+          <div
+              class="module-content"
+              @click="toggleMenu('proveedores')"
+          >
+            <div class="module-icon">
+              <v-icon size="32">mdi-truck-delivery-outline</v-icon>
+            </div>
+
+            <div class="module-text">
+              <h3>Proveedores</h3>
+              <p>Gestión de notas de crédito de proveedores</p>
+            </div>
+
+            <v-icon class="arrow-icon">
+              {{
+                openMenu === 'proveedores'
+                    ? 'mdi-chevron-up'
+                    : 'mdi-chevron-down'
+              }}
+            </v-icon>
+          </div>
+
+          <v-expand-transition>
+            <div
+                v-if="openMenu === 'proveedores'"
+                class="submenu-list"
+            >
+              <!-- NUEVA NOTA DE CRÉDITO (DESHABILITADA) -->
+              <button
+                  type="button"
+                  disabled
+                  class="submenu-disabled"
+              >
+                <v-icon>mdi-file-plus-outline</v-icon>
+                <span>Nueva Nota de Crédito</span>
+                <v-icon size="16" class="ml-auto">
+                  mdi-lock-outline
+                </v-icon>
+              </button>
+
+              <!-- VER NOTAS DE CRÉDITO -->
+              <button
+                  type="button"
+                  @click="openNewTab(
+                  '/apps/contabilidad/proveedores/notas_creditos',
+                  'Notas de Crédito',
+                  'mdi-file-document-check-outline'
+                )"
+              >
+                <v-icon>mdi-file-document-multiple-outline</v-icon>
+                <span>NCP Pendites Aplicar</span>
+                <v-icon size="16" class="ml-auto">
+                  mdi-open-in-new
+                </v-icon>
+              </button>
+            </div>
+          </v-expand-transition>
+        </v-card>
+      </v-col>
+
     </v-row>
   </section>
 </template>
