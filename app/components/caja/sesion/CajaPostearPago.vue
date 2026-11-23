@@ -1,3 +1,4 @@
+
 <script setup lang="ts">
 import {
   computed,
@@ -13,7 +14,7 @@ import {
   type CuentaPendiente,
 } from '@app/services/caja/components/posteo.service'
 
-import CajaDetallePago from './CajaDetallePago.vue'
+import CajaDetallePago from "@app/components/caja/sesion/CajaDetallePago.vue";
 
 const emit = defineEmits<{
   seleccionarCuenta: [cuenta: CuentaPendiente]
@@ -21,7 +22,6 @@ const emit = defineEmits<{
 
 const service = PosteoService()
 
-// CUENTA SELECCIONADA
 const cuentaSeleccionada = ref<CuentaPendiente | null>(null)
 
 const seleccionarCuenta = (cuenta: CuentaPendiente) => {
@@ -32,12 +32,10 @@ const seleccionarCuenta = (cuenta: CuentaPendiente) => {
 
 const volverACuentas = async () => {
   cuentaSeleccionada.value = null
-
   await nextTick()
   configurarObserver()
 }
 
-// LISTADO
 const cuentas = ref<CuentaPendiente[]>([])
 const buscar = ref('')
 const cargando = ref(false)
@@ -235,71 +233,75 @@ onUnmounted(() => {
 
 <template>
   <div class="posteo-container">
-
-    <!-- DETALLE DE CUENTA -->
     <CajaDetallePago
         v-if="cuentaSeleccionada"
         :venta-slug="cuentaSeleccionada.slug"
         @volver="volverACuentas"
     />
 
-    <!-- LISTADO DE CUENTAS -->
     <template v-else>
+      <div class="posteo-heading">
+        <div class="heading-icon">
+          <v-icon icon="mdi-cash-plus" size="25" />
+        </div>
 
-      <!-- BUSCADOR -->
-      <div class="posteo-toolbar">
-        <div class="posteo-search">
-          <v-text-field
-              v-model="buscar"
-              placeholder="Buscar por venta, cliente o identidad..."
-              prepend-inner-icon="mdi-magnify"
+        <div class="heading-text">
+          <span class="eyebrow">GESTIÓN DE COBROS</span>
+          <h2>Cuentas por cobrar</h2>
+          <p>
+            Busca una cuenta y consulta sus saldos para
+            continuar con el posteo.
+          </p>
+        </div>
+      </div>
+
+      <section class="posteo-panel">
+        <div class="posteo-toolbar">
+          <div class="posteo-search">
+            <v-text-field
+                v-model="buscar"
+                placeholder="Buscar venta, cliente o identidad..."
+                prepend-inner-icon="mdi-magnify"
+                variant="outlined"
+                density="comfortable"
+                rounded="lg"
+                hide-details
+                clearable
+                bg-color="white"
+                class="search-input"
+            />
+          </div>
+
+          <v-btn
               variant="outlined"
-              density="compact"
+              color="primary"
               rounded="lg"
-              hide-details
-              clearable
-              bg-color="white"
-              class="search-input"
-          />
+              height="48"
+              :loading="cargando"
+              prepend-icon="mdi-refresh"
+              class="refresh-button"
+              @click="actualizarCuentas"
+          >
+            Actualizar
+          </v-btn>
         </div>
 
-        <v-btn
-            variant="outlined"
-            color="grey-darken-3"
-            rounded="lg"
-            height="40"
-            :loading="cargando"
-            prepend-icon="mdi-refresh"
-            class="refresh-button"
-            @click="actualizarCuentas"
-        >
-          Actualizar
-        </v-btn>
-      </div>
+        <div class="posteo-info">
+          <div class="posteo-counter">
+            <v-icon icon="mdi-format-list-bulleted" size="18" />
+            <span>
+              <strong>{{ cuentas.length.toLocaleString('es-HN') }}</strong>
+              de {{ total.toLocaleString('es-HN') }} cuentas
+            </span>
+          </div>
 
-      <!-- CONTADOR -->
-      <div class="posteo-info">
-        <div class="posteo-counter">
-          <v-icon
-              icon="mdi-format-list-bulleted"
-              size="16"
-          />
-
-          <span>
-            {{ cuentas.length.toLocaleString('es-HN') }}
-            de
-            {{ total.toLocaleString('es-HN') }}
-            cuentas
-          </span>
+          <div class="posteo-filter-info">
+            <span class="filter-dot" />
+            Cuentas al día y en mora
+          </div>
         </div>
+      </section>
 
-        <div class="posteo-filter-info">
-          <span class="filter-dot" />
-          Al día y en mora
-        </div>
-      </div>
-
-      <!-- ERROR -->
       <v-alert
           v-if="error"
           type="error"
@@ -320,11 +322,7 @@ onUnmounted(() => {
         </template>
       </v-alert>
 
-      <!-- CARGANDO -->
-      <div
-          v-if="cargando"
-          class="posteo-grid"
-      >
+      <div v-if="cargando" class="posteo-grid">
         <v-skeleton-loader
             v-for="n in 8"
             :key="n"
@@ -333,30 +331,22 @@ onUnmounted(() => {
         />
       </div>
 
-      <!-- SIN RESULTADOS -->
       <div
           v-else-if="!cuentas.length && !error"
           class="posteo-empty"
       >
-        <v-icon
-            icon="mdi-file-search-outline"
-            size="32"
-            color="grey"
-        />
+        <div class="empty-icon">
+          <v-icon icon="mdi-file-search-outline" size="38" />
+        </div>
 
         <h3>No se encontraron cuentas</h3>
-
         <p>
           Prueba con otro código de venta,
-          nombre o identidad.
+          nombre o número de identidad.
         </p>
       </div>
 
-      <!-- TARJETAS -->
-      <div
-          v-else
-          class="posteo-grid"
-      >
+      <div v-else class="posteo-grid">
         <button
             v-for="cuenta in cuentas"
             :key="cuenta.slug"
@@ -364,15 +354,11 @@ onUnmounted(() => {
             class="cuenta-card"
             @click="seleccionarCuenta(cuenta)"
         >
-
-          <!-- CABECERA -->
           <div class="cuenta-top">
             <div class="cuenta-codigo-wrap">
-              <v-icon
-                  icon="mdi-receipt-text-outline"
-                  size="18"
-                  color="grey-darken-1"
-              />
+              <span class="codigo-icon">
+                <v-icon icon="mdi-receipt-text-outline" size="19" />
+              </span>
 
               <span class="cuenta-codigo">
                 {{ cuenta.cod }}
@@ -385,14 +371,12 @@ onUnmounted(() => {
             >
               <v-icon
                   :icon="estadoCuenta(cuenta.estado).icono"
-                  size="13"
+                  size="14"
               />
-
               {{ estadoCuenta(cuenta.estado).texto }}
             </span>
           </div>
 
-          <!-- CLIENTE -->
           <div class="cuenta-cliente">
             {{ nombreCompleto(cuenta) }}
           </div>
@@ -400,17 +384,15 @@ onUnmounted(() => {
           <div class="cuenta-identidad">
             <v-icon
                 icon="mdi-card-account-details-outline"
-                size="15"
+                size="16"
             />
-
             {{ cuenta.identidad || 'Sin identidad' }}
           </div>
 
-          <!-- SALDO Y ACCIÓN -->
           <div class="cuenta-bottom">
             <div class="cuenta-saldo-wrap">
               <span class="cuenta-saldo-label">
-                Saldo actual
+                SALDO ACTUAL
               </span>
 
               <strong class="cuenta-saldo">
@@ -419,49 +401,35 @@ onUnmounted(() => {
             </div>
 
             <span class="cuenta-action">
-              <v-icon
-                  icon="mdi-arrow-right"
-                  size="19"
-              />
+              <v-icon icon="mdi-arrow-right" size="21" />
             </span>
           </div>
         </button>
       </div>
 
-      <!-- CARGA AUTOMÁTICA -->
       <div
           v-if="hayMas && !cargando"
           ref="sentinel"
           class="posteo-sentinel"
       >
-        <div
-            v-if="cargandoMas"
-            class="posteo-loading-more"
-        >
+        <div v-if="cargandoMas" class="posteo-loading-more">
           <v-progress-circular
               indeterminate
-              color="grey-darken-1"
-              size="23"
+              color="primary"
+              size="25"
               width="2"
           />
-
           <span>Cargando más cuentas...</span>
         </div>
       </div>
 
-      <!-- FINAL -->
       <div
           v-if="!hayMas && cuentas.length > 0"
           class="posteo-end"
       >
-        <v-icon
-            icon="mdi-check-circle-outline"
-            size="16"
-        />
-
+        <v-icon icon="mdi-check-circle-outline" size="17" />
         Has llegado al final de las cuentas disponibles.
       </div>
-
     </template>
   </div>
 </template>
@@ -470,17 +438,66 @@ onUnmounted(() => {
 .posteo-container {
   width: 100%;
   min-width: 0;
-  padding: 4px 0 24px;
-  color: #202938;
+  padding-bottom: 25px;
+  color: #263750;
 }
 
-/* BUSCADOR */
+.posteo-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.heading-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 53px;
+  height: 53px;
+  border-radius: 14px;
+  background: #e9f2ff;
+  color: #316cba;
+}
+
+.heading-text {
+  min-width: 0;
+}
+
+.eyebrow {
+  display: block;
+  margin-bottom: 4px;
+  color: #6288b8;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.1px;
+}
+
+.heading-text h2 {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.heading-text p {
+  margin-top: 5px;
+  color: #8794a5;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.posteo-panel {
+  margin-bottom: 19px;
+  padding: 19px;
+  border: 1px solid #e3eaf3;
+  border-radius: 15px;
+  background: #fff;
+}
 
 .posteo-toolbar {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 10px;
 }
 
 .posteo-search {
@@ -488,105 +505,87 @@ onUnmounted(() => {
   min-width: 0;
 }
 
-.search-input :deep(.v-field) {
-  background: #fff;
-  font-size: 13px;
-}
-
-.search-input :deep(.v-field__outline) {
-  color: #d9dfe6;
-}
-
 .refresh-button {
   flex-shrink: 0;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0;
   text-transform: none;
-  border-color: #d9dfe6;
+  font-weight: 700;
+  letter-spacing: 0;
 }
-
-/* CONTADOR */
 
 .posteo-info {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 17px;
-  padding: 0 2px;
+  margin-top: 16px;
+  padding-top: 15px;
+  border-top: 1px solid #edf1f6;
 }
 
 .posteo-counter,
 .posteo-filter-info {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  color: #8993a2;
-  font-size: 11px;
+  gap: 8px;
+  color: #8492a5;
+  font-size: 12px;
 }
 
-.posteo-counter {
-  font-weight: 600;
+.posteo-counter strong {
+  color: #254d80;
 }
 
 .filter-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: #22a65a;
+  background: #28a46c;
 }
-
-/* GRID */
 
 .posteo-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 11px;
+  gap: 14px;
 }
 
-/* TARJETA */
+.posteo-skeleton {
+  border-radius: 15px;
+}
 
 .cuenta-card {
   display: flex;
   flex-direction: column;
-  width: 100%;
   min-width: 0;
-  min-height: 166px;
-  padding: 15px 16px 12px;
-  text-align: left;
-  border: 1px solid #e8ebef;
-  border-radius: 12px;
+  min-height: 204px;
+  padding: 19px;
+  border: 1px solid #e2e9f2;
+  border-radius: 15px;
   background: #fff;
-  color: inherit;
+  color: #263750;
   font-family: inherit;
+  text-align: left;
   cursor: pointer;
-  transition:
-      border-color 0.15s ease,
-      box-shadow 0.15s ease,
-      transform 0.15s ease;
+  transition: border-color .15s, box-shadow .15s, transform .15s;
 }
 
 .cuenta-card:hover {
-  border-color: #b8c1cd;
-  box-shadow: 0 5px 18px rgba(20, 32, 50, 0.055);
-  transform: translateY(-1px);
+  border-color: #a8c8ed;
+  box-shadow: 0 8px 24px rgba(25, 55, 95, .07);
+  transform: translateY(-2px);
 }
 
 .cuenta-card:focus-visible {
-  outline: 2px solid #64748b;
-  outline-offset: 2px;
+  outline: 2px solid #3478d4;
+  outline-offset: 3px;
 }
-
-/* CABECERA */
 
 .cuenta-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 13px;
+  gap: 9px;
+  margin-bottom: 20px;
 }
 
 .cuenta-codigo-wrap {
@@ -596,12 +595,23 @@ onUnmounted(() => {
   min-width: 0;
 }
 
+.codigo-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 31px;
+  height: 31px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: #edf4ff;
+  color: #3478d4;
+}
+
 .cuenta-codigo {
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: -0.2px;
-  color: #253044;
   overflow-wrap: anywhere;
+  font-size: 12px;
+  font-weight: 800;
+  color: #315b8f;
 }
 
 .cuenta-estado {
@@ -609,48 +619,42 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
-  padding: 4px 8px;
+  padding: 6px 9px;
   border-radius: 20px;
   font-size: 10px;
-  font-weight: 700;
-  white-space: nowrap;
+  font-weight: 800;
 }
 
 .estado-al-dia {
-  background: #eaf7ee;
-  color: #168447;
+  background: #e8f7ee;
+  color: #238a55;
 }
 
 .estado-mora {
-  background: #fff1e8;
-  color: #b94d1e;
+  background: #fff0eb;
+  color: #c36539;
 }
 
 .estado-desconocido {
-  background: #f1f3f6;
-  color: #64748b;
+  background: #f0f2f5;
+  color: #758294;
 }
 
-/* CLIENTE */
-
 .cuenta-cliente {
-  font-size: 12px;
-  line-height: 1.4;
-  font-weight: 700;
-  color: #293344;
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 800;
   overflow-wrap: anywhere;
 }
 
 .cuenta-identidad {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 7px;
+  color: #8997a8;
   font-size: 11px;
-  color: #929cab;
+  overflow-wrap: anywhere;
 }
-
-/* SALDO */
 
 .cuenta-bottom {
   display: flex;
@@ -658,122 +662,158 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 10px;
   margin-top: auto;
-  padding-top: 13px;
+  padding-top: 20px;
 }
 
 .cuenta-saldo-wrap {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .cuenta-saldo-label {
-  color: #919baa;
+  color: #8998a9;
   font-size: 10px;
-  font-weight: 600;
+  font-weight: 800;
+  letter-spacing: .6px;
 }
 
 .cuenta-saldo {
-  font-size: 18px;
+  color: #1c477d;
+  font-size: 20px;
   font-weight: 800;
-  letter-spacing: -0.45px;
-  color: #202938;
+  overflow-wrap: anywhere;
 }
 
 .cuenta-action {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 29px;
-  height: 29px;
-  border: 1px solid #e9edf2;
-  border-radius: 8px;
-  color: #7e8998;
-  background: #fff;
-  transition: 0.15s ease;
+  width: 35px;
+  height: 35px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: #edf4ff;
+  color: #3478d4;
 }
-
-.cuenta-card:hover .cuenta-action {
-  background: #f1f4f8;
-  color: #253044;
-}
-
-/* ESTADOS DE CARGA */
 
 .posteo-empty {
-  padding: 48px 18px;
-  text-align: center;
-  border: 1px solid #e8ebef;
-  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 290px;
+  padding: 25px;
+  border: 1px dashed #d9e3f0;
+  border-radius: 15px;
   background: #fff;
+  text-align: center;
+}
+
+.empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 75px;
+  height: 75px;
+  margin-bottom: 15px;
+  border-radius: 20px;
+  background: #f0f5fc;
+  color: #7a98be;
 }
 
 .posteo-empty h3 {
-  margin-top: 12px;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 800;
 }
 
 .posteo-empty p {
-  margin-top: 6px;
-  color: #8c96a5;
+  max-width: 330px;
+  margin-top: 8px;
+  color: #8e9aaa;
   font-size: 12px;
+  line-height: 1.6;
 }
 
 .posteo-sentinel {
-  min-height: 20px;
+  min-height: 35px;
 }
 
-.posteo-loading-more {
+.posteo-loading-more,
+.posteo-end {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 24px 0;
-  color: #7a8596;
+  padding: 22px 10px;
+  color: #8593a5;
   font-size: 12px;
 }
 
 .posteo-end {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 7px;
-  padding: 23px 10px;
-  color: #9aa3b1;
-  font-size: 11px;
-  text-align: center;
+  color: #42916a;
 }
 
-.posteo-skeleton {
-  border: 1px solid #edf0f4;
-  border-radius: 12px;
-}
-
-/* RESPONSIVE */
-
-@media (max-width: 1200px) {
+@media (max-width: 1350px) {
   .posteo-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 700px) {
-  .posteo-grid {
-    grid-template-columns: 1fr;
+  .posteo-heading {
+    gap: 11px;
+  }
+
+  .heading-icon {
+    flex-basis: 43px;
+    height: 43px;
+  }
+
+  .heading-text h2 {
+    font-size: 18px;
+  }
+
+  .posteo-panel {
+    padding: 13px;
   }
 
   .posteo-toolbar {
-    gap: 8px;
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .refresh-button {
-    min-width: 40px;
-    padding: 0 10px;
+    width: 100%;
+  }
+
+  .posteo-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
   }
 
   .cuenta-card {
-    min-height: 155px;
+    min-height: 185px;
+    padding: 15px;
+  }
+
+  .cuenta-saldo {
+    font-size: 19px;
+  }
+}
+
+@media (max-width: 390px) {
+  .cuenta-top {
+    align-items: flex-start;
+  }
+
+  .cuenta-codigo {
+    font-size: 11px;
+  }
+
+  .cuenta-estado {
+    font-size: 9px;
   }
 }
 </style>

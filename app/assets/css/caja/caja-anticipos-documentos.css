@@ -1,0 +1,19 @@
+.anticipo-documento-acciones { display:flex; flex-wrap:wrap; gap:4px; margin-left:auto; }
+.anticipo-archivo-listo { flex-wrap:wrap; min-width:0; }
+.anticipo-archivo-listo strong { overflow-wrap:anywhere; }
+.anticipo-documento-preview { height:100dvh; display:flex; flex-direction:column; }
+.anticipo-documento-preview iframe { flex:1; min-height:0; width:100%; border:0; }
+.anticipo-exito-nuevo .v-card-text { padding:24px; }
+.anticipo-exito-cabecera { display:flex; flex-direction:column; align-items:center; text-align:center; gap:10px; }
+.anticipo-exito-cabecera p { color:rgba(var(--v-theme-on-surface),.65); }
+.anticipo-exito-monto { color:rgb(var(--v-theme-success)); font-size:36px; font-weight:900; }
+.anticipo-exito-detalles { display:grid; gap:12px; }
+.anticipo-exito-detalles > div { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
+.anticipo-exito-detalles span { color:rgba(var(--v-theme-on-surface),.65); flex-shrink:0; }
+.anticipo-exito-detalles strong { text-align:right; overflow-wrap:anywhere; min-width:0; }
+.anticipo-exito-acciones { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:12px; }
+.anticipo-exito-acciones .v-btn { height:auto; min-height:108px; padding:12px 6px; border-color:rgba(var(--v-theme-on-surface),.16); text-transform:none; letter-spacing:normal; }
+.anticipo-exito-acciones .v-btn__content { flex-direction:column; gap:7px; white-space:normal; text-align:center; }
+.anticipo-exito-acciones small { opacity:.65; }
+.anticipo-exito-nuevo .v-card-actions .v-btn { white-space:normal; height:auto; min-height:44px; letter-spacing:normal; }
+@media(max-width:480px) { .anticipo-exito-nuevo .v-card-text { padding:16px; } .anticipo-exito-monto { font-size:30px; } .anticipo-exito-detalles { font-size:12px; } .anticipo-exito-acciones .v-btn { min-height:96px; font-size:12px; } .anticipo-documento-acciones { width:100%; justify-content:flex-end; } }

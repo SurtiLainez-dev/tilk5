@@ -1,11 +1,11 @@
 // @ts-ignore
 import {VentasResponse} from "@apptypes/response/ventas/VentasResponse";
 import {VentasRoutes} from "~/types/routes/ventas";
-import {VentaResponse} from "@apptypes/response/ventas/VentasReponse";
+import {VentaResponse, VentasRespuestaCuentas, VentasRespuestaError} from "@apptypes/response/ventas/VentasReponse";
 
 export const VentasService = ()=>{
     const { $api } = useNuxtApp();
-
+    const { $api2 } = useNuxtApp()
     const getVentas = async ():Promise<VentasResponse[]> => {
         // @ts-ignore
         const {data} = await $api.get<VentasResponse[]>(VentasRoutes.ventas);
@@ -106,6 +106,53 @@ export const VentasService = ()=>{
         return data
     }
 
+    async function obtenerCuentasActivas(clienteSlug: string): Promise<VentasRespuestaCuentas> {
+
+        const slug = clienteSlug.trim()
+        if (!slug) {
+
+            throw new Error(
+                'Selecciona un cliente primero.',
+            )
+        }
+        const ruta = VentasRoutes.ventas_x_cliente_activas(slug)
+
+        const { data } = await $api2.get<VentasRespuestaCuentas>(ruta)
+
+        if (!data?.success || !Array.isArray(data.data)) {
+            throw new Error(
+                data?.message ||
+                'No fue posible consultar las cuentas del cliente.',
+            )
+        }
+
+        return data
+
+    }
+
+    function obtenerMensajeError(error: unknown,): string {
+        const axiosError = error as AxiosError<VentasRespuestaError>
+        const respuesta = axiosError.response?.data
+
+        const mensaje = Array.isArray(respuesta?.message) ? respuesta.message.join(', ') : respuesta?.message || respuesta?.msg || respuesta?.error
+        if (mensaje) return mensaje
+
+        switch (axiosError.response?.status) {
+            case 401:
+                return 'Tu sesión ha expirado.'
+            case 403:
+                return 'No tienes permisos para consultar las cuentas.'
+            case 404:
+                return 'No se encontró el cliente o el recurso solicitado.'
+        }
+        if (axiosError.code === 'ECONNABORTED' || axiosError.code === 'ETIMEDOUT') {
+            return 'El servidor tardó demasiado en responder.'
+        }
+        if (error instanceof Error) {
+            return error.message
+        }
+        return 'No fue posible consultar las cuentas.'
+    }
 
     return{
         getVentas,
@@ -115,6 +162,8 @@ export const VentasService = ()=>{
         getVenta,
         actualizarContratoVenta,
         procesarSalidaInventario,
-        facturarVenta
+        facturarVenta,
+        obtenerMensajeError,
+        obtenerCuentasActivas
     }
 }

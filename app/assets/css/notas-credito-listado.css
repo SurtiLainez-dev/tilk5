@@ -1,0 +1,285 @@
+/* Contenedor principal */
+.nc-listado-contenedor {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+    container-type: inline-size;
+}
+
+.nc-listado-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+}
+
+.nc-listado {
+    padding: 8px !important;
+}
+
+/* Elementos del listado */
+.nc-listado-item {
+    border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    margin-bottom: 6px;
+    padding: 10px 12px !important;
+    min-height: 84px !important;
+    transition: background-color .15s ease, border-color .15s ease;
+}
+
+.nc-listado-item:last-child {
+    margin-bottom: 0;
+}
+
+.nc-listado-item:hover {
+    border-color: rgba(var(--v-theme-primary), .45);
+}
+
+.nc-listado-item.v-list-item--active {
+    border-color: rgb(var(--v-theme-primary));
+}
+
+.nc-listado-item .v-list-item__content {
+    overflow: hidden;
+}
+
+/* Distribución PC */
+.nc-item-grid {
+    display: grid;
+    grid-template-columns: 40px minmax(150px, 1.8fr) minmax(100px, 1.15fr) 78px minmax(90px, 1fr) minmax(115px, auto) 20px;
+    grid-template-areas: "icono cliente tipo estado usuario montos accion";
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+}
+
+.nc-item-icono {
+    grid-area: icono;
+}
+
+.nc-item-cliente {
+    grid-area: cliente;
+    min-width: 0;
+}
+
+.nc-item-tipo {
+    grid-area: tipo;
+    min-width: 0;
+}
+
+.nc-item-estado {
+    grid-area: estado;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.nc-item-usuario {
+    grid-area: usuario;
+    min-width: 0;
+}
+
+.nc-item-montos {
+    grid-area: montos;
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.nc-item-accion {
+    grid-area: accion;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* Textos */
+.nc-item-codigo {
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: rgb(var(--v-theme-primary));
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.nc-item-nombre {
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.4;
+    margin: 3px 0;
+    overflow-wrap: anywhere;
+}
+
+.nc-item-texto {
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.nc-item-secundario {
+    font-size: 10.5px;
+    line-height: 1.4;
+    opacity: .7;
+    overflow-wrap: anywhere;
+}
+
+.nc-item-fecha {
+    margin-top: 3px;
+}
+
+.nc-item-etiqueta {
+    font-size: 10px;
+    font-weight: 400;
+    line-height: 1.4;
+    opacity: .65;
+    margin-bottom: 2px;
+}
+
+.nc-item-monto {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.nc-item-saldo {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.nc-item-documentos {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.nc-item-anulado .nc-item-codigo {
+    color: rgb(var(--v-theme-error));
+}
+
+/* Tablet y contenedores de ancho intermedio */
+@container (max-width: 850px) {
+    .nc-item-grid {
+        grid-template-columns: 36px minmax(100px, 1.5fr) minmax(100px, 1fr) minmax(105px, auto) 18px;
+        grid-template-areas:
+            "icono cliente tipo montos accion"
+            "icono cliente estado montos accion"
+            ". usuario usuario montos accion";
+        gap: 5px 10px;
+    }
+
+    .nc-item-icono {
+        align-self: start;
+    }
+
+    .nc-item-estado {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .nc-item-usuario {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    .nc-item-usuario .nc-item-etiqueta {
+        margin: 0;
+    }
+
+    .nc-item-usuario .nc-item-texto {
+        font-size: 10px;
+    }
+
+    .nc-item-usuario .nc-item-secundario::before {
+        content: "· ";
+    }
+}
+
+/* Celular y contenedores estrechos */
+@container (max-width: 550px) {
+    .nc-listado {
+        padding: 6px !important;
+    }
+
+    .nc-listado-item {
+        padding: 10px !important;
+        margin-bottom: 8px;
+    }
+
+    .nc-item-grid {
+        grid-template-columns: 32px minmax(0, 1fr) auto;
+        grid-template-areas:
+            "icono cliente estado"
+            "tipo tipo tipo"
+            "montos montos montos"
+            "usuario usuario accion";
+        gap: 8px;
+    }
+
+    .nc-item-icono .v-avatar {
+        width: 32px !important;
+        height: 32px !important;
+    }
+
+    .nc-item-icono .v-icon {
+        font-size: 18px !important;
+    }
+
+    .nc-item-nombre {
+        font-size: 12px;
+    }
+
+    .nc-item-estado {
+        flex-direction: column;
+        align-items: flex-end;
+        align-self: start;
+    }
+
+    .nc-item-tipo {
+        padding-left: 0;
+    }
+
+    .nc-item-montos {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+        border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+        padding: 9px 0;
+        gap: 12px;
+        text-align: left;
+    }
+
+    .nc-item-monto-bloque:last-child {
+        text-align: right;
+    }
+
+    .nc-item-monto,
+    .nc-item-saldo {
+        font-size: 15px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .nc-item-usuario {
+        gap: 3px 5px;
+    }
+
+    .nc-item-fecha {
+        font-size: 10px;
+    }
+}

@@ -27,3 +27,100 @@ export type VentaSimplificado = {
     cliente: string,
     identidad: string
 }
+
+export interface VentaSucursal {
+    nombre: string
+    abreviatura: string
+    codigo: number | null
+}
+
+export interface VentaColaborador {
+    codigo: string | null
+    nombres: string
+    apellidos: string
+    nombre_completo: string
+}
+
+export interface VentaSegmento {
+    nombre: string
+    alias: string
+    color: string
+}
+
+export interface VentaPortafolio {
+    nombre: string
+    codigo: string
+}
+
+export interface VentaCuentaActiva {
+
+    slug: string | null
+
+    cod: string
+
+    tipo_venta: number
+    tipo_venta_nombre: string
+
+    estado: number
+    estado_nombre: string
+
+    total: number
+
+    saldo_actual: number
+    saldo_actual_cap: number
+
+    mora: number
+    pagando: number
+    dias_mora: number
+
+    fecha: string | null
+
+    sucursal: VentaSucursal | null
+
+    colaborador: VentaColaborador | null
+
+    segmento: VentaSegmento | null
+
+    portafolio: VentaPortafolio | null
+
+}
+
+export interface VentasResumenCuentas {
+
+    cuentas_al_dia: number
+
+    cuentas_en_mora: number
+
+    saldo_actual: number
+
+    saldo_actual_cap: number
+
+    mora: number
+
+    pagando: number
+
+}
+
+export interface VentasRespuestaCuentas {
+
+    success: boolean
+
+    message?: string
+
+    total: number
+
+    resumen: VentasResumenCuentas
+
+    data: VentaCuentaActiva[]
+
+}
+
+export interface VentasRespuestaError {
+
+    message?: string | string[]
+
+    msg?: string
+
+    error?: string
+
+}

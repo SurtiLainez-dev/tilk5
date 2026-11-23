@@ -18,8 +18,8 @@ export const useCaja = () => {
 
     const PIN_LENGTH = 5
 
-    // Sesión de Caja compartida entre componentes Nuxt.
-    // No se almacena en localStorage.
+    // Sesión compartida dentro de la aplicación Nuxt.
+    // No utiliza localStorage ni sessionStorage.
     const sesionCaja = useState<SesionCaja | null>(
         'tilk-caja-sesion',
         () => null
@@ -40,7 +40,9 @@ export const useCaja = () => {
     const totalCajas = computed(() => cajas.value.length)
 
     const cajasActivas = computed(() =>
-        cajas.value.filter(caja => Number(caja.activa) === 1)
+        cajas.value.filter(
+            caja => Number(caja.activa) === 1
+        )
     )
 
     const pinCompleto = computed(
@@ -48,29 +50,53 @@ export const useCaja = () => {
     )
 
     const sesionActiva = computed(() => {
-        if (!sesionCaja.value) return false
+        const sesion = sesionCaja.value
 
-        return (
-            Boolean(sesionCaja.value.token) &&
-            Date.now() < sesionCaja.value.expires_at
-        )
+        if (!sesion?.token) {
+            return false
+        }
+
+        return Date.now() < sesion.expires_at
     })
 
     const cajaActual = computed(() => {
-        if (!sesionActiva.value) return null
-        return sesionCaja.value?.caja || null
+        if (!sesionActiva.value) {
+            return null
+        }
+
+        return sesionCaja.value?.caja ?? null
     })
 
     const obtenerTokenCaja = (): string | null => {
-        if (!sesionActiva.value) return null
-        return sesionCaja.value?.token || null
+        const sesion = sesionCaja.value
+
+        if (!sesion?.token) {
+            console.warn(
+                '[TILK CAJA] No existe token de Caja.'
+            )
+            return null
+        }
+
+        if (Date.now() >= sesion.expires_at) {
+            console.warn(
+                '[TILK CAJA] La sesión de Caja expiró.'
+            )
+            return null
+        }
+
+        return sesion.token
     }
 
     const obtenerUsuarioActual = (): string | null => {
-        if (!import.meta.client) return null
+        if (!import.meta.client) {
+            return null
+        }
 
         const raw = localStorage.getItem('usuario')
-        if (!raw) return null
+
+        if (!raw) {
+            return null
+        }
 
         try {
             const valor: unknown = JSON.parse(raw)
@@ -107,24 +133,31 @@ export const useCaja = () => {
     }
 
     const cargarCajas = async () => {
+        if (cargando.value) return
+
         cargando.value = true
         error.value = null
 
         try {
-            cajas.value = await service.getCajasDisponibles()
+            cajas.value =
+                await service.getCajasDisponibles()
         } catch (err) {
             cajas.value = []
-            error.value = service.obtenerMensajeError(err)
+            error.value =
+                service.obtenerMensajeError(err)
         } finally {
             cargando.value = false
         }
     }
 
-    const seleccionarCaja = (caja: CajaDisponible) => {
+    const seleccionarCaja = (
+        caja: CajaDisponible
+    ) => {
         error.value = null
 
         if (Number(caja.activa) !== 1) {
-            error.value = 'Esta caja se encuentra inactiva.'
+            error.value =
+                'Esta caja se encuentra inactiva.'
             return
         }
 
@@ -150,13 +183,23 @@ export const useCaja = () => {
         modalLogin.value = true
     }
 
-    const agregarDigito = (digito: number | string) => {
-        if (iniciandoSesion.value || !modalLogin.value) return
+    const agregarDigito = (
+        digito: number | string
+    ) => {
+        if (
+            iniciandoSesion.value ||
+            !modalLogin.value
+        ) {
+            return
+        }
 
         const valor = String(digito)
 
         if (!/^\d$/.test(valor)) return
-        if (password.value.length >= PIN_LENGTH) return
+
+        if (password.value.length >= PIN_LENGTH) {
+            return
+        }
 
         password.value += valor
         errorLogin.value = null
@@ -165,7 +208,9 @@ export const useCaja = () => {
     const borrarDigito = () => {
         if (iniciandoSesion.value) return
 
-        password.value = password.value.slice(0, -1)
+        password.value =
+            password.value.slice(0, -1)
+
         errorLogin.value = null
     }
 
@@ -198,18 +243,30 @@ export const useCaja = () => {
 
     const cerrarSesionCaja = () => {
         sesionCaja.value = null
+
+        service.limpiarTokenCaja()
+
         modalLogin.value = false
         cajaSeleccionada.value = null
         password.value = ''
         mostrarPassword.value = false
         errorLogin.value = null
+
+        console.info(
+            '[TILK CAJA] Sesión local de Caja cerrada.'
+        )
     }
 
     const iniciarSesion = async (): Promise<boolean> => {
-        if (iniciandoSesion.value) return false
+        if (iniciandoSesion.value) {
+            return false
+        }
 
-        if (!cajaSeleccionada.value) {
-            errorLogin.value = 'Selecciona una caja.'
+        const caja = cajaSeleccionada.value
+
+        if (!caja) {
+            errorLogin.value =
+                'Selecciona una caja.'
             return false
         }
 
@@ -219,12 +276,13 @@ export const useCaja = () => {
             return false
         }
 
-        if (Number(cajaSeleccionada.value.activa) !== 1) {
-            errorLogin.value = 'Esta caja se encuentra inactiva.'
+        if (Number(caja.activa) !== 1) {
+            errorLogin.value =
+                'Esta caja se encuentra inactiva.'
             return false
         }
 
-        if (!esUsuarioResponsable(cajaSeleccionada.value)) {
+        if (!esUsuarioResponsable(caja)) {
             errorLogin.value =
                 'Esta caja no está asignada a tu usuario de TILK.'
             return false
@@ -234,43 +292,65 @@ export const useCaja = () => {
         errorLogin.value = null
 
         try {
-            const response = await service.iniciarSesionCaja({
-                slug: cajaSeleccionada.value.slug,
-                password: password.value,
-            })
+            const response =
+                await service.iniciarSesionCaja({
+                    slug: caja.slug,
+                    password: password.value,
+                })
 
             if (!response.success) {
                 errorLogin.value =
-                    response.message || 'PIN incorrecto.'
+                    response.message ||
+                    'PIN incorrecto.'
                 return false
             }
 
             const data = response.data
 
-            if (!data?.token) {
+            if (
+                !data?.token ||
+                !data.token.trim()
+            ) {
                 errorLogin.value =
                     'NestJS validó el PIN, pero no devolvió el token de Caja.'
                 return false
             }
 
-            const expiresIn = Number(data.expires_in || 1500)
+            const expiresIn =
+                Number(data.expires_in)
 
-            if (!Number.isFinite(expiresIn) || expiresIn <= 0) {
+            if (
+                !Number.isFinite(expiresIn) ||
+                expiresIn <= 0
+            ) {
                 errorLogin.value =
                     'NestJS devolvió una duración de sesión inválida.'
                 return false
             }
 
             sesionCaja.value = {
-                token: data.token,
-                token_type: data.token_type || 'Caja',
+                token: data.token.trim(),
+                token_type:
+                    data.token_type || 'Caja',
                 expires_in: expiresIn,
-                expires_at: Date.now() + expiresIn * 1000,
+                expires_at:
+                    Date.now() + expiresIn * 1000,
                 caja: {
-                    ...cajaSeleccionada.value,
+                    ...caja,
                     ...(data.caja || {}),
                 },
             }
+
+            console.info(
+                '[TILK CAJA] Sesión disponible en useState',
+                {
+                    tokenPresente: Boolean(
+                        sesionCaja.value.token
+                    ),
+                    caja: sesionCaja.value.caja.codigo,
+                    expiraEnSegundos: expiresIn,
+                }
+            )
 
             modalLogin.value = false
             cajaSeleccionada.value = null
@@ -278,7 +358,9 @@ export const useCaja = () => {
 
             return true
         } catch (err) {
-            errorLogin.value = service.obtenerMensajeError(err)
+            errorLogin.value =
+                service.obtenerMensajeError(err)
+
             return false
         } finally {
             iniciandoSesion.value = false

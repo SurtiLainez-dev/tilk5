@@ -1,35 +1,45 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import CajaPostearPago from "@app/components/caja/sesion/CajaPostearPago.vue";
+import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
+import CajaPostearPago from '@app/components/caja/sesion/CajaPostearPago.vue'
+import CajaInicio from '@app/components/caja/sesion/CajaInicio.vue'
+import { useCajaStore} from "@app/store/caja/caja.store";
+import CajaHistorialHoy from '@app/components/caja/sesion/CajaHistorialHoy.vue'
+import CajaEgresos from "@app/components/caja/sesion/CajaEgresos.vue";
+import CajaVentaContado from "@app/components/caja/sesion/CajaVentaContado.vue";
+import CajaAnticipo from "@app/components/caja/sesion/CajaAnticipo.vue";
 definePageMeta({
   layout: 'caja-loyout',
 })
 
 const route = useRoute()
-
 const slug = computed(() => String(route.params.slug || ''))
 
 type Seccion =
     | 'inicio'
     | 'pago'
-    | 'egresos'
     | 'historial'
+    | 'egresos'
+    | 'cierres'
     | 'caja-chica'
+    | 'venta-contado'
     | 'depositos'
     | 'cierre'
-    | 'cierres'
+    | 'configuracion'
+    | 'anticipo'
 
-interface Movimiento {
-  id: number
-  hora: string
-  tipo: string
-  referencia: string
-  descripcion: string
-  monto: number
-  naturaleza: 'ingreso' | 'egreso'
-}
+const cajaStore = useCajaStore()
 
 const seccionActual = ref<Seccion>('inicio')
+
+watch(slug, (nuevo, anterior) => {
+  if (nuevo !== anterior) {
+    cajaStore.limpiar()
+    seccionActual.value = 'inicio'
+  }
+})
+const menuMovil = ref(false)
+const ahora = ref(new Date())
+let reloj: ReturnType<typeof setInterval> | null = null
 
 const menu: {
   id: Seccion
@@ -45,9 +55,21 @@ const menu: {
   },
   {
     id: 'pago',
-    titulo: 'Postear pago',
+    titulo: 'Postear cuentas',
     descripcion: 'Registrar pagos de clientes',
     icono: 'mdi-cash-plus',
+  },
+  {
+    id: 'anticipo',
+    titulo: 'Crear Anticipo',
+    descripcion: 'Registrar anticipos de clientes',
+    icono: 'mdi-cash-plus',
+  },
+  {
+    id: 'historial',
+    titulo: 'Transacciones de hoy',
+    descripcion: 'Movimientos del día',
+    icono: 'mdi-history',
   },
   {
     id: 'egresos',
@@ -56,16 +78,22 @@ const menu: {
     icono: 'mdi-cash-minus',
   },
   {
-    id: 'historial',
-    titulo: 'Historial de hoy',
-    descripcion: 'Movimientos del día',
-    icono: 'mdi-history',
+    id: 'cierres',
+    titulo: 'Cierres de caja',
+    descripcion: 'Consultar cierres anteriores',
+    icono: 'mdi-clipboard-text-clock-outline',
   },
   {
     id: 'caja-chica',
     titulo: 'Caja chica',
     descripcion: 'Control de gastos menores',
     icono: 'mdi-wallet-outline',
+  },
+  {
+    id: 'venta-contado',
+    titulo: 'Crear venta de contado',
+    descripcion: 'Registrar una venta de contado',
+    icono: 'mdi-cart-outline',
   },
   {
     id: 'depositos',
@@ -80,645 +108,904 @@ const menu: {
     icono: 'mdi-lock-check-outline',
   },
   {
-    id: 'cierres',
-    titulo: 'Historial de cierres',
-    descripcion: 'Consultar cierres anteriores',
-    icono: 'mdi-clipboard-text-clock-outline',
+    id: 'configuracion',
+    titulo: 'Configuración',
+    descripcion: 'Opciones de la caja',
+    icono: 'mdi-cog-outline',
   },
 ]
 
-const movimientos = ref<Movimiento[]>([
-  {
-    id: 1,
-    hora: '10:42 AM',
-    tipo: 'Pago',
-    referencia: 'REC-10582',
-    descripcion: 'Abono de cliente',
-    monto: 2850,
-    naturaleza: 'ingreso',
-  },
-  {
-    id: 2,
-    hora: '10:18 AM',
-    tipo: 'Egreso',
-    referencia: 'EGR-00214',
-    descripcion: 'Gastos operativos',
-    monto: 450,
-    naturaleza: 'egreso',
-  },
-  {
-    id: 3,
-    hora: '09:35 AM',
-    tipo: 'Depósito',
-    referencia: 'DEP-00185',
-    descripcion: 'Depósito de cliente',
-    monto: 5000,
-    naturaleza: 'ingreso',
-  },
-  {
-    id: 4,
-    hora: '08:50 AM',
-    tipo: 'Pago',
-    referencia: 'REC-10581',
-    descripcion: 'Pago de cuota',
-    monto: 1750,
-    naturaleza: 'ingreso',
-  },
-])
-
-const saldoInicial = ref(12500)
-
-const ingresosHoy = computed(() =>
-    movimientos.value
-        .filter(m => m.naturaleza === 'ingreso')
-        .reduce((total, m) => total + m.monto, 0)
-)
-
-const egresosHoy = computed(() =>
-    movimientos.value
-        .filter(m => m.naturaleza === 'egreso')
-        .reduce((total, m) => total + m.monto, 0)
-)
-
-const saldoActual = computed(() =>
-    saldoInicial.value + ingresosHoy.value - egresosHoy.value
-)
-
-const moneda = (valor: number) =>
-    new Intl.NumberFormat('es-HN', {
-      style: 'currency',
-      currency: 'HNL',
-      minimumFractionDigits: 2,
-    }).format(valor)
+const navegacionInferior: Seccion[] = [
+  'inicio',
+  'pago',
+  'historial',
+  'egresos',
+]
 
 const tituloSeccion = computed(
-    () => menu.find(item => item.id === seccionActual.value)?.titulo || 'Inicio'
+    () => menu.find(item => item.id === seccionActual.value)?.titulo || 'Inicio',
 )
 
-const cambiarSeccion = (id: Seccion) => {
+const descripcionSeccion = computed(
+    () => menu.find(item => item.id === seccionActual.value)?.descripcion || '',
+)
+
+const fechaActual = computed(() =>
+    new Intl.DateTimeFormat('es-HN', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(ahora.value),
+)
+
+const horaActual = computed(() =>
+    new Intl.DateTimeFormat('es-HN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }).format(ahora.value),
+)
+
+const cambiarSeccion = async (id: Seccion) => {
   seccionActual.value = id
+  menuMovil.value = false
+
+  if (id === 'historial' && slug.value) {
+    try {
+      if (
+          cajaStore.slugActual !== slug.value ||
+          !cajaStore.cargado
+      ) {
+        await cajaStore.cargarDetalle(slug.value)
+      }
+    } catch (error) {
+      console.error(
+          'Error al cargar historial de caja:',
+          error
+      )
+    }
+  }
+
+  if (import.meta.client) {
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth',
+    })
+  }
 }
+
+const moduloActual = computed(() =>
+    menu.find(m => m.id === seccionActual.value),
+)
+
+const esModuloPrincipal = computed(() =>
+    navegacionInferior.includes(seccionActual.value),
+)
+
+onMounted(() => {
+  ahora.value = new Date()
+
+  reloj = setInterval(() => {
+    ahora.value = new Date()
+  }, 30000)
+})
+
+onUnmounted(() => {
+  if (reloj) clearInterval(reloj)
+})
 </script>
 
 <template>
-  <div class="caja-page" :class="{ 'modo-operacion': seccionActual !== 'inicio' }">
-    <div class="caja-container">
+  <div class="caja-app">
+    <!-- NAVEGACIÓN DE ESCRITORIO -->
+    <aside class="caja-sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon">
+          <v-icon icon="mdi-cash-register" size="26" />
+        </div>
 
-      <!-- CABECERA -->
-      <header class="caja-header">
-        <div class="d-flex align-center ga-3">
-          <div class="caja-brand-icon">
-            <v-icon icon="mdi-cash-register" size="27" />
-          </div>
+        <div class="brand-text">
+          <strong>Tilk Cloud</strong>
+          <span>CAJA</span>
+        </div>
+      </div>
+
+      <div class="sidebar-caja">
+        <span class="sidebar-label">SESIÓN DE CAJA</span>
+
+        <div class="sidebar-caja-nombre">
+          <v-icon icon="mdi-cash-register" size="19" />
+          <span>{{ cajaStore.caja?.codigo || (cajaStore.cargando ? 'Cargando caja...' : 'Caja') }}</span>
+        </div>
+
+        <div class="sidebar-sucursal">
+          <v-icon icon="mdi-map-marker-outline" size="15" />
+          <span>{{ cajaStore.caja?.sucursal?.nombre || (cajaStore.cargando ? 'Cargando sucursal...' : 'Sucursal no disponible') }}</span>
+        </div>
+
+        <div class="sidebar-estado">
+          <span class="estado-punto" />
+          {{ cajaStore.cargando ? 'Consultando caja...' : cajaStore.caja?.activa === 1 ? 'Caja activa' : 'Sesión de caja' }}
+        </div>
+      </div>
+
+      <div class="sidebar-menu">
+        <div class="sidebar-section-title">
+          MENÚ PRINCIPAL
+        </div>
+
+        <button
+            v-for="item in menu"
+            :key="item.id"
+            type="button"
+            class="sidebar-link"
+            :class="{ activo: seccionActual === item.id }"
+            @click="cambiarSeccion(item.id)"
+        >
+          <v-icon :icon="item.icono" size="21" />
+          <span>{{ item.titulo }}</span>
+          <v-icon
+              v-if="seccionActual === item.id"
+              icon="mdi-chevron-right"
+              size="16"
+              class="sidebar-chevron"
+          />
+        </button>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-reloj">
+          <v-icon icon="mdi-clock-outline" size="19" />
 
           <div>
-            <div class="caja-eyebrow">TILK · ADMINISTRACIÓN</div>
-            <h1 class="caja-title">Caja</h1>
-            <div class="caja-subtitle">
-              Panel de operaciones y movimientos
-            </div>
+            <strong>{{ horaActual }}</strong>
+            <span>{{ fechaActual }}</span>
           </div>
         </div>
 
-        <div class="d-flex align-center ga-2 flex-wrap">
-          <v-chip
-              color="success"
-              variant="tonal"
-              size="small"
-              prepend-icon="mdi-circle-small"
-          >
-            Sesión abierta
-          </v-chip>
+        <div class="sidebar-session-note">
+          <v-icon icon="mdi-shield-lock-outline" size="16" />
+          <span>Salida de sesión pendiente de vincular</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <div class="caja-body">
+      <header class="caja-topbar">
+        <div class="topbar-izquierda">
+          <div class="topbar-icono">
+            <v-icon
+                :icon="moduloActual?.icono || 'mdi-cash-register'"
+                size="23"
+            />
+          </div>
+
+          <div class="topbar-titulos">
+            <span class="topbar-eyebrow">TILK CLOUD / CAJA</span>
+            <h1>{{ tituloSeccion }}</h1>
+            <p>{{ descripcionSeccion }}</p>
+          </div>
+        </div>
+
+        <div class="topbar-derecha">
+          <div class="topbar-fecha">
+            <v-icon icon="mdi-calendar-month-outline" size="18" />
+            <span>{{ fechaActual }}</span>
+          </div>
+
+          <div class="topbar-hora">
+            {{ horaActual }}
+          </div>
 
           <v-chip
-              variant="outlined"
               size="small"
-              prepend-icon="mdi-cash-register"
+              color="success"
+              variant="tonal"
+              prepend-icon="mdi-circle-small"
           >
-            {{ slug.slice(0, 8) }}…
+            Caja
           </v-chip>
         </div>
       </header>
 
-      <!-- RESUMEN -->
-      <div class="resumen-grid" :class="{ 'resumen-compacto': seccionActual !== 'inicio' }">
-        <div class="resumen-card resumen-principal">
-          <div class="resumen-label">
-            <v-icon icon="mdi-wallet-outline" size="19" />
-            Efectivo disponible
+      <main class="caja-main-content">
+        <!-- INICIO: DATOS REALES DESDE EL STORE -->
+        <template v-if="seccionActual === 'inicio'">
+          <CajaInicio
+              :slug="slug"
+              @navegar="(seccion) => cambiarSeccion(seccion as Seccion)"
+          />
+        </template>
+
+        <!-- POSTEAR CUENTAS -->
+        <CajaPostearPago
+            v-else-if="seccionActual === 'pago'"
+        />
+
+        <CajaHistorialHoy
+            v-else-if="seccionActual === 'historial'"
+            :slug="slug"
+        />
+
+        <CajaEgresos
+            v-else-if="seccionActual === 'egresos'"
+            :slug="slug"
+            @ir-inicio="cambiarSeccion('inicio')"
+        />
+
+        <!-- CREAR VENTA DE CONTADO -->
+        <CajaVentaContado
+            v-else-if="seccionActual === 'venta-contado'"
+        />
+
+        <CajaAnticipo
+            v-if="seccionActual === 'anticipo'"
+            @ir-inicio="cambiarSeccion('inicio')"
+        />
+
+        <!-- OTRAS SECCIONES -->
+        <div
+            v-else
+            class="seccion-placeholder"
+        >
+          <div class="placeholder-icono">
+            <v-icon
+                :icon="moduloActual?.icono"
+                size="35"
+            />
           </div>
 
-          <div class="saldo-valor">
-            {{ moneda(saldoActual) }}
-          </div>
+          <h3>{{ tituloSeccion }}</h3>
 
-          <div class="resumen-pie">
-            <v-icon icon="mdi-check-circle-outline" size="16" />
-            Saldo estimado de la caja
-          </div>
+          <p>
+            Aquí cargaremos el componente correspondiente
+            a esta operación, conectado a los servicios
+            de NestJS.
+          </p>
+
+          <v-chip
+              color="primary"
+              variant="tonal"
+              size="small"
+          >
+            Pendiente de implementación
+          </v-chip>
         </div>
+      </main>
+    </div>
 
-        <div class="resumen-card">
-          <div class="resumen-label">
-            <v-icon icon="mdi-arrow-down-circle-outline" color="success" size="20" />
-            Ingresos de hoy
-          </div>
-          <div class="resumen-valor">
-            {{ moneda(ingresosHoy) }}
-          </div>
-          <div class="resumen-detalle">Entradas registradas</div>
-        </div>
+    <!-- NAVEGACIÓN INFERIOR: MÓVIL Y TABLET -->
+    <nav class="caja-bottom-nav" aria-label="Navegación de caja">
+      <button
+          v-for="id in navegacionInferior"
+          :key="id"
+          type="button"
+          class="bottom-nav-item"
+          :class="{ activo: seccionActual === id }"
+          @click="cambiarSeccion(id)"
+      >
+        <v-icon
+            :icon="menu.find(m => m.id === id)?.icono"
+            size="23"
+        />
+        <span>
+          {{ id === 'pago'
+            ? 'Postear'
+            : id === 'historial'
+                ? 'Transacciones'
+                : menu.find(m => m.id === id)?.titulo }}
+        </span>
+      </button>
 
-        <div class="resumen-card">
-          <div class="resumen-label">
-            <v-icon icon="mdi-arrow-up-circle-outline" color="error" size="20" />
-            Egresos de hoy
-          </div>
-          <div class="resumen-valor">
-            {{ moneda(egresosHoy) }}
-          </div>
-          <div class="resumen-detalle">Salidas registradas</div>
-        </div>
+      <button
+          type="button"
+          class="bottom-nav-item"
+          :class="{ activo: !esModuloPrincipal }"
+          @click="menuMovil = true"
+      >
+        <v-icon icon="mdi-dots-grid" size="23" />
+        <span>Más</span>
+      </button>
+    </nav>
 
-        <div class="resumen-card">
-          <div class="resumen-label">
-            <v-icon icon="mdi-swap-horizontal" color="primary" size="20" />
-            Movimientos
-          </div>
-          <div class="resumen-valor">
-            {{ movimientos.length }}
-          </div>
-          <div class="resumen-detalle">Operaciones realizadas hoy</div>
-        </div>
-      </div>
+    <!-- MENÚ MÓVIL -->
+    <v-dialog
+        v-model="menuMovil"
+        max-width="480"
+        scrollable
+    >
+      <v-card rounded="xl">
+        <v-card-title class="menu-movil-titulo">
+          <span>Todos los módulos</span>
 
-      <!-- CONTENIDO -->
-      <div class="caja-workspace">
+          <v-btn
+              icon="mdi-close"
+              variant="text"
+              size="small"
+              @click="menuMovil = false"
+          />
+        </v-card-title>
 
-        <!-- MENÚ -->
-        <aside class="caja-sidebar">
-          <div class="sidebar-heading">OPERACIONES</div>
+        <v-divider />
 
+        <v-card-text class="menu-movil-contenido">
           <button
               v-for="item in menu"
               :key="item.id"
               type="button"
-              class="sidebar-item"
-              :class="{ 'sidebar-item-active': seccionActual === item.id }"
+              class="menu-movil-link"
+              :class="{ activo: seccionActual === item.id }"
               @click="cambiarSeccion(item.id)"
           >
-            <v-icon :icon="item.icono" size="21" />
+            <div class="menu-movil-icono">
+              <v-icon :icon="item.icono" size="22" />
+            </div>
 
-            <span class="sidebar-item-text">
+            <div>
               <strong>{{ item.titulo }}</strong>
               <small>{{ item.descripcion }}</small>
-            </span>
+            </div>
 
-            <v-icon icon="mdi-chevron-right" size="18" class="sidebar-arrow" />
+            <v-icon icon="mdi-chevron-right" size="18" />
           </button>
-        </aside>
+        </v-card-text>
 
-        <!-- ÁREA PRINCIPAL -->
-        <main class="caja-content">
-          <div class="content-header">
-            <div>
-              <div class="content-eyebrow">ESPACIO DE TRABAJO</div>
-              <h2>{{ tituloSeccion }}</h2>
-            </div>
+        <v-divider />
+
+        <v-card-actions class="menu-movil-footer">
+          <div>
+            <strong>{{ horaActual }}</strong>
+            <small>{{ fechaActual }}</small>
           </div>
-
-          <!-- INICIO -->
-          <template v-if="seccionActual === 'inicio'">
-            <div class="section-caption">
-              Selecciona una operación para comenzar.
-            </div>
-
-            <div class="acciones-grid">
-              <button
-                  v-for="item in menu.filter(m => m.id !== 'inicio')"
-                  :key="item.id"
-                  type="button"
-                  class="accion-card"
-                  @click="cambiarSeccion(item.id)"
-              >
-                <span class="accion-icono">
-                  <v-icon :icon="item.icono" size="25" />
-                </span>
-
-                <span class="accion-titulo">{{ item.titulo }}</span>
-                <span class="accion-descripcion">{{ item.descripcion }}</span>
-
-                <v-icon
-                    icon="mdi-arrow-top-right"
-                    size="18"
-                    class="accion-flecha"
-                />
-              </button>
-            </div>
-
-            <div class="historial-panel">
-              <div class="panel-header">
-                <div>
-                  <h3>Últimos movimientos</h3>
-                  <p>Actividad reciente de la caja</p>
-                </div>
-
-                <v-btn
-                    variant="text"
-                    color="deep-orange-darken-2"
-                    size="small"
-                    append-icon="mdi-arrow-right"
-                    @click="cambiarSeccion('historial')"
-                >
-                  Ver todos
-                </v-btn>
-              </div>
-
-              <div class="movimientos-lista">
-                <div
-                    v-for="movimiento in movimientos"
-                    :key="movimiento.id"
-                    class="movimiento-fila"
-                >
-                  <div
-                      class="movimiento-icono"
-                      :class="movimiento.naturaleza"
-                  >
-                    <v-icon
-                        :icon="movimiento.naturaleza === 'ingreso'
-                        ? 'mdi-arrow-down-left'
-                        : 'mdi-arrow-up-right'"
-                        size="21"
-                    />
-                  </div>
-
-                  <div class="movimiento-info">
-                    <strong>{{ movimiento.tipo }}</strong>
-                    <small>
-                      {{ movimiento.referencia }} · {{ movimiento.descripcion }}
-                    </small>
-                  </div>
-
-                  <div class="movimiento-derecha">
-                    <strong
-                        :class="movimiento.naturaleza === 'ingreso'
-                        ? 'monto-ingreso'
-                        : 'monto-egreso'"
-                    >
-                      {{ movimiento.naturaleza === 'ingreso' ? '+' : '-' }}
-                      {{ moneda(movimiento.monto) }}
-                    </strong>
-                    <small>{{ movimiento.hora }}</small>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </template>
-
-          <CajaPostearPago v-else-if="seccionActual === 'pago'" />
-
-          <!-- SECCIONES FUTURAS -->
-          <div v-else class="seccion-placeholder">
-            <div class="placeholder-icono">
-              <v-icon
-                  :icon="menu.find(m => m.id === seccionActual)?.icono"
-                  size="36"
-              />
-            </div>
-
-            <h3>{{ tituloSeccion }}</h3>
-
-            <p>
-              Aquí cargaremos el componente correspondiente a esta operación,
-              conectado a los servicios de NestJS.
-            </p>
-
-            <v-chip color="deep-orange" variant="tonal" size="small">
-              Pendiente de implementación
-            </v-chip>
-          </div>
-        </main>
-      </div>
-    </div>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
 <style scoped>
-.caja-page {
-  min-height: 100vh;
-  background: #fafbfc;
-  color: #20242c;
-  padding: 24px;
+.caja-app {
+  --caja-azul: #142d52;
+  --caja-azul-oscuro: #102440;
+  --caja-acento: #3478d4;
+  --caja-texto: #24344b;
+  --caja-muted: #8793a4;
+  --caja-borde: #e6ebf2;
+
+  display: flex;
+  min-height: 100dvh;
+  background: #f5f7fb;
+  color: var(--caja-texto);
+  font-family: inherit;
 }
 
-.caja-container {
-  max-width: 1560px;
-  margin: 0 auto;
+/* SIDEBAR */
+
+.caja-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 252px;
+  display: flex;
+  flex-direction: column;
+  background: var(--caja-azul-oscuro);
+  color: #fff;
+  z-index: 20;
 }
 
-.caja-header {
+.sidebar-brand {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 24px;
-  flex-wrap: wrap;
+  gap: 12px;
+  padding: 25px 21px 23px;
+  border-bottom: 1px solid rgba(255,255,255,.09);
 }
 
-.caja-brand-icon {
-  width: 50px;
-  height: 50px;
-  border-radius: 15px;
-  background: #fff0e7;
-  color: #d96922;
+.brand-icon {
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #3478d4;
 }
 
-.caja-eyebrow,
-.content-eyebrow {
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.brand-text strong {
+  font-size: 19px;
+  letter-spacing: -.4px;
+}
+
+.brand-text span {
+  color: #8ba9d0;
   font-size: 10px;
   font-weight: 800;
-  letter-spacing: 1.3px;
-  color: #d36a2d;
+  letter-spacing: 2px;
 }
 
-.caja-title {
-  font-size: 27px;
+.sidebar-caja {
+  padding: 22px 21px;
+  border-bottom: 1px solid rgba(255,255,255,.09);
+}
+
+.sidebar-label,
+.sidebar-section-title {
+  color: #7794b9;
+  font-size: 10px;
   font-weight: 800;
-  line-height: 1.25;
+  letter-spacing: 1.2px;
 }
 
-.caja-subtitle {
-  color: #7b8290;
-  font-size: 13px;
-  margin-top: 3px;
+.sidebar-caja-nombre {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+  font-size: 16px;
+  font-weight: 800;
 }
+
+.sidebar-sucursal {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 9px;
+  color: #a9bdd7;
+  font-size: 11px;
+}
+
+.sidebar-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 15px;
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: rgba(37,165,105,.12);
+  color: #a9d7bd;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.estado-punto {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3ac483;
+}
+
+.sidebar-menu {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 19px 11px;
+  scrollbar-width: thin;
+  scrollbar-color: #456080 transparent;
+}
+
+.sidebar-section-title {
+  padding: 0 12px 12px;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-height: 43px;
+  margin-bottom: 3px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #b5c4d8;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: .15s ease;
+}
+
+.sidebar-link span {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sidebar-link:hover {
+  background: rgba(255,255,255,.07);
+  color: #fff;
+}
+
+.sidebar-link.activo {
+  background: #28558b;
+  color: #fff;
+}
+
+.sidebar-chevron {
+  opacity: .7;
+}
+
+.sidebar-footer {
+  padding: 15px 18px 20px;
+  border-top: 1px solid rgba(255,255,255,.09);
+}
+
+.sidebar-reloj {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  color: #c2d1e4;
+}
+
+.sidebar-reloj > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sidebar-reloj strong {
+  font-size: 16px;
+  color: #fff;
+}
+
+.sidebar-reloj span {
+  font-size: 10px;
+  text-transform: capitalize;
+}
+
+.sidebar-session-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 11px 0 0;
+  border-top: 1px solid rgba(255,255,255,.08);
+  color: #8da6c5;
+  font-size: 10px;
+}
+
+/* MAIN */
+
+.caja-body {
+  flex: 1;
+  min-width: 0;
+  margin-left: 252px;
+}
+
+.caja-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  min-height: 87px;
+  padding: 18px 29px;
+  background: #fff;
+  border-bottom: 1px solid var(--caja-borde);
+}
+
+.topbar-izquierda,
+.topbar-derecha {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+
+.topbar-icono {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #edf4ff;
+  color: #3478d4;
+}
+
+.topbar-eyebrow {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #7e9ac1;
+}
+
+.topbar-titulos h1 {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.topbar-titulos p {
+  margin-top: 3px;
+  color: #8b96a5;
+  font-size: 11px;
+}
+
+.topbar-fecha {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #8190a3;
+  font-size: 11px;
+  text-transform: capitalize;
+}
+
+.topbar-hora {
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.caja-main-content {
+  width: 100%;
+  min-width: 0;
+  max-width: 1800px;
+  margin: 0 auto;
+  padding: 25px 28px 45px;
+}
+
+/* BIENVENIDA */
+
+.bienvenida {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 21px;
+}
+
+.bienvenida-etiqueta {
+  color: #5481b8;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.bienvenida h2 {
+  margin-top: 5px;
+  font-size: 25px;
+  font-weight: 800;
+}
+
+.bienvenida p {
+  margin-top: 5px;
+  color: #8793a4;
+  font-size: 12px;
+}
+
+.bienvenida-icono {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 55px;
+  height: 55px;
+  border-radius: 15px;
+  background: #eaf2ff;
+  color: #3478d4;
+}
+
+/* RESUMEN */
 
 .resumen-grid {
   display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr 0.8fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
-  margin-bottom: 20px;
+  margin-bottom: 28px;
 }
 
 .resumen-card {
   min-width: 0;
-  background: white;
-  border: 1px solid #eceef1;
-  border-radius: 16px;
+  min-height: 150px;
   padding: 21px;
+  border: 1px solid var(--caja-borde);
+  border-radius: 15px;
+  background: #fff;
 }
 
 .resumen-principal {
-  background: #fff8f3;
-  border-color: #f8dfcc;
+  background: #edf4ff;
+  border-color: #d9e8fc;
 }
 
-.resumen-label {
+.resumen-card-superior {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 9px;
+  margin-bottom: 24px;
+  color: #7f8b9c;
   font-size: 12px;
-  color: #707786;
   font-weight: 600;
-  margin-bottom: 17px;
 }
 
-.saldo-valor {
-  font-size: clamp(23px, 2.3vw, 35px);
+.resumen-principal .resumen-card-superior {
+  color: #466b9e;
+}
+
+.resumen-card > strong {
+  display: block;
+  font-size: clamp(19px, 2vw, 28px);
   font-weight: 800;
-  letter-spacing: -1px;
-  color: #b95517;
+  letter-spacing: -.5px;
   overflow-wrap: anywhere;
 }
 
-.resumen-valor {
-  font-size: clamp(19px, 1.8vw, 27px);
-  font-weight: 800;
-  letter-spacing: -0.5px;
-  overflow-wrap: anywhere;
+.resumen-principal > strong {
+  color: #214f8b;
 }
 
-.resumen-pie,
-.resumen-detalle {
-  margin-top: 11px;
-  color: #89909b;
-  font-size: 11px;
-}
-
-.resumen-pie {
+.resumen-card > small,
+.resumen-card-pie {
   display: flex;
   align-items: center;
   gap: 5px;
-}
-
-.caja-workspace {
-  display: grid;
-  grid-template-columns: 275px minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-.caja-sidebar,
-.caja-content {
-  background: white;
-  border: 1px solid #eceef1;
-  border-radius: 17px;
-}
-
-.caja-sidebar {
-  padding: 14px 10px;
-}
-
-.sidebar-heading {
+  margin-top: 10px;
+  color: #97a1af;
   font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 1.2px;
-  color: #a2a8b1;
-  padding: 13px 13px 15px;
 }
 
-.sidebar-item {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  text-align: left;
+.indicador-icono {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 13px;
-  border-radius: 11px;
-  color: #737b87;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
 }
 
-.sidebar-item:hover {
-  background: #f9f9fa;
-  color: #333;
+.indicador-icono.ingreso {
+  background: #e8f7ef;
+  color: #20945a;
 }
 
-.sidebar-item-active {
-  background: #fff0e6 !important;
-  color: #cb621f !important;
+.indicador-icono.egreso {
+  background: #fff0ef;
+  color: #d05a53;
 }
 
-.sidebar-item-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
+.indicador-icono.movimiento {
+  background: #edf3fc;
+  color: #4778b9;
 }
 
-.sidebar-item-text strong {
-  font-size: 12px;
-  font-weight: 700;
+/* ACCIONES */
+
+.seccion-titulo {
+  margin-bottom: 15px;
 }
 
-.sidebar-item-text small {
-  font-size: 10px;
-  color: #9aa0aa;
-}
-
-.sidebar-arrow {
-  opacity: 0.45;
-}
-
-.caja-content {
-  min-height: 530px;
-  padding: 26px;
-  min-width: 0;
-}
-
-.content-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 9px;
-}
-
-.content-header h2 {
-  font-size: 23px;
+.seccion-titulo h3 {
+  font-size: 17px;
   font-weight: 800;
-  margin-top: 5px;
 }
 
-.section-caption {
-  color: #8a919c;
-  font-size: 12px;
-  margin-bottom: 22px;
+.seccion-titulo p {
+  margin-top: 4px;
+  color: #8b96a5;
+  font-size: 11px;
 }
 
 .acciones-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 13px;
 }
 
 .accion-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  text-align: left;
   align-items: flex-start;
-  min-height: 150px;
+  min-width: 0;
+  min-height: 143px;
   padding: 19px;
-  border: 1px solid #eceef1;
-  background: white;
-  border-radius: 13px;
+  border: 1px solid var(--caja-borde);
+  border-radius: 14px;
+  background: #fff;
+  text-align: left;
+  font-family: inherit;
   cursor: pointer;
-  transition: 0.15s ease;
+  transition: .15s ease;
 }
 
 .accion-card:hover {
-  border-color: #edb98f;
-  background: #fffaf6;
+  border-color: #a9c8ed;
+  background: #fbfdff;
   transform: translateY(-2px);
 }
 
 .accion-icono {
-  width: 43px;
-  height: 43px;
-  border-radius: 11px;
-  background: #fff1e7;
-  color: #d46d2c;
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 43px;
+  height: 43px;
   margin-bottom: 15px;
+  border-radius: 11px;
+  background: #edf4ff;
+  color: #3478d4;
 }
 
-.accion-titulo {
+.accion-card strong {
   font-size: 12px;
   font-weight: 800;
-  margin-bottom: 5px;
 }
 
-.accion-descripcion {
+.accion-card small {
+  margin-top: 5px;
+  color: #95a0af;
   font-size: 10px;
-  color: #9ba1aa;
   line-height: 1.5;
 }
 
 .accion-flecha {
   position: absolute;
-  right: 14px;
-  top: 15px;
-  color: #b7bcc4;
+  top: 16px;
+  right: 15px;
+  color: #a5b1c0;
 }
+
+/* MOVIMIENTOS */
 
 .historial-panel {
-  border: 1px solid #eceef1;
-  border-radius: 14px;
-  margin-top: 24px;
+  margin-top: 27px;
   overflow: hidden;
+  border: 1px solid var(--caja-borde);
+  border-radius: 15px;
+  background: #fff;
 }
 
-.panel-header {
-  padding: 19px;
+.historial-encabezado {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
+  padding: 20px;
 }
 
-.panel-header h3 {
-  font-size: 15px;
+.historial-encabezado h3 {
+  font-size: 16px;
   font-weight: 800;
 }
 
-.panel-header p {
-  font-size: 11px;
-  color: #9299a4;
+.historial-encabezado p {
   margin-top: 4px;
+  color: #95a0af;
+  font-size: 11px;
 }
 
 .movimiento-fila {
   display: flex;
   align-items: center;
   gap: 13px;
-  padding: 15px 19px;
-  border-top: 1px solid #f0f1f3;
+  padding: 15px 20px;
+  border-top: 1px solid #edf0f5;
 }
 
 .movimiento-icono {
-  width: 39px;
-  height: 39px;
-  flex-shrink: 0;
-  border-radius: 11px;
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 11px;
 }
 
 .movimiento-icono.ingreso {
   background: #eaf8ef;
-  color: #29965b;
+  color: #24965a;
 }
 
 .movimiento-icono.egreso {
@@ -727,11 +1014,11 @@ const cambiarSeccion = (id: Seccion) => {
 }
 
 .movimiento-info {
-  flex: 1;
-  min-width: 0;
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
 .movimiento-info strong {
@@ -740,15 +1027,15 @@ const cambiarSeccion = (id: Seccion) => {
 
 .movimiento-info small,
 .movimiento-derecha small {
-  color: #969da7;
+  color: #97a1af;
   font-size: 10px;
 }
 
 .movimiento-derecha {
-  text-align: right;
   display: flex;
   flex-direction: column;
   gap: 5px;
+  text-align: right;
 }
 
 .movimiento-derecha strong {
@@ -764,26 +1051,31 @@ const cambiarSeccion = (id: Seccion) => {
   color: #d65c50;
 }
 
+/* PLACEHOLDER */
+
 .seccion-placeholder {
-  min-height: 390px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  text-align: center;
-  gap: 13px;
+  gap: 14px;
+  min-height: 420px;
   padding: 30px;
+  border: 1px solid var(--caja-borde);
+  border-radius: 15px;
+  background: #fff;
+  text-align: center;
 }
 
 .placeholder-icono {
-  width: 75px;
-  height: 75px;
-  border-radius: 20px;
-  background: #fff1e7;
-  color: #d56a28;
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 75px;
+  height: 75px;
+  border-radius: 20px;
+  background: #edf4ff;
+  color: #3478d4;
 }
 
 .seccion-placeholder h3 {
@@ -793,12 +1085,98 @@ const cambiarSeccion = (id: Seccion) => {
 
 .seccion-placeholder p {
   max-width: 370px;
-  color: #9299a4;
+  color: #929dad;
   font-size: 13px;
   line-height: 1.7;
 }
 
-@media (max-width: 1200px) {
+/* NAVEGACIÓN INFERIOR */
+
+.caja-bottom-nav {
+  display: none;
+}
+
+/* MENÚ MÓVIL */
+
+.menu-movil-titulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 20px;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.menu-movil-contenido {
+  padding: 10px !important;
+}
+
+.menu-movil-link {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: #35465d;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.menu-movil-link.activo {
+  background: #edf4ff;
+  color: #285b9c;
+}
+
+.menu-movil-icono {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 41px;
+  height: 41px;
+  border-radius: 11px;
+  background: #f0f4fa;
+}
+
+.menu-movil-link > div:nth-child(2) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.menu-movil-link strong {
+  font-size: 13px;
+}
+
+.menu-movil-link small {
+  color: #95a0af;
+  font-size: 10px;
+}
+
+.menu-movil-footer {
+  justify-content: center;
+  padding: 15px;
+  text-align: center;
+}
+
+.menu-movil-footer > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.menu-movil-footer small {
+  color: #8793a4;
+  font-size: 11px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1250px) {
   .resumen-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -808,51 +1186,102 @@ const cambiarSeccion = (id: Seccion) => {
   }
 }
 
-@media (max-width: 850px) {
-  .caja-page {
-    padding: 16px;
-  }
-
-  .caja-workspace {
-    grid-template-columns: 1fr;
-  }
-
+@media (max-width: 1024px) {
   .caja-sidebar {
-    display: flex;
-    overflow-x: auto;
-    gap: 7px;
-    padding: 10px;
-  }
-
-  .sidebar-heading,
-  .sidebar-arrow,
-  .sidebar-item-text small {
     display: none;
   }
 
-  .sidebar-item {
-    flex: 0 0 auto;
-    width: auto;
+  .caja-body {
+    margin-left: 0;
+  }
+
+  .caja-main-content {
+    padding-bottom: 105px;
+  }
+
+  .caja-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    min-height: 67px;
+    padding: 6px 6px max(7px, env(safe-area-inset-bottom));
+    border-top: 1px solid #e2e8f1;
+    background: #fff;
+    box-shadow: 0 -5px 20px rgba(20, 39, 70, .05);
+  }
+
+  .bottom-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #8995a5;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .bottom-nav-item span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
-    padding: 11px 14px;
+    font-size: 10px;
+    font-weight: 700;
   }
 
-  .sidebar-item-text {
-    flex: unset;
-  }
-
-  .acciones-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .bottom-nav-item.activo {
+    background: #edf4ff;
+    color: #2865b1;
   }
 }
 
-@media (max-width: 600px) {
-  .caja-page {
-    padding: 12px;
+@media (max-width: 700px) {
+  .caja-topbar {
+    min-height: 75px;
+    padding: 13px 15px;
   }
 
-  .caja-title {
-    font-size: 23px;
+  .topbar-icono {
+    width: 38px;
+    height: 38px;
+  }
+
+  .topbar-titulos h1 {
+    font-size: 17px;
+  }
+
+  .topbar-titulos p,
+  .topbar-fecha {
+    display: none;
+  }
+
+  .topbar-hora {
+    font-size: 11px;
+  }
+
+  .topbar-derecha .v-chip {
+    display: none;
+  }
+
+  .caja-main-content {
+    padding: 17px 13px 105px;
+  }
+
+  .bienvenida h2 {
+    font-size: 21px;
+  }
+
+  .bienvenida-icono {
+    display: none;
   }
 
   .resumen-grid {
@@ -860,24 +1289,17 @@ const cambiarSeccion = (id: Seccion) => {
   }
 
   .resumen-card {
+    min-height: 125px;
     padding: 14px;
-    border-radius: 12px;
   }
 
-  .resumen-principal {
-    grid-column: 1 / -1;
-  }
-
-  .resumen-label {
+  .resumen-card-superior {
+    margin-bottom: 15px;
     font-size: 10px;
   }
 
-  .resumen-valor {
-    font-size: 20px;
-  }
-
-  .caja-content {
-    padding: 16px;
+  .resumen-card > strong {
+    font-size: 19px;
   }
 
   .acciones-grid {
@@ -886,75 +1308,55 @@ const cambiarSeccion = (id: Seccion) => {
   }
 
   .accion-card {
-    min-height: 140px;
+    min-height: 132px;
     padding: 14px;
   }
 
-  .movimiento-fila {
-    padding: 13px;
-    gap: 9px;
+  .accion-icono {
+    width: 39px;
+    height: 39px;
+    margin-bottom: 12px;
   }
 
-  .movimiento-derecha strong {
-    font-size: 11px;
+  .historial-encabezado {
+    padding: 15px;
+  }
+
+  .movimiento-fila {
+    gap: 9px;
+    padding: 13px;
   }
 
   .movimiento-info small {
     overflow-wrap: anywhere;
   }
+
+  .movimiento-derecha strong {
+    font-size: 11px;
+  }
 }
 
-/* Diseño adaptativo: dashboard amplio, operaciones compactas */
-.caja-page, .caja-container, .caja-workspace, .caja-content { min-width: 0; }
-.caja-page { padding: 20px clamp(12px, 2vw, 28px); }
-.caja-header { margin-bottom: 18px; }
-.caja-header > * { min-width: 0; }
-.caja-header .v-chip { max-width: min(100%, 230px); }
-.caja-header .v-chip :deep(.v-chip__content) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.resumen-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.resumen-card { overflow: hidden; }
-.resumen-label { min-width: 0; line-height: 1.35; }
-.resumen-compacto { gap: 9px; margin-bottom: 14px; }
-.resumen-compacto .resumen-card { display: flex; flex-direction: column; justify-content: center; padding: 11px 15px; border-radius: 11px; min-height: 73px; }
-.resumen-compacto .resumen-label { margin-bottom: 4px; font-size: 10px; gap: 6px; }
-.resumen-compacto .resumen-label :deep(.v-icon) { font-size: 15px !important; }
-.resumen-compacto .saldo-valor,
-.resumen-compacto .resumen-valor { font-size: clamp(15px, 1.35vw, 20px); line-height: 1.2; letter-spacing: -.4px; overflow-wrap: anywhere; }
-.resumen-compacto .resumen-pie,
-.resumen-compacto .resumen-detalle { display: none; }
-.modo-operacion .caja-workspace { grid-template-columns: 215px minmax(0, 1fr); gap: 13px; }
-.modo-operacion .caja-sidebar { padding: 10px 7px; }
-.modo-operacion .sidebar-item { padding: 11px 9px; gap: 9px; }
-.modo-operacion .sidebar-item :deep(.v-icon) { font-size: 18px !important; flex-shrink: 0; }
-.modo-operacion .sidebar-item-text small { font-size: 9px; }
-.modo-operacion .caja-content { padding: clamp(14px, 1.6vw, 22px); }
-.modo-operacion .content-header { margin-bottom: 17px; }
-.modo-operacion .content-header h2 { font-size: 20px; }
-@media (max-width: 1050px) {
-  .caja-workspace, .modo-operacion .caja-workspace { grid-template-columns: 1fr; }
-  .caja-sidebar, .modo-operacion .caja-sidebar { display: flex; gap: 5px; overflow-x: auto; padding: 8px; scrollbar-width: thin; }
-  .sidebar-heading, .sidebar-arrow, .sidebar-item-text small { display: none !important; }
-  .sidebar-item, .modo-operacion .sidebar-item { flex: 0 0 auto; width: auto; padding: 10px 12px; }
-  .sidebar-item-text { flex: none; }
-}
-@media (max-width: 700px) {
-  .resumen-grid, .resumen-compacto { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .resumen-compacto .resumen-principal { grid-column: auto; }
-  .resumen-compacto .resumen-card { padding: 10px; min-height: 68px; }
-  .resumen-compacto .saldo-valor, .resumen-compacto .resumen-valor { font-size: 16px; }
-  .caja-header { align-items: flex-start; }
-  .caja-header > .d-flex:last-child { max-width: 100%; }
-  .caja-content { padding: 14px; }
-  .acciones-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 420px) {
-  .caja-page { padding: 9px; }
-  .caja-header .caja-subtitle { font-size: 11px; }
-  .resumen-grid { gap: 7px; }
-  .resumen-compacto .resumen-label { font-size: 9px; }
-  .content-header { align-items: flex-start; }
-}
+@media (max-width: 390px) {
+  .caja-main-content {
+    padding-left: 9px;
+    padding-right: 9px;
+  }
 
+  .resumen-card > strong {
+    font-size: 16px;
+  }
+
+  .accion-card {
+    min-height: 125px;
+    padding: 11px;
+  }
+
+  .accion-card strong {
+    font-size: 11px;
+  }
+
+  .bottom-nav-item span {
+    font-size: 9px;
+  }
+}
 </style>
-
-```

@@ -14,6 +14,14 @@ export const VentasRoutes = {
     },
     venta_id: (id: string)=>{return `cuentas/ventas/${id}`},
     venta_papeleo: "venta/cerrar-papeleo",
+    ventas_x_cliente: (slug: string)=>{
+        const s = encodeURIComponent(slug);
+        return `ventas/cliente/${slug}`
+    },
+    ventas_x_cliente_activas: (slug: string)=>{
+        const s = encodeURIComponent(slug);
+        return `ventas/cliente/${slug}/cuentas-activas`
+    },
     clientes: "clientes",
     perfil_nuevo:"perfil_cliente/2.0",
     clientes_id:(id: number | string)=>{
@@ -33,5 +41,6 @@ export const VentasRoutes = {
     },
     carrtito_compra: "carrito_compra",
     precalificacion: "precalificacion2",
-    sdc: "solicitud_credito/2.0"
+    sdc: "solicitud_credito/2.0",
+
 } as const

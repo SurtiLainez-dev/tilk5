@@ -20,7 +20,7 @@ const buscar = ref('')
 const filtroEstado = ref('todas')
 
 const opcionesEstado = [
-  { title: 'Todas las cajas', value: 'todas' },
+  { title: 'Todas las caja', value: 'todas' },
   { title: 'Activas', value: 'activas' },
   { title: 'Inactivas', value: 'inactivas' },
 ]
@@ -240,7 +240,7 @@ onMounted(cargarCajas)
     <div class="results-header">
       <span>
         {{ cajasFiltradas.length }}
-        {{ cajasFiltradas.length === 1 ? 'caja encontrada' : 'cajas encontradas' }}
+        {{ cajasFiltradas.length === 1 ? 'caja encontrada' : 'caja encontradas' }}
       </span>
 
       <span class="results-hint">

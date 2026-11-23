@@ -1,4 +1,7 @@
+// @ts-ignore
 import { ref, computed, watch, type Ref } from 'vue'
+// @ts-ignore
+import { storeToRefs } from 'pinia'
 
 import {
     PosteoDetalleService,
@@ -6,8 +9,9 @@ import {
     type AuditoriaCuenta,
     type CuotaContrato,
     type ReciboAnterior,
-    type FormaPagoCaja,
 } from '@app/services/caja/components/posteo-detalle.service'
+
+import { useFormasPagoCajaStore} from "@app/store/formas-pago.store";
 
 export function useCajaDetallePago(ventaSlug: Ref<string>) {
     const service = PosteoDetalleService()
@@ -16,34 +20,76 @@ export function useCajaDetallePago(ventaSlug: Ref<string>) {
     const auditoria = ref<AuditoriaCuenta | null>(null)
     const planPagos = ref<CuotaContrato[]>([])
     const recibos = ref<ReciboAnterior[]>([])
-    const formasPago = ref<FormaPagoCaja[]>([])
+
+    // ==========================================
+    // FORMAS DE PAGO - STORE PINIA
+    // ==========================================
+
+    const formasPagoStore = useFormasPagoCajaStore()
+
+    const {
+        formasPago,
+        cargandoFormas,
+        errorFormas,
+    } = storeToRefs(formasPagoStore)
+
+    const cargarFormas = async (forzar = false) => {
+        await formasPagoStore.cargarFormas(forzar)
+    }
 
     const cargando = ref(false)
     const cargandoPlan = ref(false)
     const cargandoRecibos = ref(false)
-    const cargandoFormas = ref(false)
 
     const error = ref('')
     const errorPlan = ref('')
     const errorRecibos = ref('')
-    const errorFormas = ref('')
 
     const planCargado = ref(false)
     const recibosCargados = ref(false)
 
     let version = 0
 
+    // ==========================================
+    // PERMITIR ABONOS
+    // ==========================================
+    // Las diferencias de auditoría ya no
+    // bloquean la posibilidad de abonar.
+    // ==========================================
+
     const puedePostear = computed(() =>
         !!detalle.value &&
-        !!auditoria.value &&
-        auditoria.value.correcto === true &&
-        auditoria.value.puede_postear === true
+        !!auditoria.value
     )
+
+    // ==========================================
+    // INCONSISTENCIAS DE AUDITORÍA
+    // ==========================================
 
     const inconsistencias = computed(() =>
         auditoria.value?.inconsistencias ??
         auditoria.value?.diferencias.filter(d => !d.correcto) ??
         []
+    )
+
+    // ==========================================
+    // AVISAR A AUDITORÍA
+    // ==========================================
+    // true  = existen diferencias de auditoría
+    // false = auditoría correcta
+    //
+    // Esta variable queda disponible para
+    // enviarla al backend como:
+    //
+    // avisar_auditoria: avisarAuditoria.value
+    // ==========================================
+
+    const avisarAuditoria = computed<boolean>(() =>
+            !!auditoria.value && (
+                auditoria.value.correcto === false ||
+                auditoria.value.puede_postear === false ||
+                inconsistencias.value.length > 0
+            )
     )
 
     const cargarPrincipal = async () => {
@@ -123,20 +169,12 @@ export function useCajaDetallePago(ventaSlug: Ref<string>) {
         }
     }
 
-    const cargarFormas = async () => {
-        if (cargandoFormas.value) return
-
-        cargandoFormas.value = true
-        errorFormas.value = ''
-
-        try {
-            formasPago.value = await service.obtenerFormasPago()
-        } catch (e) {
-            errorFormas.value = service.obtenerMensajeError(e)
-        } finally {
-            cargandoFormas.value = false
-        }
-    }
+    // ==========================================
+    // FORMAS DE PAGO
+    // ==========================================
+    // La carga se realiza desde el store.
+    // Si ya existen datos, no consulta la API.
+    // ==========================================
 
     watch(
         ventaSlug,
@@ -162,6 +200,10 @@ export function useCajaDetallePago(ventaSlug: Ref<string>) {
         errorFormas,
         puedePostear,
         inconsistencias,
+
+        // Nueva variable para el backend
+        avisarAuditoria,
+
         cargarPrincipal,
         cargarPlan,
         cargarRecibos,

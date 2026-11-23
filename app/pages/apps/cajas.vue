@@ -1,3 +1,4 @@
+```
 
 <script setup lang="ts">
 import {
@@ -74,28 +75,22 @@ const ingresarYCambiarPagina = async () => {
   if (!pinCompleto.value || iniciandoSesion.value) return
   if (!import.meta.client) return
 
-  // Se abre durante la interacción del usuario para
-  // reducir el riesgo de bloqueo de ventanas emergentes.
-  const nuevaPestana = window.open('about:blank', '_blank')
-
   try {
     const autorizado = await iniciarSesion()
+    if (!autorizado) return
 
-    if (autorizado === true && cajaActual.value?.slug) {
-      const ruta = `/apps/caja/sesion/${encodeURIComponent(
-          cajaActual.value.slug
-      )}`
-
-      if (nuevaPestana && !nuevaPestana.closed) {
-        nuevaPestana.location.replace(ruta)
-      } else {
-        await router.push(ruta)
-      }
-    } else {
-      nuevaPestana?.close()
+    const slugCaja = cajaActual.value?.slug
+    if (!slugCaja) {
+      errorLogin.value = 'No se pudo identificar la caja de la sesión.'
+      return
     }
-  } catch {
-    nuevaPestana?.close()
+
+    // Navegación SPA: conserva useState y la instancia de Axios.
+    await router.push(`/apps/caja/sesion/${encodeURIComponent(slugCaja)}`)
+  } catch (err) {
+    errorLogin.value = err instanceof Error
+        ? err.message
+        : 'No fue posible abrir la caja.'
   }
 }
 
@@ -216,7 +211,7 @@ onMounted(() => {
           {{
             totalCajas === 1
                 ? 'caja disponible'
-                : 'cajas disponibles'
+                : 'caja disponibles'
           }}
         </div>
 
@@ -886,3 +881,5 @@ onMounted(() => {
   }
 }
 </style>
+
+```

@@ -1,0 +1,318 @@
+/* ==========================================
+   CONTENEDOR PRINCIPAL
+   ========================================== */
+
+.tilk-menu {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 24px;
+}
+
+/* ==========================================
+   ENCABEZADO
+   ========================================== */
+
+.tilk-menu .home-header {
+    margin-bottom: 22px;
+}
+
+.tilk-menu .home-kicker {
+    margin: 0 0 4px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #155a9c;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.tilk-menu .home-title {
+    margin: 0;
+    font-size: 30px;
+    font-weight: 800;
+    color: #26313d;
+}
+
+.tilk-menu .home-subtitle {
+    margin: 6px 0 0;
+    font-size: 15px;
+    color: #6d7782;
+}
+
+/* ==========================================
+   TARJETAS
+   ========================================== */
+
+.tilk-menu .module-card {
+    border: 1px solid #e5e9ee;
+    border-radius: 18px;
+    background: #ffffff;
+    overflow: hidden;
+    transition:
+            transform 0.2s ease,
+            box-shadow 0.2s ease,
+            border-color 0.2s ease;
+}
+
+.tilk-menu .module-card:not(.module-disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 32px rgba(15, 39, 71, 0.12);
+}
+
+.tilk-menu .module-card.module-active {
+    border-color: #b9d2ed;
+}
+
+/* ==========================================
+   CONTENIDO DEL MÓDULO
+   ========================================== */
+
+.tilk-menu .module-content {
+    width: 100%;
+    min-height: 118px;
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    cursor: pointer;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    font-family: inherit;
+}
+
+.tilk-menu .module-content:focus-visible {
+    outline: 2px solid #155a9c;
+    outline-offset: -3px;
+    border-radius: 18px;
+}
+
+.tilk-menu .module-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: #eef5fc;
+    color: #155a9c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.tilk-menu .module-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.tilk-menu .module-content h3 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 750;
+    color: #313b45;
+    line-height: 1.3;
+}
+
+.tilk-menu .module-content p {
+    margin: 5px 0 0;
+    font-size: 14px;
+    color: #77818c;
+    line-height: 1.4;
+}
+
+.tilk-menu .arrow-icon {
+    color: #8a939c;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+/* ==========================================
+   SUBMENÚS
+   ========================================== */
+
+.tilk-menu .submenu-list {
+    border-top: 1px solid #edf0f3;
+    padding: 8px;
+    background: #fafbfc;
+}
+
+.tilk-menu .submenu-list button {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    padding: 13px 12px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #404b56;
+    font-size: 15px;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s ease;
+}
+
+.tilk-menu .submenu-list button:not(:disabled):hover {
+    background: #eef5fc;
+    color: #155a9c;
+}
+
+.tilk-menu .submenu-list button:focus-visible {
+    outline: 2px solid #155a9c;
+    outline-offset: -2px;
+}
+
+.tilk-menu .submenu-list .v-icon {
+    color: #89939c;
+    flex-shrink: 0;
+}
+
+.tilk-menu .submenu-list button:not(:disabled):hover .v-icon {
+    color: #155a9c;
+}
+
+.tilk-menu .submenu-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.tilk-menu .submenu-text small {
+    margin-top: 3px;
+    font-size: 12px;
+    color: #89939c;
+}
+
+.tilk-menu .submenu-action-icon {
+    margin-left: auto;
+}
+
+/* ==========================================
+   MÓDULOS DESHABILITADOS
+   ========================================== */
+
+.tilk-menu .module-card.module-disabled {
+    background: #f7f8fa;
+    border-color: #e3e6ea;
+    box-shadow: none;
+}
+
+.tilk-menu .module-disabled .module-content {
+    cursor: not-allowed;
+}
+
+.tilk-menu .module-disabled .module-icon {
+    background: #e9ebef;
+    color: #a0a7b0;
+}
+
+.tilk-menu .module-disabled .module-content h3 {
+    color: #929aa3;
+}
+
+.tilk-menu .module-disabled .module-content p {
+    color: #a1a8b0;
+}
+
+.tilk-menu .module-disabled .arrow-icon {
+    color: #a1a8b0;
+}
+
+.tilk-menu .module-status {
+    display: inline-block;
+    margin-top: 7px;
+    padding: 3px 8px;
+    border-radius: 5px;
+    background: #e8ebef;
+    color: #858d97;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.tilk-menu .submenu-list button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+    background: transparent;
+}
+
+/* ==========================================
+   TABLETS
+   ========================================== */
+
+@media (max-width: 960px) {
+
+    .tilk-menu {
+        padding: 18px;
+    }
+
+    .tilk-menu .home-title {
+        font-size: 26px;
+    }
+
+    .tilk-menu .module-content {
+        min-height: 106px;
+    }
+
+}
+
+/* ==========================================
+   TELÉFONOS
+   ========================================== */
+
+@media (max-width: 600px) {
+
+    .tilk-menu {
+        padding: 0;
+    }
+
+    .tilk-menu .home-header {
+        padding: 14px;
+        margin-bottom: 14px;
+    }
+
+    .tilk-menu .menu-grid {
+        margin: 0 !important;
+    }
+
+    .tilk-menu .menu-column {
+        padding: 4px 8px !important;
+    }
+
+    .tilk-menu .module-card {
+        width: 100%;
+        border-radius: 14px;
+    }
+
+    .tilk-menu .home-title {
+        font-size: 24px;
+    }
+
+    .tilk-menu .home-subtitle {
+        font-size: 14px;
+    }
+
+    .tilk-menu .module-content {
+        padding: 16px;
+        min-height: 92px;
+    }
+
+    .tilk-menu .module-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+    }
+
+    .tilk-menu .module-content h3 {
+        font-size: 18px;
+    }
+
+    .tilk-menu .module-content p {
+        font-size: 13px;
+    }
+
+    .tilk-menu .submenu-list button {
+        font-size: 14px;
+        padding: 12px 10px;
+    }
+
+}

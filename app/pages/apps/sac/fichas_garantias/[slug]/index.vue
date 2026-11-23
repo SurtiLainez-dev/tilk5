@@ -1227,7 +1227,7 @@ async function abrirFacturaVenta() {
     const ruta =
         baseURL +
         separador +
-        'documentos/cajas/factura/usuario=' +
+        'documentos/caja/factura/usuario=' +
         encodeURIComponent(String(usuario)) +
         '/factura=' +
         encodeURIComponent(String(numeroFacturaVenta.value)) +

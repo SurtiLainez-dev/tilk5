@@ -50,143 +50,321 @@ interface CajaErrorResponse {
 export const CajaService = () => {
     const { $api2 } = useNuxtApp()
 
-    /**
-     * Obtiene las cajas disponibles.
-     *
-     * $api2 agrega automáticamente:
-     * Authorization: Bearer <TOKEN_TILK>
-     */
-    const getCajasDisponibles = async (): Promise<CajaDisponible[]> => {
-        const { data } = await $api2.get<CajaApiResponse<CajaDisponible[]>>(
-            '/caja/cajas'
-        )
+    const LOG = '[TILK CAJA]'
 
-        if (!data.success || !Array.isArray(data.data)) {
+    // ==========================================
+    // ESTADO COMPARTIDO DE CAJA
+    // ==========================================
+
+    const sesionCaja = useState<{
+        token: string
+        expires_at: number
+    } | null>(
+        'tilk-caja-sesion',
+        () => null
+    )
+
+    // ==========================================
+    // OBTENER TOKEN ACTUAL
+    // ==========================================
+
+    const obtenerTokenGuardado = (): string | null => {
+        const sesion = sesionCaja.value
+
+        if (!sesion?.token) {
+            return null
+        }
+
+        if (Date.now() >= sesion.expires_at) {
+            return null
+        }
+
+        return sesion.token.trim() || null
+    }
+
+    // ==========================================
+    // CONFIGURAR TOKEN EN AXIOS
+    // ==========================================
+
+
+    const configurarTokenCaja = (token: string): void => {
+        const tokenLimpio = token.trim()
+
+        if (!tokenLimpio) {
             throw new Error(
-                data.message || 'Respuesta inválida del servidor.'
+                'No se recibió un token válido de Caja.'
             )
         }
 
-        return data.data
-    }
+        // El token ya está disponible en useCaja.
+        // No agregarlo globalmente a Axios.
+        delete $api2.defaults.headers.common['X-Caja-Token']
 
-    /**
-     * Inicia sesión de Caja utilizando el PIN.
-     *
-     * Se envía el token normal de TILK mediante $api2.
-     * NestJS valida el usuario y el PIN de la Caja.
-     */
-    const iniciarSesionCaja = async (
-        payload: CajaLoginPayload
-    ): Promise<CajaLoginResponse> => {
-        const { data } = await $api2.post<CajaLoginResponse>(
-            '/caja/sesion/iniciar',
-            payload
+        console.info(
+            '[TILK CAJA] Token recibido correctamente',
+            {
+                tokenPresente: true,
+                longitud: tokenLimpio.length,
+                headerGlobal: false,
+            }
         )
-
-        return data
     }
 
-    /**
-     * Construye los encabezados de una operación
-     * protegida de Caja.
-     *
-     * NO reemplaza Authorization.
-     * El token principal de TILK lo agrega $api2.
-     */
-    const headersSesionCaja = (tokenCaja: string) => {
-        if (!tokenCaja || !tokenCaja.trim()) {
+
+    // ==========================================
+    // LIMPIAR TOKEN DE AXIOS
+    // ==========================================
+
+    const limpiarTokenCaja = (): void => {
+        delete $api2.defaults.headers.common[
+            'X-Caja-Token'
+            ]
+
+        console.info(
+            `${LOG} Token de Caja eliminado de Axios`
+        )
+    }
+
+    // ==========================================
+    // CONSTRUIR HEADERS
+    // ==========================================
+
+    const headersSesionCaja = (
+        tokenCaja?: string | null
+    ): Record<string, string> => {
+        const token = (
+            tokenCaja ||
+            obtenerTokenGuardado() ||
+            ''
+        ).trim()
+
+        if (!token) {
+            console.error(
+                `${LOG} No existe token activo de Caja`
+            )
+
             throw new Error(
                 'No existe una sesión activa de Caja. Ingresa tu PIN nuevamente.'
             )
         }
 
+        console.debug(
+            `${LOG} headersSesionCaja()`,
+            {
+                tokenPresente: true,
+                longitud: token.length,
+            }
+        )
+
         return {
-            'X-Caja-Token': tokenCaja.trim(),
+            'X-Caja-Token': token,
         }
     }
 
-    /**
-     * GET autenticado con ambos tokens.
-     *
-     * Authorization: Bearer <TOKEN_TILK>
-     * X-Caja-Token: <TOKEN_CAJA>
-     */
-    const getConSesionCaja = async <T>(
-        url: string,
-        tokenCaja: string
-    ): Promise<T> => {
-        const { data } = await $api2.get<T>(url, {
-            headers: headersSesionCaja(tokenCaja),
-        })
+    // ==========================================
+    // LISTAR CAJAS
+    // ==========================================
+
+    const getCajasDisponibles =
+        async (): Promise<CajaDisponible[]> => {
+            const { data } =
+                await $api2.get<
+                    CajaApiResponse<CajaDisponible[]>
+                >('/caja/cajas')
+
+            if (
+                !data.success ||
+                !Array.isArray(data.data)
+            ) {
+                throw new Error(
+                    data.message ||
+                    'Respuesta inválida del servidor.'
+                )
+            }
+
+            return data.data
+        }
+
+    // ==========================================
+    // INICIAR SESIÓN
+    // ==========================================
+
+    const iniciarSesionCaja = async (
+        payload: CajaLoginPayload
+    ): Promise<CajaLoginResponse> => {
+        console.info(
+            `${LOG} Iniciando sesión`,
+            {
+                slug: payload.slug,
+                pinPresente:
+                    Boolean(payload.password),
+            }
+        )
+
+        // La ruta de inicio solo requiere
+        // Authorization de TILK.
+        const { data } =
+            await $api2.post<CajaLoginResponse>(
+                '/caja/sesion/iniciar',
+                payload
+            )
+
+        if (
+            !data.success ||
+            !data.data?.token ||
+            !data.data.token.trim()
+        ) {
+            throw new Error(
+                data.message ||
+                'NestJS no devolvió un token de Caja válido.'
+            )
+        }
+
+        configurarTokenCaja(data.data.token)
+
+        console.info(
+            `${LOG} Sesión de Caja iniciada correctamente`,
+            {
+                tokenPresente: true,
+                expiresIn:
+                data.data.expires_in,
+            }
+        )
 
         return data
     }
 
-    /**
-     * POST autenticado con ambos tokens.
-     */
+    // ==========================================
+    // GET PROTEGIDO
+    // ==========================================
+
+    const getConSesionCaja = async <T>(
+        url: string,
+        tokenCaja?: string | null
+    ): Promise<T> => {
+        const headers =
+            headersSesionCaja(tokenCaja)
+
+        console.debug(
+            `${LOG} GET protegido`,
+            {
+                url,
+                tokenCajaPresente: true,
+            }
+        )
+
+        const { data } =
+            await $api2.get<T>(
+                url,
+                { headers }
+            )
+
+        return data
+    }
+
+    // ==========================================
+    // POST PROTEGIDO
+    // ==========================================
+
     const postConSesionCaja = async <T>(
         url: string,
         payload: unknown,
-        tokenCaja: string
+        tokenCaja?: string | null
     ): Promise<T> => {
-        const { data } = await $api2.post<T>(
-            url,
-            payload,
+        const headers =
+            headersSesionCaja(tokenCaja)
+
+        console.debug(
+            `${LOG} POST protegido`,
             {
-                headers: headersSesionCaja(tokenCaja),
+                url,
+                tokenCajaPresente: true,
             }
         )
+
+        const { data } =
+            await $api2.post<T>(
+                url,
+                payload,
+                { headers }
+            )
 
         return data
     }
 
-    /**
-     * PUT autenticado con ambos tokens.
-     */
+    // ==========================================
+    // PUT PROTEGIDO
+    // ==========================================
+
     const putConSesionCaja = async <T>(
         url: string,
         payload: unknown,
-        tokenCaja: string
+        tokenCaja?: string | null
     ): Promise<T> => {
-        const { data } = await $api2.put<T>(
-            url,
-            payload,
+        const headers =
+            headersSesionCaja(tokenCaja)
+
+        console.debug(
+            `${LOG} PUT protegido`,
             {
-                headers: headersSesionCaja(tokenCaja),
+                url,
+                tokenCajaPresente: true,
             }
         )
 
+        const { data } =
+            await $api2.put<T>(
+                url,
+                payload,
+                { headers }
+            )
+
         return data
     }
 
-    /**
-     * DELETE autenticado con ambos tokens.
-     */
+    // ==========================================
+    // DELETE PROTEGIDO
+    // ==========================================
+
     const deleteConSesionCaja = async <T>(
         url: string,
-        tokenCaja: string
+        tokenCaja?: string | null
     ): Promise<T> => {
-        const { data } = await $api2.delete<T>(url, {
-            headers: headersSesionCaja(tokenCaja),
-        })
+        const headers =
+            headersSesionCaja(tokenCaja)
+
+        console.debug(
+            `${LOG} DELETE protegido`,
+            {
+                url,
+                tokenCajaPresente: true,
+            }
+        )
+
+        const { data } =
+            await $api2.delete<T>(
+                url,
+                { headers }
+            )
 
         return data
     }
 
-    /**
-     * Obtiene el mensaje real de NestJS.
-     *
-     * Importante:
-     * Un 401 en /caja/sesion/iniciar puede significar
-     * PIN incorrecto, no necesariamente token TILK vencido.
-     */
-    const obtenerMensajeError = (error: unknown): string => {
-        const axiosError = error as AxiosError<CajaErrorResponse>
+    // ==========================================
+    // MENSAJES DE ERROR
+    // ==========================================
 
-        const status = axiosError.response?.status
-        const data = axiosError.response?.data
+    const obtenerMensajeError = (
+        error: unknown
+    ): string => {
+        const axiosError =
+            error as AxiosError<CajaErrorResponse>
+
+        const status =
+            axiosError.response?.status
+
+        const data =
+            axiosError.response?.data
 
         const mensajeBackend =
             Array.isArray(data?.message)
@@ -199,41 +377,66 @@ export const CajaService = () => {
                             ? data.error
                             : null
 
-        // Prioridad al mensaje específico devuelto por NestJS.
         if (mensajeBackend?.trim()) {
             return mensajeBackend.trim()
         }
 
         if (status === 401) {
-            return 'No autorizado. Verifica tu PIN o inicia sesión nuevamente.'
+            return (
+                'No autorizado. Verifica tu PIN ' +
+                'o inicia sesión nuevamente.'
+            )
         }
 
         if (status === 403) {
-            return 'No tienes permisos para acceder a esta función.'
+            return (
+                'No tienes permisos para acceder ' +
+                'a esta función.'
+            )
         }
 
         if (status === 404) {
-            return 'La ruta solicitada no está disponible en NestJS.'
+            return (
+                'La ruta solicitada no está ' +
+                'disponible en NestJS.'
+            )
         }
 
-        if (status === 422 || status === 400) {
-            return 'Los datos enviados no son válidos.'
+        if (
+            status === 422 ||
+            status === 400
+        ) {
+            return (
+                'Los datos enviados no son válidos.'
+            )
         }
 
-        if (status && status >= 500) {
-            return 'Ocurrió un error en el servidor de TILK API v2.'
+        if (
+            status &&
+            status >= 500
+        ) {
+            return (
+                'Ocurrió un error en el servidor ' +
+                'de TILK API v2.'
+            )
         }
 
         if (error instanceof Error) {
             return error.message
         }
 
-        return 'No fue posible completar la solicitud.'
+        return (
+            'No fue posible completar ' +
+            'la solicitud.'
+        )
     }
 
     return {
         getCajasDisponibles,
         iniciarSesionCaja,
+        configurarTokenCaja,
+        limpiarTokenCaja,
+        obtenerTokenGuardado,
         headersSesionCaja,
         getConSesionCaja,
         postConSesionCaja,

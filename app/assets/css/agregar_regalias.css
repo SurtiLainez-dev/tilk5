@@ -1,0 +1,74 @@
+.regalias-page { width:100%; max-width:1500px; min-width:0; margin:0 auto; padding:24px; box-sizing:border-box; }
+.regalias-header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:20px; }
+.regalias-heading { min-width:0; }
+.regalias-title { font-size:1.65rem; font-weight:700; line-height:1.3; }
+.regalias-subtitle { color:rgba(var(--v-theme-on-surface),.65); font-size:.9rem; margin-top:4px; }
+.regalias-stepper { margin-bottom:20px; overflow:hidden; }
+.regalias-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; padding:20px 14px; }
+.regalias-step { display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; color:rgba(var(--v-theme-on-surface),.55); min-width:0; }
+.regalias-step-number { display:flex; justify-content:center; align-items:center; width:34px; height:34px; border-radius:50%; background:rgba(var(--v-theme-on-surface),.16); color:rgb(var(--v-theme-on-surface)); font-weight:700; }
+.regalias-step.is-current { color:rgb(var(--v-theme-primary)); font-weight:700; }
+.regalias-step.is-current .regalias-step-number { background:rgb(var(--v-theme-primary)); color:rgb(var(--v-theme-on-primary)); }
+.regalias-step.is-complete .regalias-step-number { background:rgba(var(--v-theme-success),.16); color:rgb(var(--v-theme-success)); }
+.regalias-step-name { font-size:.85rem; overflow-wrap:anywhere; }
+.regalias-alert { margin-bottom:16px; }
+.regalias-panel { border:1px solid rgba(var(--v-border-color),var(--v-border-opacity)); min-width:0; }
+.regalias-section { margin-bottom:16px; }
+.regalias-panel-title { font-size:1.05rem; font-weight:650; padding:16px 18px; white-space:normal; overflow-wrap:anywhere; }
+.regalias-panel-title-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.regalias-panel-content { padding:18px !important; min-width:0; }
+.regalias-client { display:flex; gap:14px; align-items:center; padding:16px; background:rgba(var(--v-theme-primary),.08); border-radius:12px; margin-bottom:16px; }
+.regalias-client-info { min-width:0; overflow-wrap:anywhere; }
+.regalias-identifier { font-size:.75rem; opacity:.7; overflow-wrap:anywhere; }
+.regalias-context { margin-bottom:16px; overflow-wrap:anywhere; }
+.regalias-loading { text-align:center; padding:32px; }
+.regalias-cart-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.regalias-cart { min-width:0; display:flex; flex-direction:column; }
+.regalias-cart .v-card-actions { margin-top:auto; padding:12px; }
+.regalias-cart-name { font-weight:700; overflow-wrap:anywhere; }
+.regalias-cart-meta { font-size:.85rem; opacity:.7; margin-top:8px; }
+.regalias-cart-total { font-size:1.25rem; font-weight:700; margin-top:12px; }
+.regalias-summary-meta { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+.regalias-summary-meta>div { display:flex; flex-direction:column; min-width:0; gap:3px; overflow-wrap:anywhere; }
+.regalias-summary-meta span { font-size:.8rem; opacity:.65; }
+.regalias-desktop-table { width:100%; overflow-x:auto; }
+.regalias-desktop-table :deep(.v-table) { min-width:560px; }
+.regalias-desktop-table :deep(td) { white-space:normal; }
+.regalias-mobile-list { display:none; }
+.regalias-totals { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:8px 20px; text-align:right; margin-top:18px; font-size:.88rem; }
+.regalias-totals strong { font-size:1.1rem; }
+.regalias-count { text-align:right; margin-top:16px; }
+.regalias-confirm { margin-top:16px; }
+.regalias-footer { display:flex; justify-content:space-between; gap:12px; margin-top:20px; padding-bottom:12px; }
+@media (max-width: 959px) { .regalias-page { padding:16px; } .regalias-cart-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width: 600px) {
+    .regalias-page { padding:12px; }
+    .regalias-header { flex-direction:column; gap:12px; }
+    .regalias-title { font-size:1.35rem; }
+    .regalias-reset, .regalias-action, .regalias-add { width:100%; }
+    .regalias-steps { padding:12px 5px; gap:3px; }
+    .regalias-step-number { width:29px; height:29px; font-size:.8rem; }
+    .regalias-step-name { font-size:.67rem; }
+    .regalias-panel-title { font-size:1rem; padding:14px; }
+    .regalias-panel-title-row { align-items:stretch; flex-direction:column; }
+    .regalias-panel-content { padding:14px !important; }
+    .regalias-client { padding:12px; align-items:flex-start; }
+    .regalias-cart-grid { grid-template-columns:1fr; }
+    .regalias-cart .v-card-actions { padding:12px; }
+    .regalias-summary-meta { grid-template-columns:1fr; }
+    .regalias-desktop-table { display:none; }
+    .regalias-mobile-list { display:flex; flex-direction:column; gap:10px; }
+    .regalias-mobile-item { border:1px solid rgba(var(--v-border-color),var(--v-border-opacity)); border-radius:10px; padding:12px; min-width:0; }
+    .regalias-mobile-item-head { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+    .regalias-item-name { font-weight:650; overflow-wrap:anywhere; min-width:0; }
+    .regalias-item-model { font-size:.8rem; opacity:.65; overflow-wrap:anywhere; margin-top:3px; }
+    .regalias-item-stats { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:12px; font-size:.9rem; }
+    .regalias-mobile-controls { display:flex; justify-content:space-between; align-items:end; gap:12px; margin-top:12px; }
+    .regalias-quantity { flex:1; max-width:160px; }
+    .regalias-quantity>span { display:block; font-size:.8rem; margin-bottom:5px; }
+    .regalias-quantity :deep(input) { font-size:16px; }
+    .regalias-totals { flex-direction:column; align-items:flex-end; gap:4px; }
+    .regalias-footer { position:sticky; bottom:0; z-index:3; background:rgb(var(--v-theme-background)); padding:12px 0 max(12px, env(safe-area-inset-bottom)); margin-top:16px; }
+    .regalias-footer-btn { flex:1; min-width:0; font-size:.78rem; padding-inline:6px !important; }
+}
+@media (max-width: 360px) { .regalias-step-name { font-size:.61rem; } .regalias-footer-btn { font-size:.72rem; } }

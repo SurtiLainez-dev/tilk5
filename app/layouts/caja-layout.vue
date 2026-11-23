@@ -1,21 +1,20 @@
 <template>
   <v-app>
-    <v-main class="garantias-main">
+    <v-main class="caja-main">
       <slot />
     </v-main>
   </v-app>
 </template>
 
 <script setup lang="ts">
-
 </script>
 
 <style scoped>
-.garantias-main {
+.caja-main {
   width: 100%;
-  height: 100dvh;
   min-width: 0;
+  min-height: 100dvh;
   padding: 0 !important;
-  overflow: hidden;
+  background: #f5f7fb;
 }
 </style>
