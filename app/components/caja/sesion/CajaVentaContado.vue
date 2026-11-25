@@ -7,6 +7,7 @@ import { CajaVentaContadoCarritosService } from '@app/services/caja/venta-contad
 import { CajaVentaContadoImpuestosService } from '@app/services/caja/venta-contado/caja-venta-contado-impuestos.service'
 import { useCaja } from '@app/composables/caja/useCaja'
 import { useCajaVentaContadoArticulosService } from '@app/services/caja/venta-contado/caja-venta-contado-articulos.service'
+import { CajaVentaContadoProcesarService } from '@app/services/caja/venta-contado/caja-venta-contado-procesar.service'
 
 import VentaContadoHeader from '@app/components/caja/sesion/venta-contado/VentaContadoHeader.vue'
 import VentaContadoCarritoEstado from '@app/components/caja/sesion/venta-contado/VentaContadoCarritoEstado.vue'
@@ -32,6 +33,11 @@ import type {
   TipoArticuloDisponible,
 } from '@app/services/caja/venta-contado/caja-venta-contado-articulos.service'
 
+import type {
+  SolicitudPagoVentaContado,
+  ResultadoVentaContado,
+} from '@app/services/caja/venta-contado/caja-venta-contado-procesar.service'
+
 interface PrecioArticuloAplicado {
   articuloSlug: string
   precioContado: number
@@ -40,21 +46,21 @@ interface PrecioArticuloAplicado {
   planSlug: string | null
 }
 
-
 type LineaEditable = VentaContadoLinea & {
   tk2PrecioId?: string | null
   tipoArticulo?: TipoArticuloDisponible
   cantidadDisponible?: number
-
   esMotocicleta?: boolean
   tieneSerie?: boolean
   requiereVinculacion?: boolean
   remisionArticulo?: unknown | null
-  regalias?: unknown[],
+  regalias?: unknown[]
   tipoLinea?: string
   esRegalia?: boolean
+  lineaId?: string
+  seriesManuales?: string[]
+  capturaSerie?: boolean
 }
-
 
 interface LineaGuardar {
   articulo_slug: string
@@ -82,7 +88,14 @@ const {
 const servicioArticulos = useCajaVentaContadoArticulosService()
 const servicioCarritos = CajaVentaContadoCarritosService()
 const servicioImpuestos = CajaVentaContadoImpuestosService()
+const servicioProcesar = CajaVentaContadoProcesarService()
+
 const { obtenerTokenCaja } = useCaja()
+
+const registrandoVenta = ref(false)
+const ventaRegistrada = ref<ResultadoVentaContado | null>(null)
+const operacionVentaId = ref<string | null>(null)
+const impuestosVenta = ref<number | null>(null)
 
 const guardandoCarrito = ref(false)
 const preparandoPago = ref(false)
@@ -116,6 +129,10 @@ const errorInventario = ref<string | null>(null)
 let versionCarga = 0
 let desmontado = false
 
+// ==========================================
+// UTILIDADES
+// ==========================================
+
 function numero(valor: unknown): number {
   const resultado = Number(valor)
   return Number.isFinite(resultado) ? resultado : 0
@@ -125,42 +142,85 @@ function redondear(valor: number): number {
   return Math.round((valor + Number.EPSILON) * 100) / 100
 }
 
-const totalDisponibles = computed(
-    () => articulosDisponibles.value.length,
+// ==========================================
+// DATOS CALCULADOS
+// ==========================================
+
+const totalDisponibles = computed(() => articulosDisponibles.value.length)
+
+const totalSeries = computed(() =>
+    articulosDisponibles.value.filter(articulo => articulo.tipo === 'SERIE').length,
 )
 
-const totalSeries = computed(
-    () => articulosDisponibles.value.filter(
-        articulo => articulo.tipo === 'SERIE',
-    ).length,
-)
-
-const totalInventario = computed(
-    () => articulosDisponibles.value.filter(
-        articulo => articulo.tipo === 'INVENTARIO',
-    ).length,
+const totalInventario = computed(() =>
+    articulosDisponibles.value.filter(articulo => articulo.tipo === 'INVENTARIO').length,
 )
 
 const articuloParaPrecio = computed(() => {
   if (!claveArticuloPrecio.value) return null
-
-  return articulos.value.find(
-      articulo => articulo.clave === claveArticuloPrecio.value,
-  ) ?? null
+  return articulos.value.find(articulo => articulo.clave === claveArticuloPrecio.value) ?? null
 })
 
-const articuloParaMotocicleta = computed(() => articulos.value.find(item => item.clave === claveMotocicleta.value) ?? null)
+const articuloParaMotocicleta = computed(() =>
+    articulos.value.find(item => item.clave === claveMotocicleta.value) ?? null,
+)
+
+const cantidadArticulos = computed(() =>
+    articulos.value.reduce((acumulado, articulo) => acumulado + numero(articulo.cantidad), 0),
+)
+
+const subtotal = computed(() =>
+    redondear(
+        articulos.value.reduce((acumulado, articulo) => {
+          const cantidad = numero(articulo.cantidad)
+
+          const precioBase = articulo.precioContado !== undefined
+              ? numero(articulo.precioContado)
+              : numero(articulo.precio) + (cantidad > 0 ? numero(articulo.descuento) / cantidad : 0)
+
+          return acumulado + cantidad * precioBase
+        }, 0),
+    ),
+)
+
+const descuento = computed(() =>
+    redondear(
+        articulos.value.reduce((acumulado, articulo) => acumulado + numero(articulo.descuento), 0),
+    ),
+)
+
+const total = computed(() =>
+    redondear(
+        articulos.value.reduce((acumulado, articulo) => acumulado + numero(articulo.cantidad) * numero(articulo.precio), 0),
+    ),
+)
+
+const puedeGuardar = computed(() =>
+    Boolean(clienteSeleccionado.value?.slug) &&
+    articulos.value.length > 0 &&
+    !guardandoCarrito.value &&
+    !preparandoPago.value &&
+    !registrandoVenta.value &&
+    !ventaRegistrada.value,
+)
+
+// ==========================================
+// VINCULACIÓN DE MOTOCICLETAS
+// ==========================================
 
 async function abrirDrawerMotocicleta(clave: string) {
   const linea = articulos.value.find(item => item.clave === clave)
+
   if (!linea || !linea.esMotocicleta) {
     errorVenta.value = 'El artículo seleccionado no es una motocicleta.'
     return
   }
+
   if (!slugCarrito.value || carritoModificado.value) {
     errorVenta.value = 'Guarda primero el carrito y sus cambios antes de vincular la motocicleta.'
     return
   }
+
   errorVenta.value = null
   claveMotocicleta.value = clave
   drawerMotocicleta.value = true
@@ -168,9 +228,15 @@ async function abrirDrawerMotocicleta(clave: string) {
 
 async function motocicletaVinculada(carritoSlug: string) {
   if (carritoSlug !== slugCarrito.value) return
+
   try {
     const detalle = await servicioCarritos.obtenerDetalle(carritoSlug)
-    articulos.value = convertirLineas(detalle)
+
+    const anteriores = articulos.value
+    articulos.value = convertirLineas(detalle).map(linea => {
+      const anterior = anteriores.find(item => linea.lineaId && item.lineaId === linea.lineaId)
+      return anterior ? { ...linea, clave: anterior.clave, capturaSerie: anterior.capturaSerie, seriesManuales: anterior.seriesManuales } : linea
+    })
     carritoModificado.value = false
     mensajeGuardado.value = 'Motocicleta vinculada correctamente.'
     errorVenta.value = null
@@ -182,62 +248,9 @@ async function motocicletaVinculada(carritoSlug: string) {
   }
 }
 
-const cantidadArticulos = computed(() =>
-    articulos.value.reduce(
-        (acumulado, articulo) =>
-            acumulado + numero(articulo.cantidad),
-        0,
-    ),
-)
-
-const subtotal = computed(() =>
-    redondear(
-        articulos.value.reduce((acumulado, articulo) => {
-          const cantidad = numero(articulo.cantidad)
-
-          const precioBase =
-              articulo.precioContado !== undefined
-                  ? numero(articulo.precioContado)
-                  : numero(articulo.precio) +
-                  (
-                      cantidad > 0
-                          ? numero(articulo.descuento) / cantidad
-                          : 0
-                  )
-
-          return acumulado + cantidad * precioBase
-        }, 0),
-    ),
-)
-
-const descuento = computed(() =>
-    redondear(
-        articulos.value.reduce(
-            (acumulado, articulo) =>
-                acumulado + numero(articulo.descuento),
-            0,
-        ),
-    ),
-)
-
-const total = computed(() =>
-    redondear(
-        articulos.value.reduce(
-            (acumulado, articulo) =>
-                acumulado +
-                numero(articulo.cantidad) *
-                numero(articulo.precio),
-            0,
-        ),
-    ),
-)
-
-const puedeGuardar = computed(() =>
-    Boolean(clienteSeleccionado.value?.slug) &&
-    articulos.value.length > 0 &&
-    !guardandoCarrito.value &&
-    !preparandoPago.value,
-)
+// ==========================================
+// INVENTARIO
+// ==========================================
 
 async function cargarArticulosDisponibles(forzar = false) {
   if (!clienteSeleccionado.value) return
@@ -267,8 +280,7 @@ async function cargarArticulosDisponibles(forzar = false) {
 
     console.error('Error cargando artículos:', error)
 
-    errorInventario.value =
-        'No se pudo cargar el inventario de la sucursal.'
+    errorInventario.value = 'No se pudo cargar el inventario de la sucursal.'
   } finally {
     if (!desmontado && version === versionCarga) {
       cargandoArticulos.value = false
@@ -280,16 +292,20 @@ function recargarInventario() {
   void cargarArticulosDisponibles(true)
 }
 
-function buscarArticulosDisponibles(
-    _termino: string,
-    _tipo: TipoArticuloDisponible,
-) {
+function buscarArticulosDisponibles(_termino: string, _tipo: TipoArticuloDisponible) {
   // El drawer realiza el filtrado local.
 }
 
-function reiniciarCarritoVisual() {
-  articulos.value = []
+// ==========================================
+// ESTADO DEL CARRITO
+// ==========================================
 
+function reiniciarCarritoVisual() {
+  ventaRegistrada.value = null
+  operacionVentaId.value = null
+  impuestosVenta.value = null
+
+  articulos.value = []
   nombreCarrito.value = ''
   slugCarrito.value = null
   carritoModificado.value = false
@@ -354,11 +370,18 @@ onBeforeUnmount(() => {
   ++versionCarga
 })
 
+// ==========================================
+// DRAWERS
+// ==========================================
+
 function abrirBuscarCliente() {
+  if (registrandoVenta.value || ventaRegistrada.value) return
   drawerBuscarCliente.value = true
 }
 
 async function abrirBuscarCarrito() {
+  if (registrandoVenta.value || ventaRegistrada.value) return
+
   const cliente = clienteSeleccionado.value
 
   if (!cliente) {
@@ -371,6 +394,8 @@ async function abrirBuscarCarrito() {
 }
 
 function abrirAgregarArticulo() {
+  if (registrandoVenta.value || ventaRegistrada.value) return
+
   if (!clienteSeleccionado.value) {
     drawerBuscarCliente.value = true
     return
@@ -388,23 +413,33 @@ function marcarModificado() {
   carritoModificado.value = true
   mensajeGuardado.value = null
   errorVenta.value = null
+  impuestosVenta.value = null
   drawerPagar.value = false
 }
 
+function actualizarSeries(datos: { clave: string; tieneSerie: boolean; series: string[] }) {
+  if (registrandoVenta.value || ventaRegistrada.value) return
+  const linea = articulos.value.find(item => item.clave === datos.clave)
+  if (!linea || linea.esMotocicleta || linea.esRegalia) return
+  linea.capturaSerie = datos.tieneSerie
+  linea.seriesManuales = datos.tieneSerie ? datos.series.map(serie => serie.trim()) : []
+}
+
 function actualizarDescuentoLinea(linea: LineaEditable) {
-  const precioBase = numero(
-      linea.precioContado ?? linea.precio,
-  )
+  const precioBase = numero(linea.precioContado ?? linea.precio)
 
   linea.descuento = redondear(
-      Math.max(0, precioBase - numero(linea.precio)) *
-      numero(linea.cantidad),
+      Math.max(0, precioBase - numero(linea.precio)) * numero(linea.cantidad),
   )
 }
 
-function agregarArticuloAlCarrito(
-    articulo: ArticuloDisponible,
-) {
+// ==========================================
+// AGREGAR ARTÍCULOS
+// ==========================================
+
+function agregarArticuloAlCarrito(articulo: ArticuloDisponible) {
+  if (registrandoVenta.value || ventaRegistrada.value) return
+
   if (!clienteSeleccionado.value) {
     errorVenta.value = 'Debes seleccionar un cliente.'
     return
@@ -413,43 +448,34 @@ function agregarArticuloAlCarrito(
   const disponible = numero(articulo.cantidadDisponible)
 
   if (disponible < 1 || numero(articulo.precio) <= 0) {
-    errorVenta.value =
-        'El artículo no tiene existencias o precio válido.'
+    errorVenta.value = 'El artículo no tiene existencias o precio válido.'
     return
   }
 
   if (!articulo.tk2PrecioId) {
-    errorVenta.value =
-        'El inventario no devolvió tk2_precio_id para este artículo.'
+    errorVenta.value = 'El inventario no devolvió tk2_precio_id para este artículo.'
     return
   }
 
   const existente = articulos.value.find(item =>
       articulo.tipo === 'SERIE'
           ? item.clave === articulo.clave
-          : item.articuloSlug === articulo.articuloSlug &&
-          item.tipoArticulo !== 'SERIE',
+          : item.articuloSlug === articulo.articuloSlug && item.tipoArticulo !== 'SERIE',
   )
 
   if (existente) {
     if (articulo.tipo === 'SERIE') {
-      errorVenta.value =
-          'Esta unidad con serie ya está agregada.'
+      errorVenta.value = 'Esta unidad con serie ya está agregada.'
       return
     }
 
-    if (
-        existente.tk2PrecioId &&
-        existente.tk2PrecioId !== articulo.tk2PrecioId
-    ) {
-      errorVenta.value =
-          'El artículo está agregado con otro precio.'
+    if (existente.tk2PrecioId && existente.tk2PrecioId !== articulo.tk2PrecioId) {
+      errorVenta.value = 'El artículo está agregado con otro precio.'
       return
     }
 
     if (numero(existente.cantidad) + 1 > disponible) {
-      errorVenta.value =
-          `Solo hay ${disponible} unidades disponibles.`
+      errorVenta.value = `Solo hay ${disponible} unidades disponibles.`
       return
     }
 
@@ -485,38 +511,33 @@ function agregarArticuloAlCarrito(
   marcarModificado()
 }
 
+// ==========================================
+// CANTIDADES
+// ==========================================
+
 function aumentarArticulo(clave: string) {
-  const linea = articulos.value.find(
-      item => item.clave === clave,
-  )
+  if (registrandoVenta.value || ventaRegistrada.value) return
+
+  const linea = articulos.value.find(item => item.clave === clave)
 
   if (!linea) return
 
-  if (
-      linea.tipoArticulo === 'SERIE' ||
-      linea.serieSistema ||
-      linea.serieFabricante
-  ) {
-    errorVenta.value =
-        'Las unidades con serie deben agregarse individualmente.'
+  if (linea.tipoArticulo === 'SERIE' || linea.serieSistema || linea.serieFabricante) {
+    errorVenta.value = 'Las unidades con serie deben agregarse individualmente.'
     return
   }
 
-  const disponible = articulosDisponibles.value.find(
-      item =>
-          item.tipo === 'INVENTARIO' &&
-          item.articuloSlug === linea.articuloSlug,
+  const disponible = articulosDisponibles.value.find(item =>
+      item.tipo === 'INVENTARIO' && item.articuloSlug === linea.articuloSlug,
   )?.cantidadDisponible
 
   if (disponible === undefined) {
-    errorVenta.value =
-        'Actualiza el inventario para comprobar las existencias.'
+    errorVenta.value = 'Actualiza el inventario para comprobar las existencias.'
     return
   }
 
   if (linea.cantidad + 1 > disponible) {
-    errorVenta.value =
-        `Disponible: ${disponible}. En carrito: ${linea.cantidad}.`
+    errorVenta.value = `Disponible: ${disponible}. En carrito: ${linea.cantidad}.`
     return
   }
 
@@ -528,9 +549,9 @@ function aumentarArticulo(clave: string) {
 }
 
 function disminuirArticulo(clave: string) {
-  const linea = articulos.value.find(
-      item => item.clave === clave,
-  )
+  if (registrandoVenta.value || ventaRegistrada.value) return
+
+  const linea = articulos.value.find(item => item.clave === clave)
 
   if (!linea) return
 
@@ -540,15 +561,20 @@ function disminuirArticulo(clave: string) {
   }
 
   linea.cantidad -= 1
+  if (linea.seriesManuales) linea.seriesManuales = linea.seriesManuales.slice(0, linea.cantidad)
 
   actualizarDescuentoLinea(linea)
   marcarModificado()
 }
 
+// ==========================================
+// PRECIOS
+// ==========================================
+
 function abrirPrecioArticulo(clave: string) {
-  const articulo = articulos.value.find(
-      item => item.clave === clave,
-  )
+  if (registrandoVenta.value || ventaRegistrada.value) return
+
+  const articulo = articulos.value.find(item => item.clave === clave)
 
   if (!articulo) {
     errorVenta.value = 'No se encontró el artículo.'
@@ -560,20 +586,18 @@ function abrirPrecioArticulo(clave: string) {
   drawerPrecio.value = true
 }
 
-function aplicarPrecioArticulo(
-    precio: PrecioArticuloAplicado,
-) {
+function aplicarPrecioArticulo(precio: PrecioArticuloAplicado) {
+  if (registrandoVenta.value || ventaRegistrada.value) return
+
   const articuloActual = articuloParaPrecio.value
 
   if (!articuloActual) {
-    errorVenta.value =
-        'No se encontró el artículo seleccionado.'
+    errorVenta.value = 'No se encontró el artículo seleccionado.'
     return
   }
 
   if (articuloActual.articuloSlug !== precio.articuloSlug) {
-    errorVenta.value =
-        'El precio recibido no corresponde al artículo.'
+    errorVenta.value = 'El precio recibido no corresponde al artículo.'
     return
   }
 
@@ -581,18 +605,11 @@ function aplicarPrecioArticulo(
   const precioBase = redondear(numero(precio.precioContado))
   const precioFinal = redondear(numero(precio.precioFinal))
 
-  const descuentoUnitario = redondear(
-      Math.max(0, precioBase - precioFinal),
-  )
-
-  const descuentoTotal = redondear(
-      descuentoUnitario * cantidad,
-  )
+  const descuentoUnitario = redondear(Math.max(0, precioBase - precioFinal))
+  const descuentoTotal = redondear(descuentoUnitario * cantidad)
 
   articulos.value = articulos.value.map(articulo => {
-    if (articulo.clave !== articuloActual.clave) {
-      return articulo
-    }
+    if (articulo.clave !== articuloActual.clave) return articulo
 
     return {
       ...articulo,
@@ -600,10 +617,7 @@ function aplicarPrecioArticulo(
       precioContado: precioBase,
       precioFinal,
       descuento: descuentoTotal,
-      descuentoPorcentaje:
-          precio.planSlug !== null
-              ? 0
-              : numero(precio.descuentoPorcentaje),
+      descuentoPorcentaje: precio.planSlug !== null ? 0 : numero(precio.descuentoPorcentaje),
       planSlug: precio.planSlug,
     }
   })
@@ -614,10 +628,11 @@ function aplicarPrecioArticulo(
   marcarModificado()
 }
 
+// ==========================================
+// CONVERTIR DETALLE DEL CARRITO
+// ==========================================
 
-function convertirLineas(
-    detalle: VentaContadoCarritoDetalle,
-): LineaEditable[] {
+function convertirLineas(detalle: VentaContadoCarritoDetalle): LineaEditable[] {
   return detalle.articulos.map((articulo, indice) => {
     const precioBase = numero(articulo.precio_contado)
     const precioFinal = numero(articulo.precio_final)
@@ -627,14 +642,12 @@ function convertirLineas(
     const esMotocicleta = articulo.es_motocicleta === true
     const tieneSerie = esMotocicleta || articulo.tiene_serie === true
 
-    const tipoArticulo: TipoArticuloDisponible =
-        tieneSerie ? 'SERIE' : 'INVENTARIO'
+    const tipoArticulo: TipoArticuloDisponible = tieneSerie ? 'SERIE' : 'INVENTARIO'
 
     return {
-      clave:
-          `GUARDADO:${articulo.articulo_slug}:` +
-          `${String(articulo.tk2_precio_id ?? '')}:${indice}`,
+      clave: `GUARDADO:${articulo.articulo_slug}:${String(articulo.tk2_precio_id ?? '')}:${indice}`,
 
+      lineaId: articulo.linea_id == null ? undefined : String(articulo.linea_id),
       articuloSlug: articulo.articulo_slug,
       nombreArticulo: articulo.nombre_articulo,
       modelo: articulo.modelo,
@@ -650,29 +663,23 @@ function convertirLineas(
       tipoLinea,
       esRegalia,
 
-      descuento: numero(
-          articulo.descuento_monto ?? articulo.descuento,
-      ),
-      descuentoPorcentaje: numero(
-          articulo.descuento_porcentaje,
-      ),
+      descuento: numero(articulo.descuento_monto ?? articulo.descuento),
+      descuentoPorcentaje: numero(articulo.descuento_porcentaje),
 
       planSlug: articulo.plan_slug ?? null,
 
-      tk2PrecioId:
-          articulo.tk2_precio_id == null
-              ? null
-              : String(articulo.tk2_precio_id),
+      tk2PrecioId: articulo.tk2_precio_id == null
+          ? null
+          : String(articulo.tk2_precio_id),
 
       tipoArticulo,
       cantidadDisponible: undefined,
 
       esMotocicleta,
       tieneSerie,
-      requiereVinculacion:
-          articulo.requiere_vinculacion === true,
-      remisionArticulo:
-          articulo.remision_articulo ?? null,
+      requiereVinculacion: articulo.requiere_vinculacion === true,
+      remisionArticulo: articulo.remision_articulo ?? null,
+
       regalias: Array.isArray(articulo.regalias)
           ? articulo.regalias
           : [],
@@ -680,10 +687,13 @@ function convertirLineas(
   })
 }
 
+// ==========================================
+// SELECCIONAR CARRITO
+// ==========================================
 
-async function seleccionarCarrito(
-    carrito: VentaContadoCarritoAbierto,
-) {
+async function seleccionarCarrito(carrito: VentaContadoCarritoAbierto) {
+  if (registrandoVenta.value || ventaRegistrada.value) return
+
   const clienteSlug = clienteSeleccionado.value?.slug
 
   if (!clienteSlug) return
@@ -693,18 +703,19 @@ async function seleccionarCarrito(
   const detalle = await cargarCarrito(carrito.slug)
 
   if (!detalle) {
-    errorVenta.value =
-        'No se pudo recuperar el detalle del carrito.'
+    errorVenta.value = 'No se pudo recuperar el detalle del carrito.'
     return
   }
 
-  if (
-      clienteSeleccionado.value?.slug !== clienteSlug ||
-      detalle.cliente.slug !== clienteSlug
-  ) {
-    errorVenta.value =
-        'El carrito no corresponde al cliente seleccionado.'
+  if (clienteSeleccionado.value?.slug !== clienteSlug || detalle.cliente.slug !== clienteSlug) {
+    errorVenta.value = 'El carrito no corresponde al cliente seleccionado.'
     return
+  }
+
+  if (slugCarrito.value !== detalle.slug) {
+    operacionVentaId.value = null
+    impuestosVenta.value = null
+    ventaRegistrada.value = null
   }
 
   articulos.value = convertirLineas(detalle)
@@ -719,12 +730,21 @@ async function seleccionarCarrito(
 }
 
 function crearCarritoNuevo() {
+  if (registrandoVenta.value || ventaRegistrada.value) return
+
   reiniciarCarritoVisual()
   drawerBuscarCarrito.value = false
 }
 
+// ==========================================
+// ELIMINAR ARTÍCULOS Y LIMPIAR
+// ==========================================
+
 function quitarArticulo(clave: string) {
+  if (registrandoVenta.value || ventaRegistrada.value) return
+
   const articulo = articulos.value.find(item => item.clave === clave)
+
   if (!articulo) return
 
   if (articulo.esRegalia) {
@@ -743,11 +763,12 @@ function quitarArticulo(clave: string) {
 }
 
 function limpiarCarrito() {
+  if (registrandoVenta.value || ventaRegistrada.value) return
   reiniciarCarritoVisual()
 }
 
 function solicitarLimpiarCarrito() {
-  if (!articulos.value.length) return
+  if (registrandoVenta.value || ventaRegistrada.value || !articulos.value.length) return
   dialogoLimpiar.value = true
 }
 
@@ -756,7 +777,13 @@ function confirmarLimpiarCarrito() {
   limpiarCarrito()
 }
 
+// ==========================================
+// GUARDAR CARRITO
+// ==========================================
+
 async function guardarCarrito(): Promise<boolean> {
+  if (registrandoVenta.value || ventaRegistrada.value) return false
+
   errorVenta.value = null
   mensajeGuardado.value = null
 
@@ -774,15 +801,10 @@ async function guardarCarrito(): Promise<boolean> {
 
   if (guardandoCarrito.value) return false
 
-  const sinPrecio = articulos.value.find(
-      linea => !linea.esRegalia && !linea.tk2PrecioId,
-  )
+  const sinPrecio = articulos.value.find(linea => !linea.esRegalia && !linea.tk2PrecioId)
 
   if (sinPrecio) {
-    errorVenta.value =
-        `Falta el identificador del precio de ` +
-        `${sinPrecio.nombreArticulo}. ` +
-        'Actualiza el inventario y vuelve a agregarlo.'
+    errorVenta.value = `Falta el identificador del precio de ${sinPrecio.nombreArticulo}. Actualiza el inventario y vuelve a agregarlo.`
     return false
   }
 
@@ -810,6 +832,11 @@ async function guardarCarrito(): Promise<boolean> {
       articulos: lineas,
     })
 
+    for (const linea of articulos.value.filter(item => !item.esRegalia)) {
+      const coincidencias = detalle.articulos.filter(item => item.articulo_slug === linea.articuloSlug && String(item.tk2_precio_id) === String(linea.tk2PrecioId) && ((item as typeof item & { plan_slug?: string | null }).plan_slug ?? null) === (linea.planSlug ?? null) && String(item.tipo_linea ?? 'NORMAL').toUpperCase() !== 'REGALIA')
+      linea.lineaId = coincidencias.length === 1 && coincidencias[0]?.linea_id != null ? String(coincidencias[0].linea_id) : undefined
+    }
+
     slugCarrito.value = detalle.slug
     nombreCarrito.value = detalle.nombre
     carritoCodigo.value = detalle.nombre || detalle.slug
@@ -827,46 +854,161 @@ async function guardarCarrito(): Promise<boolean> {
   }
 }
 
-// El cálculo se solicita al pulsar «Entendido, continuar» en DrawerPagar.
-// El carrito ya fue guardado al abrir el drawer.
+// ==========================================
+// CONSULTAR IMPUESTOS
+// ==========================================
+
 async function consultarImpuestosPago(): Promise<number> {
   if (!slugCarrito.value) throw new Error('No se identificó el carrito para calcular los impuestos.')
+
   if (carritoModificado.value) throw new Error('El carrito cambió. Guárdalo nuevamente antes de continuar.')
 
+  impuestosVenta.value = null
+
   const tokenCaja = obtenerTokenCaja()
+
   if (!tokenCaja?.trim()) throw new Error('No existe una sesión activa de Caja.')
 
   const resultado = await servicioImpuestos.consultar(slugCarrito.value, tokenCaja)
+
   const impuestos = Number(resultado.impuestos)
   const subtotalNeto = Number(resultado.subtotal_neto)
   const totalFactura = Number(resultado.total_factura)
-  if (![impuestos, subtotalNeto, totalFactura].every(Number.isFinite) || impuestos < 0 || impuestos > subtotalNeto || Math.abs(Math.round((subtotalNeto - totalFactura) * 100)) > 1) {
+
+  if (
+      ![impuestos, subtotalNeto, totalFactura].every(Number.isFinite) ||
+      impuestos < 0 ||
+      impuestos > subtotalNeto ||
+      Math.abs(Math.round((subtotalNeto - totalFactura) * 100)) > 1
+  ) {
     throw new Error('El servidor devolvió un cálculo de impuestos inconsistente: el total debe ser el del carrito.')
   }
-  // El impuesto ya está incluido; el total a cobrar NO aumenta.
+
+  // El impuesto ya está incluido en el precio.
+  // El total a cobrar no aumenta.
+
   if (Math.abs(Math.round((totalFactura - Number(total.value)) * 100)) > 1) {
     throw new Error('El total del carrito cambió en el servidor. Vuelve al carrito y actualízalo antes de cobrar.')
   }
+
+  impuestosVenta.value = impuestos
+
   return impuestos
 }
 
+// ==========================================
+// ABRIR DRAWER DE PAGO
+// ==========================================
+
 async function procesarPago() {
-  if (preparandoPago.value || guardandoCarrito.value) return
+  if (
+      preparandoPago.value ||
+      guardandoCarrito.value ||
+      registrandoVenta.value ||
+      ventaRegistrada.value
+  ) return
 
   preparandoPago.value = true
+  impuestosVenta.value = null
 
   try {
-    // Siempre se guarda la última versión del carrito.
     const guardado = await guardarCarrito()
 
     if (!guardado) return
 
-    // El drawer mostrará el resumen.
-    // Los impuestos todavía deben venir del backend.
     drawerPagar.value = true
   } finally {
     preparandoPago.value = false
   }
+}
+
+// ==========================================
+// REGISTRAR VENTA Y FACTURA
+// ==========================================
+
+async function procesarCompra(solicitud: SolicitudPagoVentaContado): Promise<ResultadoVentaContado> {
+  if (ventaRegistrada.value) return ventaRegistrada.value
+
+  if (registrandoVenta.value) {
+    throw new Error('La venta ya se está procesando.')
+  }
+
+  const clienteSlug = clienteSeleccionado.value?.slug
+  const carritoSlug = slugCarrito.value
+
+  if (!clienteSlug || !carritoSlug || carritoModificado.value) {
+    throw new Error('Guarda el carrito antes de facturar.')
+  }
+
+  if (solicitud.modalidad !== 'DIRECTO' && solicitud.modalidad !== 'NOTAS_CREDITO') {
+    throw new Error('La modalidad de pago no es válida.')
+  }
+
+  const esPagoNotas = solicitud.modalidad === 'NOTAS_CREDITO'
+  const formaPagoId = esPagoNotas ? '12' : solicitud.forma_pago_id
+
+  if (!formaPagoId) throw new Error('Selecciona una forma de pago directo.')
+  if (esPagoNotas && !solicitud.notas_credito?.length) throw new Error('Selecciona al menos una nota de crédito.')
+
+  if (impuestosVenta.value === null || redondear(solicitud.monto) !== total.value) {
+    throw new Error('Verifica los impuestos y el total de la compra.')
+  }
+
+  const series: { cuerpo_carrito_id: string; serie_fabricante: string }[] = []
+  for (const linea of articulos.value) {
+    if (linea.esRegalia || linea.esMotocicleta || linea.remisionArticulo || !linea.capturaSerie) continue
+    if (numero(linea.cantidad) !== 1) throw new Error(`El backend requiere cantidad 1 para registrar la serie de ${linea.nombreArticulo}.`)
+    const serie = linea.seriesManuales?.[0]?.trim()
+    if (!serie) throw new Error(`Ingresa la serie de ${linea.nombreArticulo}.`)
+    if (!linea.lineaId) throw new Error(`No se identificó la línea guardada de ${linea.nombreArticulo}.`)
+    series.push({ cuerpo_carrito_id: linea.lineaId, serie_fabricante: serie })
+  }
+
+  registrandoVenta.value = true
+
+  try {
+    operacionVentaId.value ??= crypto.randomUUID()
+
+    const respuesta = await servicioProcesar.registrar({
+      operacion_id: operacionVentaId.value,
+      carrito_slug: carritoSlug,
+      cliente_slug: clienteSlug,
+      modalidad: solicitud.modalidad,
+      forma_pago_id: formaPagoId,
+      monto_recibido: esPagoNotas ? undefined : solicitud.efectivo_recibido ?? undefined,
+      referencia_pos: esPagoNotas ? null : solicitud.referencia_pos,
+      observacion: solicitud.observacion,
+      notas_credito: solicitud.notas_credito,
+      series,
+    })
+
+    ventaRegistrada.value = respuesta
+
+    return respuesta
+  } catch (error: unknown) {
+    throw new Error(servicioProcesar.obtenerMensajeError(error))
+  } finally {
+    registrandoVenta.value = false
+  }
+}
+
+// ==========================================
+// FINALIZAR VENTA
+// ==========================================
+
+function finalizarVenta() {
+  if (!ventaRegistrada.value?.success) return
+
+  const codigo = ventaRegistrada.value.data?.codigo_factura
+
+  reiniciarCarritoVisual()
+  limpiarCarritos()
+
+  mensajeGuardado.value = codigo
+      ? `Factura ${codigo} registrada correctamente.`
+      : 'Venta registrada correctamente.'
+
+  void cargarArticulosDisponibles(true)
 }
 </script>
 
@@ -990,6 +1132,7 @@ async function procesarPago() {
         @aumentar="aumentarArticulo"
         @disminuir="disminuirArticulo"
         @precio="abrirPrecioArticulo"
+        @update:series="actualizarSeries"
         @vincular-motocicleta="abrirDrawerMotocicleta"
         @agregar-articulo="abrirAgregarArticulo"
     />
@@ -1018,10 +1161,12 @@ async function procesarPago() {
           size="large"
           prepend-icon="mdi-delete-outline"
           :disabled="
-          !articulos.length ||
-          guardandoCarrito ||
-          preparandoPago
-        "
+            !articulos.length ||
+            guardandoCarrito ||
+            preparandoPago ||
+            registrandoVenta ||
+            !!ventaRegistrada
+          "
           @click="solicitarLimpiarCarrito"
       >
         Limpiar
@@ -1047,7 +1192,7 @@ async function procesarPago() {
           size="large"
           prepend-icon="mdi-cash-register"
           append-icon="mdi-arrow-right"
-          :loading="preparandoPago"
+          :loading="preparandoPago || registrandoVenta"
           :disabled="!puedeGuardar"
           @click="procesarPago"
       >
@@ -1107,6 +1252,9 @@ async function procesarPago() {
         :impuestos="null"
         :consultar-impuestos="consultarImpuestosPago"
         :cliente-slug="clienteSeleccionado?.slug || null"
+        :procesar-compra="procesarCompra"
+        :imprimir-factura="servicioProcesar.imprimirFactura"
+        @finalizar="finalizarVenta"
     />
 
     <v-dialog
@@ -1119,6 +1267,7 @@ async function procesarPago() {
               icon="mdi-alert-outline"
               color="error"
           />
+
           Limpiar carrito
         </v-card-title>
 
@@ -1234,6 +1383,3 @@ async function procesarPago() {
   }
 }
 </style>
-
-```
-

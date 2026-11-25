@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { CajaVentaContadoProcesarService } from '@app/services/caja/venta-contado/caja-venta-contado-procesar.service'
 
 import type {
   VentaContadoLinea,
@@ -45,7 +46,16 @@ interface SolicitudPago {
 interface ResultadoCompra {
   success: boolean
   message?: string
+  data?: {
+    codigo_venta: string
+    codigo_factura: string
+    total: string
+    cantidad_articulos: number
+    cantidad_remisiones: number
+  }
 }
+
+type FormatoFactura = 'CARTA' | 'TICKET'
 
 // ==========================================
 // PROPIEDADES
@@ -71,6 +81,8 @@ const props = defineProps<{
   procesarCompra?: (
       solicitud: SolicitudPago
   ) => Promise<ResultadoCompra>
+
+  imprimirFactura?: (codigoFactura: string, formato: FormatoFactura) => Promise<void>
 }>()
 
 const emit = defineEmits<{
@@ -85,12 +97,13 @@ const emit = defineEmits<{
 
 const posteoDetalleService = PosteoDetalleService()
 const notasCreditoService = CajaVentaContadoNotasCreditoService()
+const servicioProcesar = CajaVentaContadoProcesarService()
 
 type FormaPago = Awaited<
     ReturnType<
         typeof posteoDetalleService.obtenerFormasPago
-    >
->[number]
+        >
+    >[number]
 
 // ==========================================
 // ESTADOS GENERALES
@@ -100,11 +113,36 @@ const paso = ref(1)
 
 const pestanaPago = ref<
     'directo' | 'notas_credito'
->('directo')
+    >('directo')
 
 const procesando = ref(false)
 
 const compraProcesada = ref(false)
+const resultadoCompra = ref<ResultadoCompra | null>(null)
+const formatoFactura = ref<FormatoFactura>('TICKET')
+const imprimiendoFactura = ref(false)
+const errorImpresion = ref('')
+const resumenVenta = ref({ cliente: '', total: 0, cantidad: 0 })
+const codigoFactura = computed(() => resultadoCompra.value?.data?.codigo_factura ?? '')
+const codigoVenta = computed(() => resultadoCompra.value?.data?.codigo_venta ?? '')
+
+async function imprimirFacturaRegistrada() {
+  if (!compraProcesada.value || imprimiendoFactura.value) return
+  if (!codigoFactura.value) {
+    errorImpresion.value = 'No se encontró el código de la factura registrada.'
+    return
+  }
+  imprimiendoFactura.value = true
+  errorImpresion.value = ''
+  try {
+    if (props.imprimirFactura) await props.imprimirFactura(codigoFactura.value, 'TICKET')
+    else await servicioProcesar.imprimirFactura(codigoFactura.value)
+  } catch (error) {
+    errorImpresion.value = error instanceof Error ? error.message : 'No se pudo imprimir la factura. La venta ya está registrada.'
+  } finally {
+    imprimiendoFactura.value = false
+  }
+}
 
 const errorPago = ref('')
 
@@ -123,7 +161,7 @@ const pasos = [
   },
   {
     numero: 4,
-    nombre: 'Entrega',
+    nombre: 'Facturación',
   },
 ]
 
@@ -269,10 +307,6 @@ const totalValido = computed(() => {
       props.articulos.length > 0
   )
 })
-
-const requiereEntrega = computed(() =>
-    (totalFinal.value ?? props.total) > 1500,
-)
 
 const cantidadArticulos = computed(() =>
     props.articulos.reduce(
@@ -723,7 +757,7 @@ async function cargarNotasCredito() {
     const notasUnicas = new Map<
         string,
         NotaCredito
-    >()
+        >()
 
     for (const nota of notasValidas) {
       notasUnicas.set(nota.slug, nota)
@@ -939,15 +973,12 @@ function construirSolicitudPago(): SolicitudPago {
     return {
       modalidad: 'NOTAS_CREDITO',
       monto,
-      forma_pago_id: null,
+      forma_pago_id: '12',
       efectivo_recibido: null,
       cambio: 0,
       referencia_pos: null,
-      observacion:
-          observacionNotasCredito.value.trim(),
-      notas_credito: [
-        ...new Set(notasSeleccionadas.value),
-      ],
+      observacion: observacionNotasCredito.value.trim(),
+      notas_credito: [...new Set(notasSeleccionadas.value)],
     }
   }
 
@@ -955,24 +986,10 @@ function construirSolicitudPago(): SolicitudPago {
     modalidad: 'DIRECTO',
     monto,
     forma_pago_id: formaPagoId.value,
-
-    efectivo_recibido:
-        formaPagoEsEfectivo.value
-            ? redondear(efectivoNumero.value)
-            : null,
-
-    cambio:
-        formaPagoEsEfectivo.value
-            ? cambio.value
-            : 0,
-
-    referencia_pos:
-        formaPagoEsPos.value
-            ? referenciaPosConfirmada.value
-            : null,
-
+    efectivo_recibido: formaPagoEsEfectivo.value ? redondear(efectivoNumero.value) : null,
+    cambio: formaPagoEsEfectivo.value ? cambio.value : 0,
+    referencia_pos: formaPagoEsPos.value ? referenciaPosConfirmada.value : null,
     observacion: observacion.value.trim(),
-
     notas_credito: [],
   }
 }
@@ -998,8 +1015,8 @@ async function procesarPago() {
     const solicitud =
         construirSolicitudPago()
 
-    const respuesta =
-        await props.procesarCompra(solicitud)
+    const resumen = { cliente: props.clienteNombre, total: totalFinal.value ?? props.total, cantidad: cantidadArticulos.value }
+    const respuesta = await props.procesarCompra(solicitud)
 
     if (respuesta?.success !== true) {
       throw new Error(
@@ -1008,6 +1025,8 @@ async function procesarPago() {
       )
     }
 
+    resultadoCompra.value = respuesta
+    resumenVenta.value = resumen
     compraProcesada.value = true
 
     paso.value = 4
@@ -1042,6 +1061,11 @@ function reiniciarDrawer() {
   pestanaPago.value = 'directo'
 
   compraProcesada.value = false
+  resultadoCompra.value = null
+  formatoFactura.value = 'TICKET'
+  imprimiendoFactura.value = false
+  errorImpresion.value = ''
+  resumenVenta.value = { cliente: '', total: 0, cantidad: 0 }
   procesando.value = false
   errorPago.value = ''
 
@@ -1154,7 +1178,7 @@ function anterior() {
 function finalizarVenta() {
   if (
       !compraProcesada.value ||
-      requiereEntrega.value
+      imprimiendoFactura.value
   ) {
     return
   }
@@ -2226,102 +2250,59 @@ function finalizarVenta() {
         </template>
 
         <!-- ==================================
-             PASO 4: ENTREGA
+             PASO 4: FACTURACIÓN Y ENTREGA
         =================================== -->
 
         <template v-else-if="paso === 4">
-          <v-alert
-              v-if="compraProcesada"
-              type="success"
-              variant="tonal"
-              rounded="lg"
-              class="mb-5"
-          >
-            <div class="font-weight-bold">
-              Compra procesada correctamente
-            </div>
-
-            El servidor confirmó el procesamiento
-            de la compra.
-          </v-alert>
-
           <div class="entrega-encabezado">
-            <v-avatar
-                color="primary"
-                variant="tonal"
-                size="84"
-            >
-              <v-icon
-                  icon="mdi-truck-delivery-outline"
-                  size="46"
-              />
+            <v-avatar color="success" variant="tonal" size="76">
+              <v-icon icon="mdi-check-decagram-outline" size="44" />
             </v-avatar>
-
-            <h2 class="mt-4">
-              Entrega de artículos
-            </h2>
-
-            <p class="text-medium-emphasis mt-2">
-              Coordinación de entrega al cliente.
-            </p>
+            <h2 class="mt-4">¡Venta registrada correctamente!</h2>
+            <p class="text-medium-emphasis mt-2">La factura y la orden de entrega se han registrado correctamente.</p>
           </div>
 
-          <v-alert
-              v-if="requiereEntrega"
-              type="info"
-              variant="tonal"
-              class="mt-5"
-          >
-            <div class="font-weight-bold mb-2">
-              Se requiere responsable de entrega
-            </div>
+          <div class="pago-resumen mt-0 mb-5">
+            <div class="pago-total-fila"><span>Factura</span><strong>{{ codigoFactura || 'Registrada' }}</strong></div>
+            <div class="pago-total-fila"><span>Venta</span><strong>{{ codigoVenta || 'Registrada' }}</strong></div>
+            <div class="pago-total-fila"><span>Cliente</span><strong>{{ resumenVenta.cliente }}</strong></div>
+            <div class="pago-total-fila"><span>Artículos</span><strong>{{ resumenVenta.cantidad }}</strong></div>
+            <v-divider class="my-3" />
+            <div class="pago-total-fila pago-total-principal"><span>Total pagado</span><strong>{{ dinero(resumenVenta.total) }}</strong></div>
+          </div>
 
-            Esta venta supera L 1,500.00.
-
-            Se deberá seleccionar al colaborador
-            responsable de entregar los artículos.
-
-            <div class="mt-2">
-              La asignación estará vinculada
-              al módulo de Logística.
-            </div>
-          </v-alert>
-
-          <v-alert
-              v-else
-              type="success"
-              variant="tonal"
-              class="mt-5"
-          >
-            Esta venta no requiere la asignación
-            obligatoria de un responsable de entrega.
-          </v-alert>
-
-          <div class="pago-resumen mt-5">
-            <div class="pago-total-fila">
-              <span>Cliente</span>
-
-              <strong class="text-right">
-                {{ clienteNombre }}
-              </strong>
-            </div>
-
-            <div class="pago-total-fila">
-              <span>Artículos</span>
-
-              <strong>
-                {{ cantidadArticulos }}
-              </strong>
-            </div>
-
-            <div class="pago-total-fila">
-              <span>Total de la venta</span>
-
-              <strong>
-                {{ dinero(totalFinal ?? total) }}
-              </strong>
+          <div class="seccion-encabezado mb-3">
+            <v-avatar color="primary" variant="tonal" size="42"><v-icon icon="mdi-printer-outline" /></v-avatar>
+            <div>
+              <div class="seccion-titulo">¿Cómo desea imprimir la factura?</div>
+              <div class="text-caption text-medium-emphasis">Seleccione el formato de impresión.</div>
             </div>
           </div>
+          <v-radio-group v-model="formatoFactura" :disabled="imprimiendoFactura" hide-details class="mb-3">
+            <v-row dense>
+              <v-col v-for="opcion in [{ valor: 'CARTA', nombre: 'Tamaño carta', detalle: '8.5 × 11 pulgadas', icono: 'mdi-file-document-outline' }, { valor: 'TICKET', nombre: 'Ticket', detalle: 'Impresora térmica', icono: 'mdi-receipt-text-outline' }]" :key="opcion.valor" cols="6">
+                <v-card variant="outlined" rounded="lg" class="formato-factura" :class="{ 'formato-factura-activo': formatoFactura === opcion.valor }" :disabled="imprimiendoFactura || opcion.valor === 'CARTA'" @click="opcion.valor === 'TICKET' && (formatoFactura = 'TICKET')">
+                  <v-card-text class="text-center">
+                    <v-icon :icon="opcion.icono" size="42" color="primary" />
+                    <div class="font-weight-bold mt-2">{{ opcion.nombre }}</div>
+                    <div class="text-caption text-medium-emphasis">{{ opcion.detalle }}</div>
+                    <v-radio :value="opcion.valor" :disabled="opcion.valor === 'CARTA' || imprimiendoFactura" color="primary" class="d-flex justify-center mt-2" />
+                  </v-card-text>
+                </v-card>
+              </v-col>
+            </v-row>
+          </v-radio-group>
+          <v-btn block color="primary" variant="flat" prepend-icon="mdi-printer-outline" class="mb-3" :loading="imprimiendoFactura" :disabled="imprimiendoFactura" @click="imprimirFacturaRegistrada">Imprimir factura</v-btn>
+          <v-alert v-if="errorImpresion" type="error" variant="tonal" density="compact" class="mb-3">{{ errorImpresion }}</v-alert>
+          <v-divider class="my-5" />
+          <v-alert type="success" variant="tonal" rounded="lg" icon="mdi-truck-check-outline" class="mb-4">
+            <div class="font-weight-bold mb-2">Orden de entrega registrada</div>
+            Usted ha sido asignada automáticamente como responsable de la orden de entrega de esta venta. Deberá coordinar la entrega de los artículos al cliente.
+          </v-alert>
+          <v-alert type="warning" variant="tonal" rounded="lg">
+            <div class="font-weight-bold mb-2">Cambio de responsable</div>
+            Si necesita asignar la orden de entrega a otro colaborador, deberá solicitar el cambio al encargado de Logística.
+          </v-alert>
         </template>
       </div>
 
@@ -2409,7 +2390,7 @@ function finalizarVenta() {
             class="pago-boton flex-grow-1"
             :disabled="
             !compraProcesada ||
-            requiereEntrega
+            imprimiendoFactura
           "
             @click="finalizarVenta"
         >
@@ -3125,6 +3106,17 @@ function finalizarVenta() {
     width: 100%;
   }
 }
+.formato-factura {
+  cursor: pointer;
+  height: 100%;
+  transition: border-color .2s ease, background .2s ease;
+}
+
+.formato-factura-activo {
+  border-color: rgb(var(--v-theme-primary)) !important;
+  background: rgba(var(--v-theme-primary), .055);
+}
+
 </style>
 
 <style>
@@ -3194,7 +3186,3 @@ function finalizarVenta() {
   opacity: 1;
 }
 </style>
-
-```
-
-`

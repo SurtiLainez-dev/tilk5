@@ -1,23 +1,22 @@
-
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useCajaStore } from '@app/store/caja/caja.store'
+import { useDocumentosPdf } from '@app/composables/documentos/useDocumentosPdf'
 
-const props = defineProps<{
-  slug: string
-}>()
-
-const emit = defineEmits<{
-  navegar: [seccion: string]
-}>()
+const props = defineProps<{ slug: string }>()
+const emit = defineEmits<{ navegar: [seccion: string] }>()
 
 const store = useCajaStore()
+const { generandoPdf, errorPdf, abrirDocumento } = useDocumentosPdf()
+
+type MovimientoCaja = (typeof store.historial)[number]
 
 // ==========================================
 // ESTADO LOCAL
 // ==========================================
 
 const limiteMovimientos = ref(5)
+const movimientoImprimiendo = ref<string | null>(null)
 
 const moneda = (valor: number | null | undefined) =>
     new Intl.NumberFormat('es-HN', {
@@ -34,12 +33,9 @@ const listo = computed(() =>
 )
 
 const movimientosOrdenados = computed(() => {
-  // El backend entrega el historial del día.
-  // Ordenamos por fecha/hora cuando está disponible.
   return [...store.historial].sort((a, b) => {
     const fechaA = String(a.created_at || a.fecha || '')
     const fechaB = String(b.created_at || b.fecha || '')
-
     const diferencia = fechaB.localeCompare(fechaA)
 
     if (diferencia !== 0) return diferencia
@@ -57,10 +53,7 @@ const hayMasMovimientos = computed(() =>
 )
 
 const movimientosRestantes = computed(() =>
-    Math.max(
-        0,
-        movimientosOrdenados.value.length - limiteMovimientos.value
-    )
+    Math.max(0, movimientosOrdenados.value.length - limiteMovimientos.value)
 )
 
 const mostrarMas = () => {
@@ -80,9 +73,7 @@ const fechaMovimiento = (valor: string | null | undefined) => {
   return String(valor).slice(0, 10)
 }
 
-const referenciaMovimiento = (
-    movimiento: (typeof store.historial)[number]
-) => {
+const referenciaMovimiento = (movimiento: MovimientoCaja) => {
   return (
       movimiento.documento?.recibo?.codigo ||
       movimiento.documento?.factura?.contador ||
@@ -105,6 +96,84 @@ const claseMovimiento = (efecto: string) => {
 }
 
 // ==========================================
+// IMPRESIÓN DE DOCUMENTOS
+// ==========================================
+
+const esRecibo = (movimiento: MovimientoCaja): boolean => {
+  return Boolean(movimiento.documento?.recibo)
+}
+
+const esFactura = (movimiento: MovimientoCaja): boolean => {
+  return Boolean(movimiento.documento?.factura)
+}
+
+const codigoRecibo = (movimiento: MovimientoCaja): string => {
+  return String(movimiento.documento?.recibo?.codigo || '').trim()
+}
+
+const codigoFactura = (movimiento: MovimientoCaja): string => {
+  return String(movimiento.documento?.factura?.contador || '').trim()
+}
+
+const mostrarBotonImprimir = (movimiento: MovimientoCaja): boolean => {
+  return esRecibo(movimiento) || esFactura(movimiento)
+}
+
+const puedeImprimir = (movimiento: MovimientoCaja): boolean => {
+  if (esRecibo(movimiento)) return Boolean(codigoRecibo(movimiento))
+  if (esFactura(movimiento)) return Boolean(codigoFactura(movimiento))
+  return false
+}
+
+const tituloImpresion = (movimiento: MovimientoCaja): string => {
+  if (esRecibo(movimiento)) {
+    return codigoRecibo(movimiento)
+        ? 'Imprimir recibo'
+        : 'Código del recibo no disponible'
+  }
+
+  if (esFactura(movimiento)) {
+    return codigoFactura(movimiento)
+        ? 'Imprimir factura'
+        : 'Código de la factura no disponible'
+  }
+
+  return 'Imprimir documento'
+}
+
+const imprimirMovimiento = async (movimiento: MovimientoCaja) => {
+  if (generandoPdf.value || movimientoImprimiendo.value !== null) return
+  if (!puedeImprimir(movimiento)) return
+
+  movimientoImprimiendo.value = String(movimiento.id)
+
+  try {
+    // ==========================================
+    // IMPRESIÓN DE RECIBOS
+    // ==========================================
+
+    if (esRecibo(movimiento)) {
+      await abrirDocumento('recibo', codigoRecibo(movimiento))
+      return
+    }
+
+    // ==========================================
+    // IMPRESIÓN DE FACTURAS
+    // ==========================================
+
+    if (esFactura(movimiento)) {
+      await abrirDocumento('factura', codigoFactura(movimiento))
+      return
+    }
+
+  } catch (error) {
+    console.error('[CAJA INICIO PDF] Error generando documento:', error)
+  } finally {
+    movimientoImprimiendo.value = null
+  }
+}
+
+// ==========================================
 // RECARGAR DATOS
 // ==========================================
 
@@ -114,12 +183,6 @@ const recargar = async () => {
   await store.cargarDetalle(props.slug, true)
 }
 
-// Se ejecuta al entrar a Inicio y cuando cambia
-// el slug de la caja.
-//
-// El segundo argumento true obliga a consultar
-// nuevamente el backend, aunque existan datos
-// almacenados en Pinia.
 watch(
     () => props.slug,
     (slug) => {
@@ -133,20 +196,15 @@ watch(
 )
 
 // IMPORTANTE:
-// Si el componente se mantiene montado con v-show
-// o KeepAlive, onMounted no se ejecuta cada vez
-// que se vuelve a Inicio. En ese caso el padre
-// debe usar v-if o un key por sección para
-// desmontar y montar nuevamente CajaInicio.
+// El componente padre utiliza v-if para montar
+// nuevamente CajaInicio al regresar a esta sección.
 
 </script>
 
 <template>
   <section class="inicio-caja">
 
-    <!-- =====================================
-         ENCABEZADO
-    ====================================== -->
+    <!-- ENCABEZADO -->
 
     <div class="inicio-encabezado">
       <div class="titulo-bloque">
@@ -168,9 +226,7 @@ watch(
       </v-btn>
     </div>
 
-    <!-- =====================================
-         CARGANDO
-    ====================================== -->
+    <!-- CARGANDO -->
 
     <div
         v-if="store.cargando || (!store.cargado && !store.error)"
@@ -188,9 +244,7 @@ watch(
 
         <div>
           <strong>Actualizando información de caja</strong>
-          <p>
-            Consultando saldo, formas de pago e historial.
-          </p>
+          <p>Consultando saldo, formas de pago e historial.</p>
         </div>
       </div>
 
@@ -216,14 +270,9 @@ watch(
       </div>
     </div>
 
-    <!-- =====================================
-         ERROR
-    ====================================== -->
+    <!-- ERROR -->
 
-    <div
-        v-else-if="store.error"
-        class="error-panel"
-    >
+    <div v-else-if="store.error" class="error-panel">
       <v-icon
           icon="mdi-alert-circle-outline"
           size="38"
@@ -243,9 +292,7 @@ watch(
       </v-btn>
     </div>
 
-    <!-- =====================================
-         DATOS
-    ====================================== -->
+    <!-- DATOS -->
 
     <template v-else-if="listo">
 
@@ -254,10 +301,7 @@ watch(
       <div class="caja-identidad">
         <div class="caja-identidad-info">
           <div class="caja-icono">
-            <v-icon
-                icon="mdi-cash-register"
-                size="21"
-            />
+            <v-icon icon="mdi-cash-register" size="21" />
           </div>
 
           <div class="caja-identidad-texto">
@@ -269,10 +313,7 @@ watch(
             </strong>
 
             <small>
-              {{
-                store.caja?.sucursal.nombre ||
-                'Sucursal sin nombre'
-              }}
+              {{ store.caja?.sucursal.nombre || 'Sucursal sin nombre' }}
             </small>
           </div>
         </div>
@@ -282,17 +323,11 @@ watch(
             variant="tonal"
             size="x-small"
         >
-          {{
-            store.caja?.activa === 1
-                ? 'Activa'
-                : 'Estado no activo'
-          }}
+          {{ store.caja?.activa === 1 ? 'Activa' : 'Estado no activo' }}
         </v-chip>
       </div>
 
-      <!-- =====================================
-           TARJETAS RESUMEN COMPACTAS
-      ====================================== -->
+      <!-- TARJETAS RESUMEN -->
 
       <div class="resumen-grid">
 
@@ -301,11 +336,7 @@ watch(
         <div class="resumen-card principal">
           <div class="card-superior">
             <span>Saldo actual (Efectivo)</span>
-
-            <v-icon
-                icon="mdi-wallet-outline"
-                size="19"
-            />
+            <v-icon icon="mdi-wallet-outline" size="19" />
           </div>
 
           <strong>
@@ -320,12 +351,7 @@ watch(
         <div class="resumen-card">
           <div class="card-superior">
             <span>Ingresos del día</span>
-
-            <v-icon
-                icon="mdi-arrow-down-left"
-                color="success"
-                size="19"
-            />
+            <v-icon icon="mdi-arrow-down-left" color="success" size="19" />
           </div>
 
           <strong>
@@ -343,12 +369,7 @@ watch(
         <div class="resumen-card">
           <div class="card-superior">
             <span>Egresos del día</span>
-
-            <v-icon
-                icon="mdi-arrow-up-right"
-                color="error"
-                size="19"
-            />
+            <v-icon icon="mdi-arrow-up-right" color="error" size="19" />
           </div>
 
           <strong>
@@ -366,12 +387,7 @@ watch(
         <div class="resumen-card">
           <div class="card-superior">
             <span>Movimientos del día</span>
-
-            <v-icon
-                icon="mdi-swap-horizontal"
-                color="primary"
-                size="19"
-            />
+            <v-icon icon="mdi-swap-horizontal" color="primary" size="19" />
           </div>
 
           <strong>
@@ -382,17 +398,11 @@ watch(
         </div>
       </div>
 
-      <!-- =====================================
-           DOS COLUMNAS
-           FORMAS DE PAGO + HISTORIAL
-      ====================================== -->
+      <!-- FORMAS DE PAGO + HISTORIAL -->
 
       <div class="contenido-grid">
 
-        <!-- =================================
-             COLUMNA IZQUIERDA:
-             FORMAS DE PAGO
-        ================================== -->
+        <!-- COLUMNA IZQUIERDA: FORMAS DE PAGO -->
 
         <div class="panel">
 
@@ -410,19 +420,12 @@ watch(
               <p>Resumen de movimientos del día</p>
             </div>
 
-            <v-chip
-                size="x-small"
-                variant="tonal"
-                color="primary"
-            >
+            <v-chip size="x-small" variant="tonal" color="primary">
               {{ store.formasPago.length }}
             </v-chip>
           </div>
 
-          <div
-              v-if="store.formasPago.length"
-              class="formas-lista"
-          >
+          <div v-if="store.formasPago.length" class="formas-lista">
             <div
                 v-for="forma in store.formasPago"
                 :key="forma.id"
@@ -431,9 +434,7 @@ watch(
               <div class="forma-titulo">
                 <div class="forma-icono">
                   <v-icon
-                      :icon="forma.is_tarjeta
-                      ? 'mdi-credit-card-outline'
-                      : 'mdi-cash-multiple'"
+                      :icon="forma.is_tarjeta ? 'mdi-credit-card-outline' : 'mdi-cash-multiple'"
                       size="19"
                   />
                 </div>
@@ -476,36 +477,20 @@ watch(
             </div>
           </div>
 
-          <div
-              v-else
-              class="sin-datos"
-          >
-            <v-icon
-                icon="mdi-credit-card-off-outline"
-                size="26"
-            />
-
-            <span>
-              No hay formas de pago registradas.
-            </span>
+          <div v-else class="sin-datos">
+            <v-icon icon="mdi-credit-card-off-outline" size="26" />
+            <span>No hay formas de pago registradas.</span>
           </div>
         </div>
 
-        <!-- =================================
-             COLUMNA DERECHA:
-             HISTORIAL
-        ================================== -->
+        <!-- COLUMNA DERECHA: HISTORIAL -->
 
         <div class="panel">
 
           <div class="panel-encabezado">
             <div>
               <h3>
-                <v-icon
-                    icon="mdi-history"
-                    size="19"
-                    color="primary"
-                />
+                <v-icon icon="mdi-history" size="19" color="primary" />
                 Últimos movimientos
               </h3>
 
@@ -528,10 +513,20 @@ watch(
             </v-btn>
           </div>
 
-          <div
-              v-if="movimientosVisibles.length"
-              class="movimientos-lista"
+          <!-- ERROR DE IMPRESIÓN -->
+
+          <v-alert
+              v-if="errorPdf"
+              type="error"
+              variant="tonal"
+              density="compact"
+              class="error-impresion"
           >
+            {{ errorPdf }}
+          </v-alert>
+
+          <div v-if="movimientosVisibles.length" class="movimientos-lista">
+
             <div
                 v-for="movimiento in movimientosVisibles"
                 :key="movimiento.id"
@@ -557,21 +552,16 @@ watch(
                 </small>
 
                 <small class="movimiento-forma">
-                  {{
-                    movimiento.forma_pago?.nombre ||
-                    'Sin forma de pago'
-                  }}
+                  {{ movimiento.forma_pago?.nombre || 'Sin forma de pago' }}
                 </small>
               </div>
 
               <div class="movimiento-derecha">
                 <strong
                     :class="{
-                    'texto-ingreso':
-                      movimiento.efecto === 'INGRESO',
-                    'texto-egreso':
-                      movimiento.efecto === 'EGRESO',
-                  }"
+                      'texto-ingreso': movimiento.efecto === 'INGRESO',
+                      'texto-egreso': movimiento.efecto === 'EGRESO',
+                    }"
                 >
                   {{
                     movimiento.efecto === 'INGRESO'
@@ -586,6 +576,38 @@ watch(
                 <small>
                   {{ fechaMovimiento(movimiento.fecha) }}
                 </small>
+              </div>
+
+              <!-- BOTÓN IMPRIMIR RECIBO O FACTURA -->
+
+              <div
+                  v-if="mostrarBotonImprimir(movimiento)"
+                  class="movimiento-imprimir"
+              >
+                <v-tooltip
+                    location="top"
+                    :text="tituloImpresion(movimiento)"
+                >
+                  <template #activator="{ props: tooltipProps }">
+                    <span v-bind="tooltipProps" class="imprimir-activador">
+                      <v-btn
+                          icon="mdi-printer-outline"
+                          variant="tonal"
+                          color="primary"
+                          size="small"
+                          density="comfortable"
+                          :aria-label="tituloImpresion(movimiento)"
+                          :loading="movimientoImprimiendo === String(movimiento.id)"
+                          :disabled="
+                            !puedeImprimir(movimiento) ||
+                            generandoPdf ||
+                            movimientoImprimiendo !== null
+                          "
+                          @click.stop="imprimirMovimiento(movimiento)"
+                      />
+                    </span>
+                  </template>
+                </v-tooltip>
               </div>
             </div>
 
@@ -603,8 +625,7 @@ watch(
                   prepend-icon="mdi-chevron-down"
                   @click="mostrarMas"
               >
-                Ver más
-                ({{ movimientosRestantes }})
+                Ver más ({{ movimientosRestantes }})
               </v-btn>
 
               <v-btn
@@ -620,31 +641,17 @@ watch(
             </div>
           </div>
 
-          <div
-              v-else
-              class="sin-datos"
-          >
-            <v-icon
-                icon="mdi-history"
-                size="26"
-            />
-
-            <span>
-              Todavía no hay movimientos registrados.
-            </span>
+          <div v-else class="sin-datos">
+            <v-icon icon="mdi-history" size="26" />
+            <span>Todavía no hay movimientos registrados.</span>
           </div>
         </div>
       </div>
 
-      <!-- =====================================
-           FECHA DE CONSULTA
-      ====================================== -->
+      <!-- FECHA DE CONSULTA -->
 
       <div class="fecha-consulta">
-        <v-icon
-            icon="mdi-clock-outline"
-            size="14"
-        />
+        <v-icon icon="mdi-clock-outline" size="14" />
 
         Última consulta:
         {{ store.detalle?.consulta.fecha }}
@@ -1042,6 +1049,39 @@ watch(
   font-size: 9px;
 }
 
+/* ==========================================
+   IMPRESIÓN
+========================================== */
+
+.movimiento-imprimir {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: 3px;
+}
+
+.imprimir-activador {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.movimiento-imprimir :deep(.v-btn) {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+.movimiento-imprimir :deep(.v-icon) {
+  font-size: 17px;
+}
+
+.error-impresion {
+  margin: 10px 12px;
+  font-size: 11px;
+}
+
 .movimientos-acciones {
   display: flex;
   justify-content: center;
@@ -1079,6 +1119,7 @@ watch(
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 28px 15px;
   color: #8793a4;
@@ -1159,6 +1200,19 @@ watch(
 
   .movimiento-derecha strong {
     font-size: 10px;
+  }
+
+  .movimiento-imprimir {
+    margin-left: 0;
+  }
+
+  .movimiento-imprimir :deep(.v-btn) {
+    width: 29px;
+    height: 29px;
+  }
+
+  .movimiento-imprimir :deep(.v-icon) {
+    font-size: 16px;
   }
 }
 </style>

@@ -1,4 +1,3 @@
-```
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 
@@ -107,7 +106,7 @@ const cantidadUnidades = (articulo: VentaContadoLinea): number =>
 
 const serieExistente = (articulo: VentaContadoLinea): string =>
     String(
-        (esMoto(articulo) ? remision(articulo)?.serie_fabricante : null) ||
+        remision(articulo)?.serie_fabricante ||
         articulo.serieFabricante ||
         articulo.serieSistema ||
         '',
@@ -123,15 +122,15 @@ const sincronizarSeries = () => {
 
     if (anterior) {
       siguiente[articulo.clave] = {
-        tieneSerie: esMoto(articulo) ? true : anterior.tieneSerie,
+        tieneSerie: esMoto(articulo) || !!remision(articulo) ? true : anterior.tieneSerie,
         series: Array.from(
             { length: cantidad },
-            (_, index) => anterior.series[index] ?? '',
+            (_, index) => remision(articulo) ? (index === 0 ? serieInicial : '') : anterior.series[index] ?? '',
         ),
       }
     } else {
       siguiente[articulo.clave] = {
-        tieneSerie: esMoto(articulo) || Boolean(serieInicial),
+        tieneSerie: esMoto(articulo) || !!remision(articulo) || Boolean(serieInicial),
         series: Array.from(
             { length: cantidad },
             (_, index) => index === 0 ? serieInicial : '',
@@ -140,7 +139,16 @@ const sincronizarSeries = () => {
     }
   }
 
+  const anterior = estadoSeries.value
   estadoSeries.value = siguiente
+  for (const articulo of props.articulos) {
+    if (esMoto(articulo) || remision(articulo) || esRegalia(articulo)) continue
+    const previo = anterior[articulo.clave]
+    const actual = siguiente[articulo.clave]
+    if (previo && actual && previo.series.length !== actual.series.length) {
+      emit('update:series', { clave: articulo.clave, tieneSerie: actual.tieneSerie, series: actual.tieneSerie ? actual.series.map(serie => serie.trim()) : [] })
+    }
+  }
 }
 
 watch(
@@ -181,7 +189,7 @@ const cambiarTieneSerie = (
   const estado = estadoSeries.value[articulo.clave]
   if (!estado) return
 
-  if (esMoto(articulo)) return
+  if (esMoto(articulo) || remision(articulo) || esRegalia(articulo)) return
 
   estado.tieneSerie = valor === true
 
@@ -205,7 +213,7 @@ const cambiarSerie = (
     valor: string,
 ) => {
   const estado = estadoSeries.value[clave]
-  if (!estado || props.articulos.some(a => a.clave === clave && esMoto(a))) return
+  if (!estado || props.articulos.some(a => a.clave === clave && (esMoto(a) || remision(a) || esRegalia(a)))) return
 
   estado.series[index] = String(valor ?? '')
   emitirSeries(clave)
@@ -371,7 +379,7 @@ const cambiarSerie = (
                 color="primary"
                 density="compact"
                 hide-details
-                :disabled="esRegalia(articulo) || esMoto(articulo)"
+                :disabled="esRegalia(articulo) || esMoto(articulo) || !!remision(articulo)"
                 class="vc-checkbox"
                 @update:model-value="
                 cambiarTieneSerie(articulo, $event)
@@ -431,6 +439,7 @@ const cambiarSerie = (
                   density="compact"
                   hide-details
                   single-line
+                  :readonly="!!remision(articulo) || esRegalia(articulo)"
                   class="vc-serie-input"
                   @update:model-value="cambiarSerie(articulo.clave, unidad - 1, $event)"
               />
@@ -907,5 +916,3 @@ const cambiarSerie = (
   .vc-series-grid { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
-
-```

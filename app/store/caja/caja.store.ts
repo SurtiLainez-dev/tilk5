@@ -312,65 +312,105 @@ export const useCajaStore = defineStore('caja', () => {
     async function cargarDetalle(
         slug: string,
         forzar = false,
-    ): Promise<void> {
+        fecha?: string,
+    ): Promise<CajaDetalle | null> {
 
-        const slugLimpio = String(
-            slug ?? '',
-        ).trim()
+        const slugLimpio = String(slug ?? '').trim()
+
+        // ====================================
+        // DETERMINAR FECHA ACTUAL DE HONDURAS
+        // ====================================
+
+        const partes = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'America/Tegucigalpa',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        }).formatToParts(new Date())
+
+        const obtenerParte = (tipo: string) => partes.find(p => p.type === tipo)?.value || ''
+
+        const fechaHoy = `${obtenerParte('year')}-${obtenerParte('month')}-${obtenerParte('day')}`
+        const fechaConsulta = String(fecha ?? fechaHoy).trim()
+        const actualizarStore = fechaConsulta === fechaHoy
 
         // ====================================
         // VALIDAR SLUG
         // ====================================
 
         if (!slugLimpio) {
+            const mensaje = 'No se recibió el identificador de la caja.'
 
-            limpiar()
+            if (actualizarStore) {
+                limpiar()
+                error.value = mensaje
+                return null
+            }
 
-            error.value =
-                'No se recibió el identificador de la caja.'
+            throw new Error(mensaje)
+        }
 
-            return
+        // ====================================
+        // VALIDAR FECHA
+        // ====================================
+
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaConsulta)) {
+            throw new Error('La fecha debe tener el formato YYYY-MM-DD.')
+        }
+
+        const fechaValidada = new Date(`${fechaConsulta}T00:00:00.000Z`)
+
+        if (Number.isNaN(fechaValidada.getTime()) || fechaValidada.toISOString().slice(0, 10) !== fechaConsulta) {
+            throw new Error('La fecha proporcionada no es válida.')
+        }
+
+        if (fechaConsulta > fechaHoy) {
+            throw new Error('No se pueden consultar fechas futuras.')
         }
 
         // ====================================
         // EVITAR CONSULTAS INNECESARIAS
+        // SOLO PARA LA JORNADA ACTUAL
         // ====================================
 
         if (
+            actualizarStore &&
             !forzar &&
             cargado.value &&
-            detalle.value?.caja.slug === slugLimpio
+            detalle.value?.caja.slug === slugLimpio &&
+            detalle.value?.consulta.fecha === fechaConsulta
         ) {
-            return
+            return detalle.value
         }
 
         // ====================================
         // EVITAR CONSULTAS DUPLICADAS
+        // SOLO PARA LA JORNADA ACTUAL
         // ====================================
 
         if (
+            actualizarStore &&
             !forzar &&
             cargando.value &&
             slugActual.value === slugLimpio
         ) {
-            return
+            return null
         }
 
-        const solicitud = ++solicitudActual
+        const solicitud = actualizarStore ? ++solicitudActual : null
 
         // ====================================
-        // INICIAR LOADING
+        // INICIAR LOADING DEL STORE
+        // SOLO SI LA CONSULTA ES DE HOY
         // ====================================
 
-        slugActual.value = slugLimpio
-
-        cargando.value = true
-        cargado.value = false
-
-        error.value = null
-
-        // No mostrar datos anteriores
-        detalle.value = null
+        if (actualizarStore) {
+            slugActual.value = slugLimpio
+            cargando.value = true
+            cargado.value = false
+            error.value = null
+            detalle.value = null
+        }
 
         try {
 
@@ -378,43 +418,34 @@ export const useCajaStore = defineStore('caja', () => {
             // PETICIÓN A NESTJS MEDIANTE $api2
             // ==================================
 
-            const url =
-                `/caja/${encodeURIComponent(slugLimpio)}/detalles`
+            const url = `/caja/${encodeURIComponent(slugLimpio)}/detalles/${encodeURIComponent(fechaConsulta)}`
 
-            console.log(
-                '[CajaStore] Consultando:',
+            console.log('[CajaStore] Consultando:', {
                 url,
-            )
+                fecha: fechaConsulta,
+                actualizarStore,
+            })
 
-            const respuesta = await $api2<RespuestaCajaApi>(
-                url,
-                {
-                    method: 'GET',
-                },
-            )
+            const respuesta = await $api2<RespuestaCajaApi>(url, {
+                method: 'GET',
+            })
 
             // ==================================
             // VALIDAR QUE SEA LA PETICIÓN ACTUAL
             // ==================================
 
-            if (solicitud !== solicitudActual) {
-                return
+            if (actualizarStore && solicitud !== solicitudActual) {
+                return null
             }
 
             // ==================================
             // EXTRAER RESPUESTA
             // ==================================
 
-            const datos = extraerDetalleCaja(
-                respuesta,
-            )
+            const datos = extraerDetalleCaja(respuesta)
 
             if (!datos) {
-
-                console.error(
-                    '[CajaStore] Estructura recibida:',
-                    respuesta,
-                )
+                console.error('[CajaStore] Estructura recibida:', respuesta)
 
                 throw new Error(
                     'La respuesta de la API no contiene una estructura válida de caja.',
@@ -426,67 +457,94 @@ export const useCajaStore = defineStore('caja', () => {
             // ==================================
 
             if (datos.caja.slug !== slugLimpio) {
-
-                throw new Error(
-                    'La caja recibida no corresponde a la solicitada.',
-                )
+                throw new Error('La caja recibida no corresponde a la solicitada.')
             }
 
             // ==================================
-            // GUARDAR DATOS
+            // VALIDAR FECHA RECIBIDA
             // ==================================
 
-            detalle.value = datos
+            if (datos.consulta?.fecha !== fechaConsulta) {
+                throw new Error('Los detalles recibidos no corresponden a la fecha solicitada.')
+            }
 
-            cargado.value = true
-            error.value = null
+            // ==================================
+            // GUARDAR DATOS EN EL STORE
+            // ÚNICAMENTE SI ES LA FECHA ACTUAL
+            // ==================================
 
-            console.log(
-                '[CajaStore] Caja cargada correctamente:',
-                {
-                    codigo: datos.caja.codigo,
-                    slug: datos.caja.slug,
-                    saldo: datos.saldos.saldo_actual,
-                    movimientos: datos.historial.length,
-                    formasPago: datos.formas_pago.length,
-                },
-            )
+            if (actualizarStore) {
+                detalle.value = datos
+                cargado.value = true
+                error.value = null
+            }
+
+            console.log('[CajaStore] Caja consultada correctamente:', {
+                codigo: datos.caja.codigo,
+                slug: datos.caja.slug,
+                fecha: datos.consulta.fecha,
+                saldo: datos.saldos.saldo_actual,
+                movimientos: datos.historial.length,
+                formasPago: datos.formas_pago.length,
+                storeActualizado: actualizarStore,
+            })
+
+            // ==================================
+            // DEVOLVER DETALLES AL COMPONENTE
+            // ==================================
+
+            return datos
 
         } catch (err: unknown) {
 
-            if (solicitud !== solicitudActual) {
-                return
+            if (actualizarStore && solicitud !== solicitudActual) {
+                return null
             }
-
-            detalle.value = null
-            cargado.value = false
 
             const errorHttp = err as {
                 data?: {
                     message?: string | string[]
                 }
+                response?: {
+                    data?: {
+                        message?: string | string[]
+                    }
+                }
                 message?: string
             }
 
-            const mensaje = errorHttp?.data?.message
+            const mensaje = errorHttp?.response?.data?.message || errorHttp?.data?.message
 
-            error.value = Array.isArray(mensaje)
+            const mensajeError = Array.isArray(mensaje)
                 ? mensaje.join(', ')
-                : mensaje ||
-                errorHttp?.message ||
-                'No fue posible consultar los detalles de la caja.'
+                : mensaje || errorHttp?.message || 'No fue posible consultar los detalles de la caja.'
 
-            console.error(
-                '[CajaStore] Error al consultar caja:',
-                err,
-            )
+            console.error('[CajaStore] Error al consultar caja:', err)
+
+            // ==================================
+            // ERROR EN CONSULTA DE HOY
+            // ==================================
+
+            if (actualizarStore) {
+                detalle.value = null
+                cargado.value = false
+                error.value = mensajeError
+
+                return null
+            }
+
+            // ==================================
+            // ERROR EN CONSULTA HISTÓRICA
+            // NO AFECTAR EL STORE
+            // ==================================
+
+            throw new Error(mensajeError)
 
         } finally {
 
-            if (solicitud === solicitudActual) {
+            if (actualizarStore && solicitud === solicitudActual) {
                 cargando.value = false
             }
-
         }
     }
 

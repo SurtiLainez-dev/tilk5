@@ -7,6 +7,8 @@ import CajaHistorialHoy from '@app/components/caja/sesion/CajaHistorialHoy.vue'
 import CajaEgresos from "@app/components/caja/sesion/CajaEgresos.vue";
 import CajaVentaContado from "@app/components/caja/sesion/CajaVentaContado.vue";
 import CajaAnticipo from "@app/components/caja/sesion/CajaAnticipo.vue";
+import CajaCierre from "@app/components/caja/sesion/CajaCierre.vue";
+
 definePageMeta({
   layout: 'caja-loyout',
 })
@@ -311,24 +313,26 @@ onUnmounted(() => {
       </header>
 
       <main class="caja-main-content">
-        <!-- INICIO: DATOS REALES DESDE EL STORE -->
-        <template v-if="seccionActual === 'inicio'">
-          <CajaInicio
-              :slug="slug"
-              @navegar="(seccion) => cambiarSeccion(seccion as Seccion)"
-          />
-        </template>
+
+        <!-- INICIO -->
+        <CajaInicio
+            v-if="seccionActual === 'inicio'"
+            :slug="slug"
+            @navegar="(seccion) => cambiarSeccion(seccion as Seccion)"
+        />
 
         <!-- POSTEAR CUENTAS -->
         <CajaPostearPago
             v-else-if="seccionActual === 'pago'"
         />
 
+        <!-- TRANSACCIONES DE HOY -->
         <CajaHistorialHoy
             v-else-if="seccionActual === 'historial'"
             :slug="slug"
         />
 
+        <!-- EGRESOS -->
         <CajaEgresos
             v-else-if="seccionActual === 'egresos'"
             :slug="slug"
@@ -340,12 +344,19 @@ onUnmounted(() => {
             v-else-if="seccionActual === 'venta-contado'"
         />
 
+        <!-- CREAR ANTICIPO -->
         <CajaAnticipo
-            v-if="seccionActual === 'anticipo'"
+            v-else-if="seccionActual === 'anticipo'"
             @ir-inicio="cambiarSeccion('inicio')"
         />
 
-        <!-- OTRAS SECCIONES -->
+        <CajaCierre
+            v-else-if="seccionActual === 'cierre'"
+            :slug="slug"
+            @ir-inicio="cambiarSeccion('inicio')"
+        />
+
+        <!-- MÓDULOS PENDIENTES DE IMPLEMENTACIÓN -->
         <div
             v-else
             class="seccion-placeholder"
@@ -373,6 +384,7 @@ onUnmounted(() => {
             Pendiente de implementación
           </v-chip>
         </div>
+
       </main>
     </div>
 
