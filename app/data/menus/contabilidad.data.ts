@@ -224,7 +224,7 @@ export const contabilidadMenu: MenuModulo[] = [
                 title: 'Ver Cajas Generales',
                 tabTitle: 'Cajas Generales',
                 icon: 'mdi-cash-register',
-                path: '/apps/contabilidad/caja-generales',
+                path: '/apps/contabilidad/cajas-generales',
                 newTab: true,
             },
 
