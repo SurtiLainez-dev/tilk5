@@ -18,7 +18,7 @@ export function useDocumentosPdf() {
         }
 
         // Ajustar a la ruta real del controlador de documentos.
-        const url = `http://localhost:3100/api/documentos/${encodeURIComponent(tipo)}/${encodeURIComponent(codigo)}/pdf`
+        const url = `https://tilk-api.grupolainez.com/api/documentos/${encodeURIComponent(tipo)}/${encodeURIComponent(codigo)}/pdf`
 
         const solicitar = async (accessToken: string) => {
             return await $fetch<Blob>(url, {
