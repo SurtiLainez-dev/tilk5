@@ -8,6 +8,7 @@ import CajaEgresos from "@app/components/caja/sesion/CajaEgresos.vue";
 import CajaVentaContado from "@app/components/caja/sesion/CajaVentaContado.vue";
 import CajaAnticipo from "@app/components/caja/sesion/CajaAnticipo.vue";
 import CajaCierre from "@app/components/caja/sesion/CajaCierre.vue";
+import CajaHistorialCierres from '@app/components/caja/sesion/CajaHistorialCierres.vue';
 
 definePageMeta({
   layout: 'caja-loyout',
@@ -28,6 +29,7 @@ type Seccion =
     | 'cierre'
     | 'configuracion'
     | 'anticipo'
+    | 'historial_cierres'
 
 const cajaStore = useCajaStore()
 
@@ -107,6 +109,12 @@ const menu: {
     id: 'cierre',
     titulo: 'Hacer cierre',
     descripcion: 'Realizar arqueo y cierre',
+    icono: 'mdi-lock-check-outline',
+  },
+  {
+    id: 'historial_cierres',
+    titulo: 'Historial de Cierres',
+    descripcion: 'Revisar Cierres',
     icono: 'mdi-lock-check-outline',
   },
   {
@@ -354,6 +362,11 @@ onUnmounted(() => {
             v-else-if="seccionActual === 'cierre'"
             :slug="slug"
             @ir-inicio="cambiarSeccion('inicio')"
+        />
+
+        <CajaHistorialCierres
+            v-else-if="seccionActual === 'historial_cierres'"
+            :slug="slug"
         />
 
         <!-- MÓDULOS PENDIENTES DE IMPLEMENTACIÓN -->
