@@ -427,10 +427,14 @@ function actualizarSeries(datos: { clave: string; tieneSerie: boolean; series: s
 
 function actualizarDescuentoLinea(linea: LineaEditable) {
   const precioBase = numero(linea.precioContado ?? linea.precio)
+  const precioFinal = numero(linea.precioFinal ?? linea.precio)
+  const descuentoUnitario = redondear(Math.max(0, precioBase - precioFinal))
 
-  linea.descuento = redondear(
-      Math.max(0, precioBase - numero(linea.precio)) * numero(linea.cantidad),
-  )
+  linea.descuento = redondear(descuentoUnitario * numero(linea.cantidad))
+
+  linea.descuentoPorcentaje = precioBase > 0
+      ? redondear((descuentoUnitario / precioBase) * 100)
+      : 0
 }
 
 // ==========================================
@@ -607,6 +611,9 @@ function aplicarPrecioArticulo(precio: PrecioArticuloAplicado) {
 
   const descuentoUnitario = redondear(Math.max(0, precioBase - precioFinal))
   const descuentoTotal = redondear(descuentoUnitario * cantidad)
+  const porcentaje = precioBase > 0
+      ? redondear((descuentoUnitario / precioBase) * 100)
+      : 0
 
   articulos.value = articulos.value.map(articulo => {
     if (articulo.clave !== articuloActual.clave) return articulo
@@ -617,8 +624,10 @@ function aplicarPrecioArticulo(precio: PrecioArticuloAplicado) {
       precioContado: precioBase,
       precioFinal,
       descuento: descuentoTotal,
-      descuentoPorcentaje: precio.planSlug !== null ? 0 : numero(precio.descuentoPorcentaje),
+      descuentoPorcentaje: porcentaje,
       planSlug: precio.planSlug,
+      plan: articulo.planSlug === precio.planSlug ? articulo.plan : null,
+      tk2PrecioPlanId: articulo.planSlug === precio.planSlug ? articulo.tk2PrecioPlanId : null,
     }
   })
 
@@ -636,6 +645,8 @@ function convertirLineas(detalle: VentaContadoCarritoDetalle): LineaEditable[] {
   return detalle.articulos.map((articulo, indice) => {
     const precioBase = numero(articulo.precio_contado)
     const precioFinal = numero(articulo.precio_final)
+    const cantidad = numero(articulo.cantidad)
+
     const tipoLinea = articulo.tipo_linea ?? 'NORMAL'
     const esRegalia = tipoLinea.toUpperCase() === 'REGALIA'
 
@@ -644,33 +655,45 @@ function convertirLineas(detalle: VentaContadoCarritoDetalle): LineaEditable[] {
 
     const tipoArticulo: TipoArticuloDisponible = tieneSerie ? 'SERIE' : 'INVENTARIO'
 
+    const descuentoUnitario = redondear(Math.max(0, precioBase - precioFinal))
+    const descuentoTotal = redondear(descuentoUnitario * cantidad)
+
+    const descuentoPorcentaje = precioBase > 0
+        ? redondear((descuentoUnitario / precioBase) * 100)
+        : 0
+
     return {
       clave: `GUARDADO:${articulo.articulo_slug}:${String(articulo.tk2_precio_id ?? '')}:${indice}`,
 
       lineaId: articulo.linea_id == null ? undefined : String(articulo.linea_id),
+
       articuloSlug: articulo.articulo_slug,
       nombreArticulo: articulo.nombre_articulo,
       modelo: articulo.modelo,
       codSistema: articulo.codigo_sistema,
 
       serieSistema: null,
-      serieFabricante: null,
+      serieFabricante: articulo.remision_articulo?.serie_fabricante ?? null,
 
-      cantidad: numero(articulo.cantidad),
+      cantidad,
       precio: precioFinal,
       precioContado: precioBase,
       precioFinal,
+
       tipoLinea,
       esRegalia,
 
-      descuento: numero(articulo.descuento_monto ?? articulo.descuento),
-      descuentoPorcentaje: numero(articulo.descuento_porcentaje),
+      descuento: descuentoTotal,
+      descuentoPorcentaje,
 
-      planSlug: articulo.plan_slug ?? null,
+      planSlug: articulo.plan_slug ?? articulo.plan?.slug ?? null,
+      plan: articulo.plan ?? null,
 
       tk2PrecioId: articulo.tk2_precio_id == null
           ? null
           : String(articulo.tk2_precio_id),
+
+      tk2PrecioPlanId: articulo.tk2_precio_plan_id ?? null,
 
       tipoArticulo,
       cantidadDisponible: undefined,
@@ -679,6 +702,8 @@ function convertirLineas(detalle: VentaContadoCarritoDetalle): LineaEditable[] {
       tieneSerie,
       requiereVinculacion: articulo.requiere_vinculacion === true,
       remisionArticulo: articulo.remision_articulo ?? null,
+
+      comentario: articulo.comentario ?? null,
 
       regalias: Array.isArray(articulo.regalias)
           ? articulo.regalias

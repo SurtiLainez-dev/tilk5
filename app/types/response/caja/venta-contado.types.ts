@@ -1,3 +1,11 @@
+export interface VentaContadoPlan {
+    slug: string
+    nombre: string | null
+    tipo_venta: string | null
+    tipo_calculo: string | null
+    precio_final: number
+}
+
 export interface VentaContadoLinea {
     clave: string
     articuloSlug: string
@@ -14,9 +22,10 @@ export interface VentaContadoLinea {
     precioFinal?: number
     descuentoPorcentaje?: number
     planSlug?: string | null
+    plan?: VentaContadoPlan | null
 
-    // Identificación de la línea del carrito guardado
-    lineaId?: number | null
+    // Identificación de la línea guardada
+    lineaId?: string | number | null
 
     // Artículo y precio
     tk2PrecioId?: string | number | null
@@ -29,6 +38,10 @@ export interface VentaContadoLinea {
     esMotocicleta?: boolean
     tieneSerie?: boolean
     requiereVinculacion?: boolean
+
+    // Captura manual de series
+    capturaSerie?: boolean
+    seriesManuales?: string[]
 
     // Artículo físico vinculado a la línea
     remisionArticulo?: {

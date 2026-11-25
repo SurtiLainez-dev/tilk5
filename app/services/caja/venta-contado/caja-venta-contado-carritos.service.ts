@@ -31,12 +31,22 @@ export interface VentaContadoCarritoRemisionArticulo {
     serie_fabricante?: string | null;
     motocicleta?: VentaContadoCarritoMotocicleta | null;
 }
-
+export interface VentaContadoCarritoPlan {
+    slug: string;
+    nombre: string | null;
+    tipo_venta: string | null;
+    tipo_calculo: string | null;
+    precio_final: number;
+}
 export interface VentaContadoCarritoArticulo {
     linea_id?: number;
     articulo_slug: string;
     tk2_precio_id: string | number | null;
     tk2_precio_plan_id?: string | number | null;
+
+    plan_slug?: string | null;
+    plan?: VentaContadoCarritoPlan | null;
+
     nombre_articulo: string;
     modelo: string | null;
     codigo_sistema: string | null;
