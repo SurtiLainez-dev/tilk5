@@ -62,7 +62,7 @@
       </div>
 
       <div class="fecha-informacion">
-        <span>Fecha del egreso</span>
+        <span>{{ esOtroDia ? 'Fecha del cierre' : 'Fecha del egreso' }}</span>
         <strong>{{ fechaFormateada }}</strong>
 
         <small v-if="esOtroDia">
@@ -75,7 +75,7 @@
       </div>
 
       <v-chip
-          v-if="esOtroDia && cierreCajaId != null"
+          v-if="esOtroDia && cierreValido"
           size="small"
           color="primary"
           variant="tonal"
@@ -85,7 +85,7 @@
     </div>
 
     <v-alert
-        v-if="esOtroDia && cierreCajaId == null"
+        v-if="esOtroDia && !cierreValido"
         type="warning"
         variant="tonal"
         density="compact"
@@ -101,6 +101,16 @@
         @submit.prevent="solicitarConfirmacion"
     >
       <v-row dense>
+        <v-col v-if="esOtroDia" cols="12" md="6">
+          <v-text-field v-model="fechaDeposito" label="Fecha real del depósito" type="date"
+                        :min="fechaEgreso" :max="fechaActualHonduras()" variant="outlined"
+                        density="comfortable" :disabled="guardando" :rules="reglasFechaDeposito" required />
+        </v-col>
+        <v-col v-if="esOtroDia && cierreValido" cols="12" md="6">
+          <v-alert type="info" variant="tonal" density="compact">
+            Saldo pendiente: {{ formatearDinero(Number(saldoDisponible)) }}
+          </v-alert>
+        </v-col>
         <!-- IMPORTE -->
         <v-col cols="12" md="6">
           <v-text-field
@@ -111,6 +121,7 @@
               type="number"
               min="0.01"
               step="0.01"
+              :max="esOtroDia ? saldoDisponible ?? undefined : undefined"
               variant="outlined"
               density="comfortable"
               prepend-inner-icon="mdi-cash-minus"
@@ -148,7 +159,7 @@
               prepend-inner-icon="mdi-text-box-outline"
               rows="3"
               auto-grow
-              maxlength="1000"
+              :maxlength="esOtroDia ? maximoObservacion : 1000"
               counter
               :rules="reglasObservacion"
               :disabled="guardando"
@@ -493,10 +504,18 @@
 
         <div class="confirmacion-detalles">
           <div>
-            <span>Fecha</span>
+            <span>{{ esOtroDia ? 'Fecha del cierre' : 'Fecha' }}</span>
             <strong>{{ fechaFormateada }}</strong>
           </div>
 
+          <div v-if="esOtroDia">
+            <span>Fecha real del depósito</span>
+            <strong>{{ fechaDeposito.split('-').reverse().join('/') }}</strong>
+          </div>
+          <div v-if="esOtroDia">
+            <span>Saldo después del depósito</span>
+            <strong>{{ formatearDinero((Math.round(Number(saldoDisponible) * 100) - Math.round(Number(form.total) * 100)) / 100) }}</strong>
+          </div>
           <div>
             <span>Referencia</span>
             <strong>{{ form.referencia }}</strong>
@@ -548,6 +567,7 @@ import {
   ref,
 } from 'vue'
 
+import { CajaService } from '@app/services/caja/caja.service'
 import DocumentoEscaner from '~/components/documentos/DocumentoEscaner.vue'
 import { CajaEgresosService} from "@app/services/caja/caja-egresos.service";
 
@@ -556,6 +576,7 @@ type TipoEgreso = 'HOY' | 'OTRO_DIA'
 interface Props {
   fecha?: string
   cierreCajaId?: number | null
+  saldoDisponible?: number | null
   tipoEgreso?: TipoEgreso
   endpoint?: string
   slug?: string
@@ -571,6 +592,7 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   fecha: '',
   cierreCajaId: null,
+  saldoDisponible: null,
   tipoEgreso: 'HOY',
   endpoint: '',
   slug: '',
@@ -589,6 +611,7 @@ const emit = defineEmits<{
 }>()
 
 const { $api2 } = useNuxtApp()
+const cajaService = CajaService()
 
 const formRef = ref<any>(null)
 
@@ -631,9 +654,19 @@ const fechaActualHonduras = () => {
   return `${obtener('year')}-${obtener('month')}-${obtener('day')}`
 }
 
-const fechaEgreso = computed(() => {
-  return props.fecha || fechaActualHonduras()
-})
+const fechaDeposito = ref(fechaActualHonduras())
+const fechaEgreso = computed(() => esOtroDia.value ? props.fecha : props.fecha || fechaActualHonduras())
+const esFechaIso = (valor: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false
+  const fecha = new Date(`${valor}T00:00:00Z`)
+  return Number.isFinite(fecha.getTime()) && fecha.toISOString().slice(0, 10) === valor
+}
+const depositoValido = computed(() => !esOtroDia.value || (esFechaIso(fechaDeposito.value) && fechaDeposito.value >= fechaEgreso.value && fechaDeposito.value <= fechaActualHonduras()))
+const reglasFechaDeposito = [() => depositoValido.value || 'Selecciona una fecha válida entre el cierre y hoy.']
+const montoHistoricoValido = computed(() => !esOtroDia.value || (props.saldoDisponible != null && Number.isFinite(props.saldoDisponible) && Math.round(Number(form.total) * 100) <= Math.round(props.saldoDisponible * 100)))
+const referenciaBase = computed(() => `${form.referencia.trim()} | Depósito L. ${Number(form.total).toFixed(2)} | Cierre: ${fechaEgreso.value} | `)
+const maximoObservacion = computed(() => Math.max(0, 150 - referenciaBase.value.length))
+const referenciaHistoricaValida = computed(() => !esOtroDia.value || (!form.referencia.includes('|') && referenciaBase.value.length + form.observacion.trim().length <= 150))
 
 const fechaValida = computed(() => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaEgreso.value)) {
@@ -671,16 +704,19 @@ const reglasTotal = [
   (v: string) =>
       /^\d+(\.\d{1,2})?$/.test(v) ||
       'Utiliza un máximo de dos decimales.',
+  () => montoHistoricoValido.value || 'El importe supera el saldo pendiente del cierre.',
 ]
 
 const reglasReferencia = [
   (v: string) =>
       !!v?.trim() || 'La referencia es obligatoria.',
+  () => !esOtroDia.value || !form.referencia.includes('|') || 'La referencia no puede contener el carácter |.',
 ]
 
 const reglasObservacion = [
   (v: string) =>
       !!v?.trim() || 'La observación es obligatoria.',
+  () => referenciaHistoricaValida.value || 'La referencia y observación concatenadas superan el límite de 150 caracteres.',
 ]
 
 const formularioValido = computed(() => {
@@ -688,7 +724,8 @@ const formularioValido = computed(() => {
       /^\d+(\.\d{1,2})?$/.test(form.total) &&
       Number(form.total) > 0 &&
       !!form.referencia.trim() &&
-      !!form.observacion.trim()
+      !!form.observacion.trim() &&
+      montoHistoricoValido.value && depositoValido.value && referenciaHistoricaValida.value
   )
 })
 
@@ -696,9 +733,8 @@ const cierreValido = computed(() => {
   if (!esOtroDia.value) return true
 
   return (
-      props.cierreCajaId != null &&
-      Number.isInteger(props.cierreCajaId) &&
-      props.cierreCajaId > 0
+      fechaValida.value && fechaEgreso.value < fechaActualHonduras() &&
+      props.saldoDisponible != null && Number.isFinite(props.saldoDisponible) && props.saldoDisponible > 0
   )
 })
 
@@ -866,6 +902,7 @@ const descargarPdf = () => {
 const limpiarFormulario = () => {
   if (guardando.value) return
 
+  if (esOtroDia.value) fechaDeposito.value = fechaActualHonduras()
   form.total = ''
   form.referencia = ''
   form.observacion = ''
@@ -928,6 +965,22 @@ const solicitarConfirmacion = async () => {
   }
 }
 
+const registrarEgresoHistorico = async (comprobante: File) => {
+  const formulario = new FormData()
+  formulario.append('fecha_cierre', fechaEgreso.value)
+  formulario.append('fecha_deposito', fechaDeposito.value)
+  formulario.append('montoDepositado', Number(form.total).toFixed(2))
+  formulario.append('referencia', form.referencia.trim())
+  formulario.append('observacion', form.observacion.trim())
+  formulario.append('comprobante', comprobante.type === 'application/pdf' ? comprobante : new File([comprobante], comprobante.name, { type: 'application/pdf' }), comprobante.name)
+  const { data } = await $api2.post<{ success: boolean; message: string; data?: unknown }>('/caja/egresos/otro-dia', formulario, {
+    headers: { ...cajaService.headersSesionCaja(), 'Content-Type': 'multipart/form-data' },
+    transformRequest: [(data) => data],
+    timeout: 120000,
+  })
+  return data
+}
+
 const registrarEgreso = async () => {
   if (guardando.value) return
 
@@ -960,17 +1013,17 @@ const registrarEgreso = async () => {
 
     // El service prepara el FormData,
     // agrega el token de caja y envía la petición.
-    const respuesta = await cajaEgresosService.registrarEgreso({
-      slug: props.slug.trim(),
-      fecha: fechaEgreso.value,
-      montoDepositado: Number(form.total),
-      referencia: form.referencia.trim(),
-      observacion: form.observacion.trim(),
-      comprobante: documentoPdf.value,
-      cierreCajaId: esOtroDia.value
-          ? props.cierreCajaId
-          : null,
-    })
+    const respuesta = esOtroDia.value
+        ? await registrarEgresoHistorico(documentoPdf.value)
+        : await cajaEgresosService.registrarEgreso({
+          slug: props.slug.trim(),
+          fecha: fechaEgreso.value,
+          montoDepositado: Number(form.total),
+          referencia: form.referencia.trim(),
+          observacion: form.observacion.trim(),
+          comprobante: documentoPdf.value,
+          cierreCajaId: null,
+        })
 
     if (respuesta.success !== true) {
       throw new Error(
@@ -982,6 +1035,8 @@ const registrarEgreso = async () => {
     dialogConfirmacion.value = false
 
     emit('registrado', respuesta)
+
+    if (esOtroDia.value) return
 
     // Ir a Inicio solamente después de una respuesta exitosa.
     if (props.rutaInicio.trim()) {

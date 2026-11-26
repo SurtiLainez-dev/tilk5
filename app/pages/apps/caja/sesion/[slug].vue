@@ -22,7 +22,6 @@ type Seccion =
     | 'pago'
     | 'historial'
     | 'egresos'
-    | 'cierres'
     | 'caja-chica'
     | 'venta-contado'
     | 'depositos'
@@ -64,6 +63,12 @@ const menu: {
     icono: 'mdi-cash-plus',
   },
   {
+    id: 'venta-contado',
+    titulo: 'Crear venta de contado',
+    descripcion: 'Registrar una venta de contado',
+    icono: 'mdi-cart-outline',
+  },
+  {
     id: 'anticipo',
     titulo: 'Crear Anticipo',
     descripcion: 'Registrar anticipos de clientes',
@@ -82,22 +87,10 @@ const menu: {
     icono: 'mdi-cash-minus',
   },
   {
-    id: 'cierres',
-    titulo: 'Cierres de caja',
-    descripcion: 'Consultar cierres anteriores',
-    icono: 'mdi-clipboard-text-clock-outline',
-  },
-  {
     id: 'caja-chica',
     titulo: 'Caja chica',
     descripcion: 'Control de gastos menores',
     icono: 'mdi-wallet-outline',
-  },
-  {
-    id: 'venta-contado',
-    titulo: 'Crear venta de contado',
-    descripcion: 'Registrar una venta de contado',
-    icono: 'mdi-cart-outline',
   },
   {
     id: 'depositos',

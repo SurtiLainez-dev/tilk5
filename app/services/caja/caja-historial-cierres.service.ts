@@ -4,8 +4,8 @@ import type {
     CajaHistorialCierresListado,
     CajaHistorialCierresRespuesta,
     CajaHistorialCierreDocumento,
-    CajaHistorialCierreUrlFirmada,
-} from '~/types/caja/caja-historial-cierres.types';
+    CajaHistorialCierreUrlFirmada
+} from "@apptypes/response/caja/caja-historial-cierres.types";
 
 export const CajaHistorialCierresService = () => {
     const { $api2 } = useNuxtApp();
@@ -13,19 +13,10 @@ export const CajaHistorialCierresService = () => {
 
     const rutas = {
         listado: '/caja/historial-cierres',
-
-        detalle: (fecha: string) =>
-            `/caja/historial-cierres/${encodeURIComponent(fecha)}`,
-
-        documento: (fecha: string) =>
-            `/caja/historial-cierres/${encodeURIComponent(fecha)}/documento`,
-
-        imprimir: (fecha: string) =>
-            `/caja/cierres/imprimir/${encodeURIComponent(fecha)}`,
-
-        cargar: (fecha: string) =>
-            `/caja/cierres/documento/${encodeURIComponent(fecha)}`,
-
+        detalle: (fecha: string) => `/caja/historial-cierres/${encodeURIComponent(fecha)}`,
+        documento: (fecha: string) => `/caja/historial-cierres/${encodeURIComponent(fecha)}/documento`,
+        imprimir: (fecha: string) => `/caja/cierres/imprimir/${encodeURIComponent(fecha)}`,
+        cargar: (fecha: string) => `/caja/cierres/documento/${encodeURIComponent(fecha)}`,
         urlFirmada: '/documentos/url-firmada',
     };
 
@@ -48,9 +39,7 @@ export const CajaHistorialCierresService = () => {
     const listar = async (): Promise<CajaHistorialCierresListado> => {
         const respuesta = await $api2.get<CajaHistorialCierresRespuesta<CajaHistorialCierresListado>>(
             rutas.listado,
-            {
-                headers: cajaService.headersSesionCaja(),
-            },
+            { headers: cajaService.headersSesionCaja() },
         );
 
         if (!respuesta.data.success || !respuesta.data.data) {
@@ -69,9 +58,7 @@ export const CajaHistorialCierresService = () => {
 
         const respuesta = await $api2.get<CajaHistorialCierresRespuesta<CajaHistorialCierreDetalle>>(
             rutas.detalle(fecha),
-            {
-                headers: cajaService.headersSesionCaja(),
-            },
+            { headers: cajaService.headersSesionCaja() },
         );
 
         if (!respuesta.data.success || !respuesta.data.data) {
@@ -159,9 +146,7 @@ export const CajaHistorialCierresService = () => {
 
         const documento = await $api2.get<CajaHistorialCierresRespuesta<CajaHistorialCierreDocumento>>(
             rutas.documento(fecha),
-            {
-                headers: cajaService.headersSesionCaja(),
-            },
+            { headers: cajaService.headersSesionCaja() },
         );
 
         const path = documento.data.data?.path;
@@ -173,9 +158,7 @@ export const CajaHistorialCierresService = () => {
         const respuesta = await $api2.post<CajaHistorialCierresRespuesta<CajaHistorialCierreUrlFirmada>>(
             rutas.urlFirmada,
             { path },
-            {
-                headers: cajaService.headersSesionCaja(),
-            },
+            { headers: cajaService.headersSesionCaja() },
         );
 
         const url = respuesta.data.data?.url;
@@ -192,6 +175,48 @@ export const CajaHistorialCierresService = () => {
 
         try {
             const url = await obtenerUrlDocumento(fecha);
+            ventana.location.replace(url);
+        } catch (error) {
+            ventana.close();
+            throw error;
+        }
+    };
+
+    // ==========================================
+    // URL FIRMADA DEL COMPROBANTE DE EGRESO
+    // ==========================================
+
+    const obtenerUrlComprobanteEgreso = async (path: string): Promise<string> => {
+        const archivo = String(path ?? '').trim();
+
+        if (!archivo || !archivo.toLowerCase().endsWith('.pdf')) {
+            throw new Error('El egreso no tiene un comprobante PDF válido.');
+        }
+
+        const respuesta = await $api2.post<CajaHistorialCierresRespuesta<CajaHistorialCierreUrlFirmada>>(
+            rutas.urlFirmada,
+            { path: archivo },
+            { headers: cajaService.headersSesionCaja() },
+        );
+
+        const url = respuesta.data.data?.url;
+
+        if (!respuesta.data.success || !url) {
+            throw new Error('No se pudo obtener la URL del comprobante del egreso.');
+        }
+
+        return url;
+    };
+
+    // ==========================================
+    // VISUALIZAR COMPROBANTE DE EGRESO
+    // ==========================================
+
+    const verComprobanteEgreso = async (path: string) => {
+        const ventana = abrirVentana();
+
+        try {
+            const url = await obtenerUrlComprobanteEgreso(path);
             ventana.location.replace(url);
         } catch (error) {
             ventana.close();
@@ -264,6 +289,8 @@ export const CajaHistorialCierresService = () => {
         imprimir,
         obtenerUrlDocumento,
         verDocumento,
+        obtenerUrlComprobanteEgreso,
+        verComprobanteEgreso,
         cargarDocumento,
         obtenerMensajeError,
     };

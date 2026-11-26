@@ -5,6 +5,29 @@ import DocumentoEscaner from '~/components/documentos/DocumentoEscaner.vue';
 import { CajaHistorialCierresService } from '~/services/caja/caja-historial-cierres.service';
 import type { CajaHistorialCierre, CajaHistorialCierreDetalle } from '@apptypes/response/caja/caja-historial-cierres.types';
 
+interface ComprobanteEgreso {
+  tipo: string;
+  referencia: string | null;
+  referencia_completa?: string | null;
+  usuario: string | null;
+  fecha_cierre: string;
+  fecha_deposito: string;
+  monto: string | number;
+  total_registrado?: string | number;
+  observacion?: string | null;
+  created_at?: string | null;
+  comprobante?: {
+    disponible: boolean;
+    tipo?: string | null;
+    path?: string | null;
+    historial?: string | null;
+  } | null;
+}
+
+type DetalleCierre = Omit<CajaHistorialCierreDetalle, 'egresos'> & {
+  egresos?: ComprobanteEgreso[];
+};
+
 const props = defineProps<{
   modelValue: boolean;
   cierre: CajaHistorialCierre | null;
@@ -18,12 +41,13 @@ const emit = defineEmits<{
 const servicio = CajaHistorialCierresService();
 const { smAndDown } = useDisplay();
 
-const detalle = ref<CajaHistorialCierreDetalle | null>(null);
+const detalle = ref<DetalleCierre | null>(null);
 
 const cargando = ref(false);
 const guardando = ref(false);
 const imprimiendo = ref(false);
 const viendoDocumento = ref(false);
+const viendoEgreso = ref('');
 
 const mensajeError = ref('');
 const mensajeExito = ref('');
@@ -51,13 +75,27 @@ const abierto = computed({
   },
 });
 
-const ocupado = computed(() => cargando.value || guardando.value || imprimiendo.value || viendoDocumento.value);
+const ocupado = computed(() => cargando.value || guardando.value || imprimiendo.value || viendoDocumento.value || !!viendoEgreso.value);
 
 const anchoDrawer = computed(() => smAndDown.value ? '100vw' : '560px');
+
+const comprobantesEgresos = computed(() => {
+  const registros = detalle.value?.egresos;
+
+  if (!Array.isArray(registros)) return [];
+
+  return registros.filter(egreso => egreso.comprobante?.disponible === true);
+});
 
 // ==========================================
 // FORMATOS
 // ==========================================
+
+// La API debe devolver la clave de Spaces dentro del comprobante.
+const obtenerPathEgreso = (egreso: ComprobanteEgreso): string => {
+  const path = egreso.comprobante?.path || egreso.comprobante?.historial;
+  return typeof path === 'string' ? path.trim() : '';
+};
 
 const formatoMonto = (valor: string | number | undefined) => {
   return Number(valor || 0).toLocaleString('es-HN', {
@@ -150,7 +188,7 @@ const cargarDetalle = async () => {
       throw new Error('Los detalles recibidos no corresponden al cierre solicitado.');
     }
 
-    detalle.value = respuesta;
+    detalle.value = respuesta as DetalleCierre;
 
   } catch (error) {
     const mensaje = await servicio.obtenerMensajeError(error);
@@ -205,6 +243,38 @@ const verDocumento = async () => {
     mensajeError.value = await servicio.obtenerMensajeError(error);
   } finally {
     viendoDocumento.value = false;
+  }
+};
+
+// ==========================================
+// VER COMPROBANTE DE EGRESO
+// ==========================================
+
+const verComprobanteEgreso = async (egreso: ComprobanteEgreso) => {
+  if (ocupado.value || !egreso.comprobante?.disponible) return;
+
+  const path = obtenerPathEgreso(egreso);
+  if (!path) {
+    mensajeError.value = 'El backend indica que existe un comprobante, pero no devuelve su ruta de almacenamiento.';
+    return;
+  }
+  const numeroConsulta = consultaActual;
+
+  viendoEgreso.value = path;
+  mensajeError.value = '';
+
+  try {
+    await servicio.verComprobanteEgreso(path);
+  } catch (error) {
+    const mensaje = await servicio.obtenerMensajeError(error);
+
+    if (componenteActivo && numeroConsulta === consultaActual) {
+      mensajeError.value = mensaje;
+    }
+  } finally {
+    if (viendoEgreso.value === path) {
+      viendoEgreso.value = '';
+    }
   }
 };
 
@@ -339,7 +409,7 @@ onBeforeUnmount(() => {
 
 <template>
 
-  <!-- PANEL LATERAL INDEPENDIENTE DEL LAYOUT -->
+  <!-- PANEL LATERAL -->
 
   <v-dialog
       v-model="abierto"
@@ -362,14 +432,12 @@ onBeforeUnmount(() => {
         </v-avatar>
 
         <div class="flex-grow-1">
-
           <h3>Detalles del cierre</h3>
 
           <div class="text-caption text-medium-emphasis">
             {{ props.cierre?.caja.codigo }}
             · {{ formatoFecha(props.cierre?.fecha) }}
           </div>
-
         </div>
 
         <v-btn
@@ -412,9 +480,7 @@ onBeforeUnmount(() => {
         </v-alert>
 
         <template v-if="cargando && !detalle">
-
           <v-skeleton-loader type="article, article, list-item-three-line" />
-
         </template>
 
         <template v-else-if="detalle">
@@ -510,6 +576,65 @@ onBeforeUnmount(() => {
 
           </section>
 
+          <!-- COMPROBANTES DE EGRESOS -->
+
+          <section class="seccion">
+
+            <h4>
+
+              <v-icon icon="mdi-file-document-multiple-outline" size="18" />
+
+              Comprobantes de egresos
+
+              <v-chip size="x-small" color="primary" variant="tonal">
+                {{ comprobantesEgresos.length }}
+              </v-chip>
+
+            </h4>
+
+            <div v-if="!Array.isArray(detalle.egresos)" class="egresos-vacio">
+
+              <v-icon icon="mdi-information-outline" size="30" color="grey" />
+
+              <span>
+                La consulta no incluye información de comprobantes.
+              </span>
+
+            </div>
+
+            <div v-else-if="!comprobantesEgresos.length" class="egresos-vacio">
+
+              <v-icon icon="mdi-file-document-outline" size="30" color="grey" />
+
+              <span>
+                No hay comprobantes de egresos registrados para este cierre.
+              </span>
+
+            </div>
+
+            <div v-else class="lista-egresos">
+
+              <article v-for="(egreso, indice) in comprobantesEgresos" :key="`${egreso.tipo}-${egreso.referencia}-${indice}`" class="egreso-card">
+                <v-icon icon="mdi-file-pdf-box" color="error" size="24" class="egreso-icono" />
+                <div class="egreso-titulo">
+                  <strong>{{ egreso.tipo === 'DEPOSITO_HISTORICO' ? 'Depósito bancario' : 'Egreso de caja' }}</strong>
+                  <div class="egreso-meta">Ref. {{ egreso.referencia || 'Sin referencia' }} · {{ formatoFecha(egreso.fecha_deposito) }}</div>
+                  <div class="egreso-meta">{{ egreso.usuario || 'Usuario no disponible' }}<template v-if="egreso.created_at"> · {{ formatoFechaHora(egreso.created_at) }}</template></div>
+                  <div v-if="egreso.observacion" class="egreso-observacion">{{ egreso.observacion }}</div>
+                </div>
+                <div class="egreso-acciones">
+                  <strong class="egreso-monto">{{ formatoMonto(egreso.monto) }}</strong>
+                  <v-btn icon="mdi-printer-outline" size="small" density="comfortable" color="primary" variant="tonal"
+                         title="Ver / Imprimir comprobante" aria-label="Ver / Imprimir comprobante"
+                         :loading="!!viendoEgreso && viendoEgreso === obtenerPathEgreso(egreso)" :disabled="ocupado"
+                         @click="verComprobanteEgreso(egreso)" />
+                </div>
+              </article>
+
+            </div>
+
+          </section>
+
           <!-- RESUMEN FINANCIERO -->
 
           <section class="seccion">
@@ -565,12 +690,7 @@ onBeforeUnmount(() => {
 
             </v-list>
 
-            <v-alert
-                :color="colorDescuadre"
-                variant="tonal"
-                density="compact"
-                class="mt-2"
-            >
+            <v-alert :color="colorDescuadre" variant="tonal" density="compact" class="mt-2">
 
               <div class="d-flex justify-space-between align-center ga-2">
                 <strong>{{ estadoDescuadre }}</strong>
@@ -711,12 +831,7 @@ onBeforeUnmount(() => {
 
             <template v-if="detalle.tiene_documento">
 
-              <v-alert
-                  type="success"
-                  variant="tonal"
-                  density="compact"
-                  class="mb-3"
-              >
+              <v-alert type="success" variant="tonal" density="compact" class="mb-3">
                 El documento firmado ya está registrado.
               </v-alert>
 
@@ -736,12 +851,7 @@ onBeforeUnmount(() => {
 
             <template v-else>
 
-              <v-alert
-                  type="warning"
-                  variant="tonal"
-                  density="compact"
-                  class="mb-3"
-              >
+              <v-alert type="warning" variant="tonal" density="compact" class="mb-3">
                 Este cierre todavía no tiene un documento firmado.
               </v-alert>
 
@@ -840,12 +950,7 @@ onBeforeUnmount(() => {
             No se pudieron obtener los detalles del cierre.
           </div>
 
-          <v-btn
-              variant="tonal"
-              color="primary"
-              class="mt-3"
-              @click="cargarDetalle"
-          >
+          <v-btn variant="tonal" color="primary" class="mt-3" @click="cargarDetalle">
             Volver a intentar
           </v-btn>
 
@@ -859,11 +964,7 @@ onBeforeUnmount(() => {
 
       <footer class="drawer-footer">
 
-        <v-btn
-            variant="outlined"
-            :disabled="guardando"
-            @click="abierto = false"
-        >
+        <v-btn variant="outlined" :disabled="guardando" @click="abierto = false">
           Cerrar
         </v-btn>
 
@@ -896,11 +997,7 @@ onBeforeUnmount(() => {
 
   <!-- CONFIRMAR CARGA -->
 
-  <v-dialog
-      v-model="confirmacionAbierta"
-      max-width="440"
-      :persistent="guardando"
-  >
+  <v-dialog v-model="confirmacionAbierta" max-width="440" :persistent="guardando">
 
     <v-card rounded="lg">
 
@@ -917,12 +1014,7 @@ onBeforeUnmount(() => {
         ¿Deseas registrar este documento como el cierre firmado del día
         <strong>{{ formatoFecha(detalle?.fecha) }}</strong>?
 
-        <v-alert
-            type="info"
-            variant="tonal"
-            density="compact"
-            class="mt-3"
-        >
+        <v-alert type="info" variant="tonal" density="compact" class="mt-3">
           Verifica que el documento corresponda a la fecha seleccionada
           y contenga las firmas correspondientes.
         </v-alert>
@@ -933,20 +1025,11 @@ onBeforeUnmount(() => {
 
         <v-spacer />
 
-        <v-btn
-            variant="text"
-            :disabled="guardando"
-            @click="confirmacionAbierta = false"
-        >
+        <v-btn variant="text" :disabled="guardando" @click="confirmacionAbierta = false">
           Cancelar
         </v-btn>
 
-        <v-btn
-            color="success"
-            variant="flat"
-            :loading="guardando"
-            @click="guardarDocumento"
-        >
+        <v-btn color="success" variant="flat" :loading="guardando" @click="guardarDocumento">
           Confirmar carga
         </v-btn>
 
@@ -1103,6 +1186,44 @@ onBeforeUnmount(() => {
 }
 
 /* ==========================================
+   COMPROBANTES DE EGRESOS
+   ========================================== */
+
+.lista-egresos {
+  display: flex;
+  flex-direction: column;
+}
+
+.egreso-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.egreso-card:last-child { border-bottom: 0; padding-bottom: 2px; }
+.egreso-icono { flex-shrink: 0; margin-top: 2px; }
+.egreso-titulo { flex: 1; min-width: 0; }
+.egreso-titulo strong { display: block; font-size: 13px; overflow-wrap: anywhere; }
+.egreso-meta { font-size: 11px; line-height: 1.4; opacity: .75; overflow-wrap: anywhere; }
+.egreso-observacion { font-size: 11px; line-height: 1.4; margin-top: 3px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.egreso-acciones { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+.egreso-monto { color: rgb(var(--v-theme-error)); font-size: 14px; white-space: nowrap; }
+
+.egresos-vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 16px 10px;
+  font-size: 12px;
+  opacity: .75;
+}
+
+/* ==========================================
    COMENTARIOS
    ========================================== */
 
@@ -1233,6 +1354,10 @@ onBeforeUnmount(() => {
 
   .monto-card strong {
     font-size: 16px;
+  }
+
+  .egreso-monto {
+    font-size: 13px;
   }
 
   .vista-pdf {
