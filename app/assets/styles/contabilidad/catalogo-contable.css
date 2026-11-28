@@ -1,0 +1,749 @@
+/* ==========================================
+   CATALOGO CONTABLE - TILK ERP
+========================================== */
+
+.ct-page {
+    --ct-primary: #154e82;
+    --ct-primary-light: #e8f0fa;
+    --ct-background: #f3f6f9;
+    --ct-border: #e1e7ee;
+    --ct-text: #243143;
+    --ct-muted: #748196;
+    --ct-indent: 15px;
+
+    width: 100%;
+    max-width: 1600px;
+    min-width: 0;
+    margin: 0 auto;
+    padding: 24px;
+    color: var(--ct-text);
+    container-type: inline-size;
+}
+
+/* ==========================================
+   ENCABEZADO
+========================================== */
+
+.ct-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.ct-page-heading {
+    min-width: 0;
+}
+
+.ct-page-kicker {
+    color: var(--ct-primary);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    margin: 0 0 5px;
+}
+
+.ct-page-title {
+    font-size: 25px;
+    font-weight: 700;
+    line-height: 1.3;
+    margin: 0;
+    color: var(--ct-text);
+}
+
+.ct-page-subtitle {
+    font-size: 12px;
+    color: var(--ct-muted);
+    margin: 5px 0 0;
+}
+
+.ct-page-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.ct-page-actions .v-btn {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+/* ==========================================
+   BARRA DE BUSQUEDA
+========================================== */
+
+.ct-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    margin-bottom: 14px;
+    border: 1px solid var(--ct-border);
+    border-radius: 10px;
+    background: #fff;
+}
+
+.ct-search {
+    flex: 1;
+    min-width: 0;
+    max-width: 580px;
+}
+
+.ct-search .v-field {
+    font-size: 13px;
+    border-radius: 7px;
+}
+
+.ct-search .v-field__input {
+    min-height: 38px;
+}
+
+.ct-toolbar-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--ct-muted);
+    white-space: nowrap;
+}
+
+/* ==========================================
+   CONTENEDOR PRINCIPAL
+========================================== */
+
+.ct-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
+    min-width: 0;
+}
+
+.ct-panel {
+    min-width: 0;
+    background: #fff;
+    border: 1px solid var(--ct-border);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.ct-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 64px;
+    gap: 10px;
+    padding: 12px 15px;
+    border-bottom: 1px solid var(--ct-border);
+}
+
+.ct-panel-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.ct-panel-heading h3 {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ct-text);
+    line-height: 1.4;
+    margin: 0;
+}
+
+.ct-panel-heading p {
+    font-size: 11px;
+    color: var(--ct-muted);
+    margin: 2px 0 0;
+}
+
+/* ==========================================
+   EXPLORADOR CONTABLE
+========================================== */
+
+.ct-tree-panel {
+    display: flex;
+    flex-direction: column;
+}
+
+.ct-tree-body {
+    min-height: 420px;
+    max-height: max(420px, calc(100dvh - 300px));
+    padding: 7px;
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+    overscroll-behavior: contain;
+}
+
+.ct-node {
+    min-width: 0;
+}
+
+.ct-node-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 36px;
+    padding: 2px 6px 2px calc(3px + var(--ct-depth, 0) * var(--ct-indent));
+    border-radius: 5px;
+    margin: 1px 0;
+    transition: background-color 0.15s ease;
+}
+
+.ct-node-row:hover {
+    background: #f3f6fa;
+}
+
+.ct-node-selected,
+.ct-node-selected:hover {
+    background: var(--ct-primary-light) !important;
+    color: var(--ct-primary);
+}
+
+.ct-node-inactive {
+    opacity: 0.65;
+}
+
+.ct-node-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 27px;
+    min-width: 27px;
+    height: 32px;
+    color: #7c8b9e;
+    border: 0;
+    background: transparent;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.ct-node-toggle:hover {
+    background: rgba(21, 78, 130, 0.08);
+}
+
+.ct-node-toggle:disabled {
+    cursor: default;
+}
+
+.ct-node-toggle-space {
+    display: block;
+    width: 27px;
+    min-width: 27px;
+}
+
+.ct-node-content {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    gap: 9px;
+    padding: 5px 3px;
+    text-align: left;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+}
+
+.ct-node-content > .v-icon {
+    flex-shrink: 0;
+}
+
+.ct-node-text {
+    display: flex;
+    align-items: baseline;
+    flex: 1;
+    min-width: 0;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+.ct-node-code {
+    color: #60748b;
+    font-size: 11px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.ct-node-name {
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.ct-node-root .ct-node-name {
+    font-weight: 700;
+}
+
+.ct-node-root .ct-node-code {
+    color: var(--ct-primary);
+}
+
+.ct-node-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: #edf1f6;
+    color: #738297;
+    font-size: 10px;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.ct-icon-folder {
+    color: #3977ac !important;
+}
+
+.ct-icon-document {
+    color: #788b9f !important;
+}
+
+.ct-node-loading,
+.ct-node-error {
+    padding: 8px 8px 8px calc(30px + var(--ct-depth, 0) * var(--ct-indent));
+    font-size: 11px;
+    color: var(--ct-muted);
+    overflow-wrap: anywhere;
+}
+
+.ct-node-error {
+    color: #b91c1c;
+}
+
+.ct-node-error span {
+    display: block;
+}
+
+.ct-tree-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    padding: 10px 15px;
+    border-top: 1px solid var(--ct-border);
+    font-size: 10px;
+    color: var(--ct-muted);
+}
+
+.ct-tree-footer span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+/* ==========================================
+   RESULTADOS DE BUSQUEDA
+========================================== */
+
+.ct-search-result {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    padding: 10px;
+    border: 0;
+    border-bottom: 1px solid #edf0f4;
+    border-radius: 5px;
+    background: transparent;
+    text-align: left;
+    color: var(--ct-text);
+    cursor: pointer;
+}
+
+.ct-search-result:hover {
+    background: #f3f6fa;
+}
+
+.ct-search-result > .v-icon {
+    flex-shrink: 0;
+}
+
+.ct-search-result-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1;
+    min-width: 0;
+}
+
+.ct-search-result-text strong {
+    font-size: 12px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.ct-search-result-text small {
+    color: var(--ct-muted);
+    font-size: 10px;
+}
+
+/* ==========================================
+   DETALLE DE CUENTA
+========================================== */
+
+.ct-detail-body {
+    padding: 18px;
+}
+
+.ct-detail-identity {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.ct-detail-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 55px;
+    height: 55px;
+    flex-shrink: 0;
+    border-radius: 11px;
+    background: var(--ct-primary-light);
+    color: var(--ct-primary);
+}
+
+.ct-detail-identity-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.ct-detail-code {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ct-primary);
+    overflow-wrap: anywhere;
+}
+
+.ct-detail-identity h2 {
+    margin: 3px 0 7px;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.ct-detail-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.ct-detail-properties {
+    border-top: 1px solid var(--ct-border);
+}
+
+.ct-property {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    min-height: 37px;
+    padding: 8px 0;
+    border-bottom: 1px solid #edf0f4;
+    font-size: 12px;
+}
+
+.ct-property span {
+    color: var(--ct-muted);
+}
+
+.ct-property strong {
+    text-align: right;
+    font-weight: 600;
+    color: var(--ct-text);
+    overflow-wrap: anywhere;
+}
+
+.ct-detail-description {
+    margin-top: 20px;
+}
+
+.ct-detail-description h4 {
+    font-size: 12px;
+    font-weight: 700;
+    margin: 0 0 7px;
+}
+
+.ct-detail-description p {
+    color: var(--ct-muted);
+    font-size: 12px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    margin: 0;
+}
+
+.ct-detail-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    margin-top: 20px;
+    border: 1px solid #dce8f5;
+    border-radius: 7px;
+    background: #f0f6fc;
+    color: var(--ct-primary);
+}
+
+.ct-detail-notice > .v-icon {
+    flex-shrink: 0;
+}
+
+.ct-detail-notice strong {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ct-detail-notice p {
+    margin: 4px 0 0;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+/* ==========================================
+   ESTADOS VACIOS
+========================================== */
+
+.ct-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 220px;
+    gap: 10px;
+    padding: 25px;
+    text-align: center;
+}
+
+.ct-empty-state h4 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ct-text);
+}
+
+.ct-empty-state p {
+    max-width: 280px;
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.65;
+    color: var(--ct-muted);
+}
+
+.ct-detail-empty {
+    min-height: 420px;
+}
+
+.ct-empty-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 76px;
+    height: 76px;
+    margin-bottom: 8px;
+    border-radius: 18px;
+    background: var(--ct-primary-light);
+    color: var(--ct-primary);
+}
+
+/* ==========================================
+   NAVEGACION RESPONSIVE
+========================================== */
+
+.ct-mobile-tabs {
+    display: none;
+    margin-bottom: 12px;
+    background: #fff;
+    border: 1px solid var(--ct-border);
+    border-radius: 8px;
+}
+
+.ct-mobile-tabs .v-tab {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.ct-page button:focus-visible {
+    outline: 2px solid var(--ct-primary);
+    outline-offset: -2px;
+}
+
+/* ==========================================
+   TABLETS Y VENTANAS ESTRECHAS
+========================================== */
+
+@container (max-width: 850px) {
+
+    .ct-workspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ct-mobile-tabs {
+        display: block;
+    }
+
+    .ct-workspace[data-panel="arbol"] .ct-detail-panel {
+        display: none;
+    }
+
+    .ct-workspace[data-panel="detalle"] .ct-tree-panel {
+        display: none;
+    }
+
+    .ct-tree-body {
+        max-height: none;
+        min-height: 320px;
+    }
+
+    .ct-detail-empty {
+        min-height: 320px;
+    }
+
+}
+
+/* ==========================================
+   CELULARES
+========================================== */
+
+@media (max-width: 600px) {
+
+    .ct-page {
+        padding: 12px;
+        --ct-indent: 8px;
+    }
+
+    .ct-page-header {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+
+    .ct-page-title {
+        font-size: 21px;
+    }
+
+    .ct-page-subtitle {
+        font-size: 11px;
+    }
+
+    .ct-page-actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+
+    .ct-toolbar {
+        padding: 9px;
+        margin-bottom: 10px;
+    }
+
+    .ct-toolbar-info {
+        display: none;
+    }
+
+    .ct-search {
+        max-width: none;
+    }
+
+    .ct-panel-header {
+        padding: 10px 12px;
+        min-height: 57px;
+    }
+
+    .ct-panel-heading h3 {
+        font-size: 12px;
+    }
+
+    .ct-tree-body {
+        padding: 5px;
+    }
+
+    .ct-node-row {
+        min-height: 46px;
+        padding-right: 4px;
+    }
+
+    .ct-node-toggle,
+    .ct-node-toggle-space {
+        width: 32px;
+        min-width: 32px;
+    }
+
+    .ct-node-toggle {
+        height: 44px;
+    }
+
+    .ct-node-content {
+        min-height: 44px;
+        gap: 6px;
+    }
+
+    .ct-node-text {
+        flex-direction: column;
+        gap: 1px;
+    }
+
+    .ct-node-code {
+        font-size: 10px;
+    }
+
+    .ct-node-name {
+        font-size: 12px;
+    }
+
+    .ct-node-count {
+        font-size: 9px;
+        min-width: 17px;
+    }
+
+    .ct-detail-body {
+        padding: 14px;
+    }
+
+    .ct-detail-identity h2 {
+        font-size: 16px;
+    }
+
+    .ct-detail-icon {
+        width: 46px;
+        height: 46px;
+    }
+
+    .ct-property {
+        font-size: 11px;
+    }
+
+    .ct-detail-notice {
+        padding: 10px;
+    }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .ct-node-row {
+        transition: none;
+    }
+
+}

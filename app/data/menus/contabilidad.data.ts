@@ -1,6 +1,21 @@
 import type { MenuModulo } from './menu.types'
 
 export const contabilidadMenu: MenuModulo[] = [
+    {
+        key: 'recibos_pago',
+        title: 'Recibos de Pagos',
+        description: 'Revisión de solicitudes de Caja Chica',
+        icon: 'mdi-receipt-text-check-outline',
+        disabled: false,
+        options: [{
+            key: 'recibos_pago_bandeja',
+            title: 'Recibos de Pagos',
+            icon: 'mdi-receipt-text-check-outline',
+            path: '/apps/contabilidad/recibos-pago',
+            newTab: true,
+        }],
+    },
+
 
     // ==========================================
     // AJUSTES DE CUENTAS
@@ -198,18 +213,34 @@ export const contabilidadMenu: MenuModulo[] = [
     },
 
     // ==========================================
-    // CAJAS GENERALES
+    // GESTIÓN DE SUCURSALES
     // ==========================================
 
     {
-        key: 'cajas_generales',
-        title: 'Cajas Generales',
-        description: 'Consulta y gestión de caja generales',
-        icon: 'mdi-cash-register',
+        key: 'gestion_sucursales',
+        title: 'Gestión de Sucursales',
+        description: 'Acceso a sucursales y consulta de cajas',
+        icon: 'mdi-office-building-outline',
         disabled: false,
 
         options: [
-
+            {
+                key: 'sucursales',
+                title: 'Sucursales',
+                description: 'Abrir la gestión en Tilk',
+                icon: 'mdi-office-building-outline',
+                path: '/apps/tilk/sucursales',
+                appKey: 'tilk',
+                newTab: true,
+            },
+            {
+                key: 'cajas_chicas',
+                title: 'Cajas Chicas',
+                icon: 'mdi-wallet-outline',
+                path: '/apps/contabilidad/cajas-chicas',
+                appKey: 'contabilidad',
+                newTab: true,
+            },
             {
                 key: 'cajas_hoy',
                 title: 'Ver Cajas Hoy',
@@ -225,48 +256,6 @@ export const contabilidadMenu: MenuModulo[] = [
                 tabTitle: 'Cajas Generales',
                 icon: 'mdi-cash-register',
                 path: '/apps/contabilidad/cajas-generales',
-                newTab: true,
-            },
-
-        ],
-    },
-
-    // ==========================================
-    // CAJAS CHICAS
-    // ==========================================
-
-    {
-        key: 'cajas_chicas',
-        title: 'Cajas Chicas',
-        description: 'Administración y control de caja chica',
-        icon: 'mdi-wallet-outline',
-        disabled: false,
-
-        options: [
-
-            {
-                key: 'listado_cajas_chicas',
-                title: 'Cajas Chicas',
-                icon: 'mdi-wallet-outline',
-                path: '/apps/contabilidad/caja-chicas',
-                newTab: true,
-            },
-
-            {
-                key: 'asignaciones',
-                title: 'Asignaciones',
-                tabTitle: 'Asignaciones de Caja Chica',
-                icon: 'mdi-account-cash-outline',
-                path: '/apps/contabilidad/caja-chicas/asignaciones',
-                newTab: true,
-            },
-
-            {
-                key: 'busqueda_facturas',
-                title: 'Búsqueda Profunda de una Factura',
-                tabTitle: 'Búsqueda Profunda de Facturas',
-                icon: 'mdi-file-search-outline',
-                path: '/apps/contabilidad/caja-chicas/facturas/busqueda',
                 newTab: true,
             },
 
@@ -304,5 +293,31 @@ export const contabilidadMenu: MenuModulo[] = [
 
         ],
     },
+    // ==========================================
+// CONTABILIDAD GENERAL
+// ==========================================
+
+    {
+        key: 'contabilidad_general',
+        title: 'Contabilidad General',
+        description: 'Administración y gestión del sistema contable',
+        icon: 'mdi-book-open-page-variant-outline',
+        disabled: false,
+
+        options: [
+            {
+                key: 'espacio_contabilidad_general',
+                title: 'Abrir Contabilidad General',
+                description: 'Acceder al espacio de trabajo contable',
+                tabTitle: 'Contabilidad General',
+                icon: 'mdi-book-open-page-variant-outline',
+                path: '/apps/contabilidad/general',
+                newBrowserTab: true,
+                disabled: false,
+            },
+        ],
+    },
 
 ]
+
+

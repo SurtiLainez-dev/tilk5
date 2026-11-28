@@ -27,7 +27,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
         return
     }
 
-    if (path === '/' || path === '/login') {
+    if (path === '/' || path === '/login' || to.name === 'aprobar-recibo') {
         return
     }
 
@@ -171,3 +171,5 @@ export default defineNuxtRouteMiddleware(async (to) => {
         return navigateTo('/', { replace: true })
     }
 })
+
+

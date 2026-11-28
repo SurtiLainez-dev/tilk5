@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CajaChicaTk2 from '~/components/caja/sesion/CajaChicaTk2.vue'
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import CajaPostearPago from '@app/components/caja/sesion/CajaPostearPago.vue'
 import CajaInicio from '@app/components/caja/sesion/CajaInicio.vue'
@@ -361,6 +362,8 @@ onUnmounted(() => {
             v-else-if="seccionActual === 'historial_cierres'"
             :slug="slug"
         />
+
+        <CajaChicaTk2 v-else-if="seccionActual === 'caja-chica'" :slug="slug" />
 
         <!-- MÓDULOS PENDIENTES DE IMPLEMENTACIÓN -->
         <div
@@ -1378,3 +1381,4 @@ onUnmounted(() => {
   }
 }
 </style>
+

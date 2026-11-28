@@ -267,7 +267,8 @@ export default defineNuxtPlugin(async (nuxtApp) => {
                     try {
                         if (
                             path !== '/' &&
-                            path !== '/login'
+                            path !== '/login' &&
+                            !/^\/(?:surtilainez\/)?aprobar-recibo\/?$/.test(path)
                         ) {
                             await nuxtApp.runWithContext(
                                 () => navigateTo('/', {
@@ -318,7 +319,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
                         handlingForbidden = true
 
                         try {
-                            if (path !== '/inicio') {
+                            if (path !== '/inicio' && !/^\/(?:surtilainez\/)?aprobar-recibo\/?$/.test(path)) {
                                 await nuxtApp.runWithContext(
                                     () => navigateTo('/inicio', {
                                         replace: true
@@ -370,3 +371,5 @@ export default defineNuxtPlugin(async (nuxtApp) => {
         }
     }
 })
+
+
