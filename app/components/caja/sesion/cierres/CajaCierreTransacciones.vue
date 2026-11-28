@@ -148,7 +148,9 @@ const documentos: Record<number, string> = {
 }
 
 const descripcion = (movimiento: MovimientoCierre): string => {
-  return documentos[Number(movimiento.tipo_documento)] || movimiento.descripcion_tipo || 'Movimiento de caja'
+  const documento = Number(movimiento.tipo_documento)
+  if (documento === 6 && movimiento.descripcion_tipo) return movimiento.descripcion_tipo
+  return documentos[documento] || movimiento.descripcion_tipo || 'Movimiento de caja'
 }
 
 const efectoMovimiento = (movimiento: MovimientoCierre): string => {

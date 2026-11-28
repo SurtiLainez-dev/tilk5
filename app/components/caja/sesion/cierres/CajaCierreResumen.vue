@@ -8,7 +8,7 @@
         </div>
 
         <strong>{{ monedaCierre(totales.efectivo) }}</strong>
-        <small>Efectivo que debe declarar</small>
+        <small>{{ monedaCierre(totales.ingreso) }} en efectivo − {{ monedaCierre(totales.egreso) }} en egresos</small>
       </div>
 
       <div class="resumen-card">
@@ -28,7 +28,7 @@
         </div>
 
         <strong class="texto-ingreso">{{ monedaCierre(totales.ingreso) }}</strong>
-        <small>Ingresos que afectan el efectivo</small>
+        <small>Incluye devoluciones de Caja Chica</small>
       </div>
 
       <div class="resumen-card">
