@@ -257,7 +257,36 @@
               </template>
             </v-text-field>
 
+            <v-autocomplete
+                v-if="buzonesHabilitados !== false"
+                v-model="form.email"
+                :items="opcionesBuzones"
+                label="Correo electrónico"
+                placeholder="Buscar un buzón de Cloudron"
+                prepend-inner-icon="mdi-email-outline"
+                variant="outlined"
+                density="comfortable"
+                :loading="cargandoBuzones"
+                :disabled="guardando || cargandoBuzones || !!errorBuzones"
+                :rules="[requerido]"
+                no-data-text="No hay buzones disponibles"
+            />
+            <v-alert v-if="errorBuzones" type="error" variant="tonal" class="mb-4">
+              {{ errorBuzones }}
+              <v-btn variant="text" @click="cargarBuzones">Reintentar</v-btn>
+            </v-alert>
+            <v-alert v-if="buzonSeleccionado?.en_uso" type="warning" variant="tonal" class="mb-4">
+              Tilk desactivará a {{ buzonSeleccionado.usuarios_activos.map(u => u.usuario).join(', ') }}
+              y revocará sus sesiones. El acceso al correo se gestiona en Cloudron.
+              <v-checkbox
+                  v-model="confirmaReasignacion"
+                  label="Confirmo la reasignación de este correo en Tilk"
+                  :disabled="guardando"
+                  hide-details
+              />
+            </v-alert>
             <v-text-field
+                v-if="buzonesHabilitados === false"
                 v-model.trim="form.email"
                 label="Correo electrónico"
                 placeholder="correo@empresa.com"
@@ -272,6 +301,7 @@
             />
 
             <v-text-field
+                v-if="buzonesHabilitados === false"
                 v-model.trim="form.email_confirmacion"
                 label="Confirmar correo electrónico"
                 placeholder="Repetir correo electrónico"
@@ -297,12 +327,10 @@
               />
 
               <div>
-                <strong>Contraseña automática</strong>
+                <strong>Configuración de contraseña</strong>
 
-                <p>
-                  El servidor generará una contraseña segura
-                  de 10 caracteres al crear la cuenta.
-                </p>
+                <p v-if="buzonesHabilitados === false">Tilk generará y enviará la contraseña por correo.</p>
+                <p v-else>El colaborador elegirá su contraseña mediante un enlace de un solo uso.</p>
               </div>
             </div>
           </div>
@@ -380,13 +408,35 @@
             variant="flat"
             prepend-icon="mdi-account-check-outline"
             :loading="guardando"
-            :disabled="!colaboradorSeleccionado"
+            :disabled="!colaboradorSeleccionado || (buzonesHabilitados !== false && (!buzonSeleccionado?.disponible || (buzonSeleccionado.en_uso && !confirmaReasignacion)))"
             size="large"
         >
           Crear usuario
         </v-btn>
       </div>
     </v-form>
+    <v-dialog :model-value="!!credenciales" persistent max-width="520">
+      <v-card v-if="credenciales" title="Usuario creado">
+        <v-card-text>
+          <p>{{ credenciales.usuario }} · {{ credenciales.email }}</p>
+          <p class="my-3">Comparte este enlace con el colaborador para que configure su contraseña. Caduca en 24 horas.</p>
+          <div ref="campoEnlacePassword">
+            <v-text-field
+              :model-value="enlacePassword"
+              label="Enlace para configurar la contraseña"
+              readonly
+              variant="outlined"
+              hide-details
+            />
+          </div>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn @click="copiarEnlacePassword">Copiar enlace</v-btn>
+          <v-btn color="primary" @click="cerrarCredenciales">Listo</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </section>
 </template>
 
@@ -395,7 +445,8 @@ import {
   computed,
   onMounted,
   reactive,
-  ref
+  ref,
+  watch
 } from 'vue'
 
 import { storeToRefs } from 'pinia'
@@ -409,6 +460,8 @@ import {
 } from '@/services/colaboradores/colaboradores.service'
 
 import { useTabsStore } from "@/store/tabs.store";
+import { useUiStore } from '~/store/ui'
+import { copiarTexto } from '~/utils/copiarTexto'
 
 const tabs = useTabsStore()
 // ==========================================
@@ -471,6 +524,72 @@ const form = reactive({
   email: '',
   email_confirmacion: ''
 })
+
+interface Buzon {
+  email: string
+  en_uso: boolean
+  disponible: boolean
+  usuarios_activos: { id: string; usuario: string }[]
+}
+
+interface CredencialesTemporales {
+  usuario: string
+  email: string
+  token: string
+}
+
+const { $api2 } = useNuxtApp()
+const rutaBuzones = 'usuarios/buzones'
+const buzonesHabilitados = ref<boolean | null>(null)
+const buzones = ref<Buzon[]>([])
+const cargandoBuzones = ref(false)
+const errorBuzones = ref('')
+const confirmaReasignacion = ref(false)
+const credenciales = ref<CredencialesTemporales | null>(null)
+const campoEnlacePassword = ref<HTMLElement | null>(null)
+const enlacePassword = computed(() => credenciales.value
+  ? new URL(`/surtilainez/herramientas/nueva-contrasena#${credenciales.value.token}`, window.location.origin).href
+  : '')
+
+async function copiarEnlacePassword() {
+  const campo = campoEnlacePassword.value?.querySelector('input')
+  if (campo && await copiarTexto(campo)) {
+    useUiStore().notify('Enlace copiado', 'success')
+  } else {
+    useUiStore().notify('Pulsa Ctrl+C para copiar el enlace seleccionado.', 'warning')
+  }
+}
+const opcionesBuzones = computed(() => buzones.value.map(buzon => ({
+  title: [buzon.email, buzon.en_uso ? 'En uso' : 'Libre en Tilk', !buzon.disponible && 'No asignable'].filter(Boolean).join(' · '),
+  value: buzon.email,
+  props: { disabled: !buzon.disponible }
+})))
+const buzonSeleccionado = computed(() => buzones.value.find(buzon => buzon.email === form.email))
+
+watch(() => form.email, () => { confirmaReasignacion.value = false })
+
+async function cargarBuzones() {
+  if (cargandoBuzones.value) return
+  cargandoBuzones.value = true
+  errorBuzones.value = ''
+  confirmaReasignacion.value = false
+  try {
+    const respuesta = await $api2.get<{ data: { habilitado: boolean; buzones: Buzon[] } }>(rutaBuzones, { timeout: 65000 })
+    buzonesHabilitados.value = respuesta.data.data.habilitado
+    buzones.value = respuesta.data.data.buzones
+  } catch (error: any) {
+    buzones.value = []
+    errorBuzones.value = error.response?.data?.message || 'No se pudo cargar la lista de buzones.'
+  } finally {
+    cargandoBuzones.value = false
+  }
+}
+
+function cerrarCredenciales() {
+  credenciales.value = null
+  limpiar()
+  tabs.closeTab(tabs.activeId)
+}
 
 // ==========================================
 // SUCURSALES
@@ -717,7 +836,7 @@ function limpiar() {
 // ==========================================
 
 async function guardar() {
-  if (guardando.value) {
+  if (guardando.value || credenciales.value) {
     return
   }
 
@@ -738,6 +857,25 @@ async function guardar() {
   guardando.value = true
 
   try {
+    if (buzonesHabilitados.value !== false) {
+      const buzon = buzonSeleccionado.value
+      if (!buzon?.disponible || (buzon.en_uso && !confirmaReasignacion.value)) {
+        mensaje.tipo = 'warning'
+        mensaje.texto = 'Selecciona un buzón asignable y confirma la reasignación si está en uso.'
+        return
+      }
+      const respuesta = await $api2.post<{ data: CredencialesTemporales }>(rutaBuzones, {
+        sucursal_id: Number(form.sucursal_id),
+        colaborador_id: Number(form.colaborador_id),
+        usuario: form.usuario,
+        email: buzon.email,
+        usuarios_activos: buzon.usuarios_activos.map(usuario => usuario.id)
+      }, { timeout: 75000 })
+      usuarioStore.clearUsuarios()
+      credenciales.value = respuesta.data.data
+      return
+    }
+
     const resultado = await usuarioStore.saveUsuario({
       sucursal_id: Number(form.sucursal_id),
       colaborador_id: Number(form.colaborador_id),
@@ -781,6 +919,10 @@ async function guardar() {
         'No fue posible crear el usuario.'
     )
 
+    if (error?.response?.status === 409 && buzonesHabilitados.value) {
+      form.email = ''
+      await cargarBuzones()
+    }
   } finally {
     guardando.value = false
   }
@@ -792,6 +934,7 @@ async function guardar() {
 
 onMounted(() => {
   cargarSucursales()
+  cargarBuzones()
 })
 </script>
 

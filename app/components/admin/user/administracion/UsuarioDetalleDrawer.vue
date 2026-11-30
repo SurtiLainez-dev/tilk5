@@ -127,6 +127,19 @@
               <button
                   class="action-card"
                   :disabled="!activo"
+                  @click="abrirVinculacionCloudron"
+              >
+                <v-icon icon="mdi-link-variant" color="primary" />
+                <div>
+                  <strong>Vincular cuenta de Cloudron</strong>
+                  <small>Verifica qué usuario de Cloudron es propietario del buzón.</small>
+                </div>
+                <v-icon icon="mdi-chevron-right" />
+              </button>
+
+              <button
+                  class="action-card"
+                  :disabled="!activo"
                   @click="confirmar('password')"
               >
                 <v-icon icon="mdi-lock-reset" color="warning" />
@@ -134,7 +147,7 @@
                 <div>
                   <strong>Restablecer contraseña</strong>
                   <small>
-                    Crear una nueva contraseña y enviarla por correo.
+                    Generar un enlace para que el colaborador elija su contraseña.
                   </small>
                 </div>
 
@@ -381,6 +394,36 @@
     </v-navigation-drawer>
 
     <!-- DIÁLOGO CAMBIAR CORREO -->
+    <v-dialog v-model="dialogCloudron" :persistent="cargandoCloudron" max-width="520">
+      <v-card title="Vincular cuenta de Cloudron">
+        <v-card-text>
+          <v-progress-linear v-if="cargandoCloudron" indeterminate color="primary" class="mb-4" />
+          <v-alert v-if="errorCloudron" type="error" variant="tonal" class="mb-4">{{ errorCloudron }}</v-alert>
+          <template v-if="vinculacionCloudron">
+            <p class="mb-2">Buzón {{ vinculacionCloudron.email }}</p>
+            <p class="mb-4">Propietario en Cloudron <strong>{{ vinculacionCloudron.cuenta.usuario }}</strong></p>
+            <v-alert v-if="vinculacionCloudron.vinculada" type="success" variant="tonal">
+              Cuenta vinculada. Usa Restablecer contraseña para generar el enlace.
+            </v-alert>
+            <p v-else>Confirma la cuenta que recibirá los cambios de contraseña desde Tilk.</p>
+            <v-alert v-if="!vinculacionCloudron.sincronizacion_habilitada" type="info" variant="tonal" class="mt-4">
+              La sincronización directa está deshabilitada en el backend.
+            </v-alert>
+          </template>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn :disabled="cargandoCloudron" @click="dialogCloudron = false">Cerrar</v-btn>
+          <v-btn
+              v-if="vinculacionCloudron && !vinculacionCloudron.vinculada"
+              color="primary"
+              :loading="cargandoCloudron"
+              @click="guardarVinculacionCloudron"
+          >Confirmar vinculación</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
     <v-dialog v-model="dialogEmail" max-width="460">
       <v-card rounded="xl">
         <v-card-title class="pt-5 px-5">
@@ -431,6 +474,22 @@
       </v-card>
     </v-dialog>
 
+    <v-dialog :model-value="!!enlacePassword" max-width="540" @update:model-value="!$event && (enlacePassword = '')">
+      <v-card title="Enlace de restablecimiento">
+        <v-card-text>
+          <p class="mb-4">Comparte el enlace con el colaborador por un canal seguro. Caduca en 24 horas.</p>
+          <div ref="campoEnlacePassword">
+            <v-text-field :model-value="enlacePassword" label="Enlace" readonly variant="outlined" hide-details />
+          </div>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn @click="copiarEnlacePassword">Copiar enlace</v-btn>
+          <v-btn color="primary" @click="enlacePassword = ''">Listo</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
     <!-- DIÁLOGO CONFIRMACIÓN -->
     <v-dialog v-model="dialogConfirmacion" max-width="480">
       <v-card rounded="xl">
@@ -469,6 +528,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useDisplay } from 'vuetify'
+import { copiarTexto } from '~/utils/copiarTexto'
 import {
   useUsuarioConfigService,
   type UsuarioConfig
@@ -499,6 +559,42 @@ const emit = defineEmits<{
 }>()
 
 const service = useUsuarioConfigService()
+const dialogCloudron = ref(false)
+const cargandoCloudron = ref(false)
+const errorCloudron = ref('')
+const vinculacionCloudron = ref<Awaited<ReturnType<typeof service.consultarVinculacionCloudron>> | null>(null)
+let usuarioVinculacionId: number | undefined
+
+async function abrirVinculacionCloudron() {
+  if (!props.usuario || cargandoCloudron.value) return
+  usuarioVinculacionId = props.usuario.id
+  vinculacionCloudron.value = null
+  errorCloudron.value = ''
+  dialogCloudron.value = true
+  cargandoCloudron.value = true
+  try {
+    vinculacionCloudron.value = await service.consultarVinculacionCloudron(usuarioVinculacionId)
+  } catch (error) {
+    errorCloudron.value = obtenerError(error)
+  } finally {
+    cargandoCloudron.value = false
+  }
+}
+
+async function guardarVinculacionCloudron() {
+  if (!usuarioVinculacionId || props.usuario?.id !== usuarioVinculacionId ||
+      !vinculacionCloudron.value || cargandoCloudron.value) return
+  errorCloudron.value = ''
+  cargandoCloudron.value = true
+  try {
+    vinculacionCloudron.value = await service.vincularCloudron(usuarioVinculacionId, vinculacionCloudron.value)
+  } catch (error) {
+    errorCloudron.value = obtenerError(error)
+  } finally {
+    cargandoCloudron.value = false
+  }
+}
+
 const { width } = useDisplay()
 
 const anchoDrawer = computed(() => {
@@ -517,6 +613,17 @@ const buscarModulo = ref('')
 const procesando = ref(false)
 const dialogEmail = ref(false)
 const dialogConfirmacion = ref(false)
+const enlacePassword = ref('')
+const campoEnlacePassword = ref<HTMLElement | null>(null)
+
+async function copiarEnlacePassword() {
+  const campo = campoEnlacePassword.value?.querySelector('input')
+  if (campo && await copiarTexto(campo)) {
+    avisar('Enlace copiado')
+  } else {
+    avisar('Pulsa Ctrl+C para copiar el enlace seleccionado.', 'error')
+  }
+}
 const nuevoEmail = ref('')
 const confirmacionEmail = ref('')
 const errorEmail = ref('')
@@ -741,7 +848,7 @@ const confirmacionTitulo = computed(() => ({
 
 const confirmacionMensaje = computed(() => ({
   password:
-      'Se generará una nueva contraseña y se enviará al correo registrado.',
+      'Se cerrarán las sesiones y se generará un enlace de un solo uso para elegir una nueva contraseña.',
   sesiones:
       'Se revocarán los tokens de acceso de esta cuenta.',
   desactivar:
@@ -762,6 +869,9 @@ const ejecutarAccion = async () => {
     switch (accion) {
       case 'password':
         resultado = await service.resetearPassword(props.usuario.id)
+        if (resultado.success && resultado.data?.token) {
+          enlacePassword.value = new URL(`/surtilainez/herramientas/nueva-contrasena#${resultado.data.token}`, window.location.origin).href
+        }
         break
 
       case 'sesiones':

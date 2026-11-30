@@ -50,12 +50,19 @@ export interface ModuloUsuarioConfig {
     activo: boolean
 }
 
+export interface VinculacionCloudron {
+    email: string
+    cuenta: { id: string; usuario: string }
+    vinculada: boolean
+    sincronizacion_habilitada: boolean
+}
+
 export interface ModulosUsuarioConfigData {
     modulos: ModuloUsuarioConfig[]
 }
 
 export const useUsuarioConfigService = () => {
-    const { $api } = useNuxtApp()
+    const { $api, $api2 } = useNuxtApp()
     const BASE = UserRoutes.usuariosV2
 
     const listar = async (filtros: UsuariosConfigFiltros = {}): Promise<UsuariosConfigPaginacion> => {
@@ -75,9 +82,22 @@ export const useUsuarioConfigService = () => {
         return resp.data
     }
 
-    const resetearPassword = async (id: number): Promise<ApiResultado> => {
-        const resp = await $api.post<ApiResultado>(`${BASE}/${id}/reset-password`)
+    const resetearPassword = async (id: number): Promise<ApiResultado<{ token: string }>> => {
+        const resp = await $api2.post<ApiResultado<{ token: string }>>(`usuarios/password/enlace/${id}`, undefined, { timeout: 65000 })
         return resp.data
+    }
+
+    const consultarVinculacionCloudron = async (id: number) => {
+        const resp = await $api2.get<{ data: VinculacionCloudron }>(`usuarios/password/cloudron/${id}`, { timeout: 95000 })
+        return resp.data.data
+    }
+
+    const vincularCloudron = async (id: number, vinculacion: VinculacionCloudron) => {
+        const resp = await $api2.post<{ data: VinculacionCloudron }>(`usuarios/password/cloudron/${id}`, {
+            email: vinculacion.email,
+            cloudron_user_id: vinculacion.cuenta.id
+        }, { timeout: 95000 })
+        return resp.data.data
     }
 
     const desactivar = async (id: number): Promise<ApiResultado> => {
@@ -115,6 +135,8 @@ export const useUsuarioConfigService = () => {
         listar,
         cambiarEmail,
         resetearPassword,
+        consultarVinculacionCloudron,
+        vincularCloudron,
         desactivar,
         revocarSesiones,
         obtenerModulos,
