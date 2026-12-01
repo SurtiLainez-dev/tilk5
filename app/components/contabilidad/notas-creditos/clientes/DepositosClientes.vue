@@ -70,7 +70,10 @@
             <h3 class="mt-5 mb-2">Notas emitidas</h3>
             <p v-if="!detalle.notas.length" class="text-medium-emphasis">Aún no hay notas de crédito.</p>
             <v-list v-else>
-              <v-list-item v-for="nota in detalle.notas" :key="nota.id" :title="nota.codigo" :subtitle="[nota.venta, moneda(nota.monto)].filter(Boolean).join(' · ')" />
+              <v-list-item v-for="nota in detalle.notas" :key="nota.id" :title="nota.codigo" :subtitle="[nota.venta, moneda(nota.monto)].filter(Boolean).join(' · ')">
+                <AplicarNotaCuenta v-if="nota.slug && Number(nota.estado) === 1 && Number(nota.saldo_disponible) > 0"
+                  :slug="nota.slug" :abrir-al-montar="notaReciente === nota.slug" class="mt-2" @aplicada="actualizarNotasAplicadas" />
+              </v-list-item>
             </v-list>
           </template>
         </v-card-text>
@@ -84,6 +87,7 @@
           <p class="deposito-resumen">Saldo pendiente <strong>{{ moneda(detalle.monto_actual) }}</strong></p>
           <v-form @submit.prevent="crearNota">
             <v-autocomplete v-model="venta" :items="detalle.ventas" item-value="id" item-title="cod" label="Cuenta o venta del cliente" variant="outlined" />
+            <v-btn v-if="venta" variant="tonal" color="primary" class="mb-3" @click="verCuenta">Ver datos de la cuenta</v-btn>
             <v-text-field v-model="monto" label="Monto de la nota" inputmode="decimal" variant="outlined" />
             <v-alert v-if="errorNota" type="error" variant="tonal" class="mb-3">{{ errorNota }}</v-alert>
             <div class="d-flex flex-wrap ga-2">
@@ -92,6 +96,34 @@
             </div>
           </v-form>
         </v-card-text>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="visorCuenta" max-width="760" scrollable aria-label="Datos de la cuenta">
+      <v-card rounded="lg">
+        <v-card-title class="deposito-panel-titulo d-flex justify-space-between align-center ga-2">
+          Cuenta {{ resumenCuenta?.cod || '' }}
+          <v-btn icon="mdi-close" variant="text" aria-label="Cerrar cuenta" @click="visorCuenta = false" />
+        </v-card-title>
+        <v-card-text>
+          <v-progress-linear v-if="cargandoCuenta" indeterminate color="primary" />
+          <v-alert v-if="errorCuenta" type="error" variant="tonal">{{ errorCuenta }}</v-alert>
+          <template v-if="resumenCuenta">
+            <div class="deposito-resumen d-flex flex-wrap justify-space-between ga-2">
+              <strong>{{ resumenCuenta.cliente }}</strong>
+              <span>Saldo actual <strong>{{ moneda(resumenCuenta.saldo_actual) }}</strong></span>
+            </div>
+            <h3>Artículos de la venta</h3>
+            <p v-if="!resumenCuenta.articulos.length" class="text-medium-emphasis mt-2">Esta cuenta no tiene artículos registrados en el detalle de factura.</p>
+            <v-list v-else density="compact">
+              <v-list-item v-for="articulo in resumenCuenta.articulos" :key="articulo.id" border rounded="lg" class="mt-2">
+                <strong>{{ articulo.nombre }}</strong>
+                <p class="text-body-2">{{ articulo.cantidad }} × {{ moneda(articulo.precio) }} · {{ moneda(articulo.total) }}</p>
+              </v-list-item>
+            </v-list>
+          </template>
+        </v-card-text>
+        <v-card-actions><v-spacer /><v-btn color="primary" variant="tonal" @click="visorCuenta = false">Volver a la nota</v-btn></v-card-actions>
       </v-card>
     </v-dialog>
 
@@ -112,6 +144,7 @@
 
 <script setup lang="ts">
 import axios from 'axios'
+import AplicarNotaCuenta from '~/components/contabilidad/notas-creditos/clientes/AplicarNotaCuenta.vue'
 import DrawerBuscarCliente from '~/components/clientes/DrawerBuscarCliente.vue'
 import type { ClienteBusqueda } from '~/services/cliente/clientes.service'
 
@@ -122,7 +155,7 @@ interface Deposito {
 }
 interface Detalle extends Deposito {
   ventas: { id: string; cod: string }[]
-  notas: { id: string; codigo: string; monto: number; venta: string }[]
+  notas: { id: string; slug: string; estado: number; saldo_disponible: number; codigo: string; monto: number; venta: string }[]
 }
 const { $api2 } = useNuxtApp()
 const ruta = '/contabilidad/depositos-clientes'
@@ -153,6 +186,46 @@ const formato = new Intl.NumberFormat('es-HN', { style: 'currency', currency: 'H
 const moneda = (valor: number) => formato.format(Number(valor))
 const validado = (deposito: Deposito) => Number(deposito.estado) === 1 && Boolean(deposito.banco_id)
 watch([venta, monto], () => { operacion = undefined })
+
+interface CuentaDeposito {
+  cod: string; cliente: string; saldo_actual: number
+  articulos: { id: string; nombre: string; cantidad: number; precio: number; total: number }[]
+}
+const visorCuenta = ref(false)
+const cargandoCuenta = ref(false)
+const errorCuenta = ref('')
+const resumenCuenta = ref<CuentaDeposito | null>(null)
+const notaReciente = ref('')
+let versionCuenta = 0
+
+watch(venta, id => {
+  ++versionCuenta
+  resumenCuenta.value = null
+  if (id && formNota.value) void verCuenta()
+})
+
+async function verCuenta() {
+  if (!detalle.value || !venta.value) return
+  const version = ++versionCuenta
+  visorCuenta.value = true
+  cargandoCuenta.value = true
+  errorCuenta.value = ''
+  try {
+    const { data } = await $api2.get<CuentaDeposito>(ruta + '/' + detalle.value.id + '/ventas/' + venta.value)
+    if (version === versionCuenta) resumenCuenta.value = data
+  } catch (error) {
+    if (version === versionCuenta) errorCuenta.value = mensaje(error, 'No se pudo consultar la cuenta.')
+  } finally {
+    if (version === versionCuenta) cargandoCuenta.value = false
+  }
+}
+async function actualizarNotasAplicadas() {
+  if (detalle.value) {
+    try { await actualizar(detalle.value.id) }
+    catch (error) { errorDetalle.value = mensaje(error, 'No se pudo actualizar el depósito.') }
+  }
+}
+
 watch(drawer, abierto => { if (!abierto) ++versionDetalle })
 
 function mensaje(e: unknown, fallback: string) {
@@ -186,6 +259,7 @@ async function abrir(id: string) {
   errorNota.value = ''
   errorDetalle.value = ''
   aviso.value = ''
+  notaReciente.value = ''
   drawer.value = true
   cargandoDetalle.value = true
   try {
@@ -242,15 +316,16 @@ async function crearNota() {
   errorNota.value = ''
   const id = detalle.value.id
   try {
-    const { data } = await $api2.post<{ codigo: string }>(ruta + '/' + id + '/notas', {
+    const { data } = await $api2.post<{ codigo: string; slug: string }>(ruta + '/' + id + '/notas', {
       venta_id: venta.value, monto: monto.value.trim().replace(',', '.'), operacion_uuid: operacion ??= crypto.randomUUID(),
     })
     await actualizar(id)
+    formNota.value = false
+    notaReciente.value = data.slug
     aviso.value = 'Nota emitida ' + data.codigo
     venta.value = null
     monto.value = ''
     operacion = undefined
-    formNota.value = false
   } catch (e) {
     errorNota.value = mensaje(e, 'No se pudo emitir o actualizar la nota.')
   } finally {

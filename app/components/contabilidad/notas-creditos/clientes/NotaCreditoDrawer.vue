@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AplicarNotaCuenta from '~/components/contabilidad/notas-creditos/clientes/AplicarNotaCuenta.vue'
 import { computed } from 'vue'
 import { useDisplay } from 'vuetify'
 import { useNotaCreditoFormato } from '@app/composables/contabilidad/useNotaCreditoFormato'
@@ -377,6 +378,8 @@ function visualizar(tipo: NotaCreditoTipoDocumento) {
 
       <!-- Acciones inferiores -->
       <footer v-if="detalle && !cargando" class="nc-drawer-footer">
+        <AplicarNotaCuenta v-if="detalle.slug && detalle.modalidad === 'CUENTA' && Number(detalle.estado) === 1 && Number(detalle.saldo_disponible) > 0"
+          :key="detalle.slug" :slug="detalle.slug" @aplicada="emit('recargar')" />
         <v-btn
             v-if="detalle.permite_anular"
             block

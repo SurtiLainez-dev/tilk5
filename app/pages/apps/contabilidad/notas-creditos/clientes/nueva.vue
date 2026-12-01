@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AplicarNotaCuenta from '~/components/contabilidad/notas-creditos/clientes/AplicarNotaCuenta.vue'
 
 import {
   computed,
@@ -3472,6 +3473,9 @@ onBeforeUnmount(() => {
             Ver comprobante PDF
 
           </v-btn>
+
+          <AplicarNotaCuenta v-if="notaCreada.modalidad === 'CUENTA' && notaCreada.slug"
+            :key="notaCreada.slug" :slug="notaCreada.slug" abrir-al-montar class="mt-3" />
 
           <v-btn
               block
