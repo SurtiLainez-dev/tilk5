@@ -144,7 +144,7 @@ export interface ProcesarPagoCajaPayload {
     venta_slug: string
     monto: string | number
     forma_pago_id: string | number
-    notas_credito?: string[]
+    notas_credito?: { slug: string; monto: string }[]
     observacion: string
     avisar_auditoria: boolean
     historial?: string | null

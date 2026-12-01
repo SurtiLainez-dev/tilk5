@@ -119,12 +119,41 @@ interface NotaAbono {
 }
 
 const notasDisponibles = ref<NotaAbono[]>([])
-const notasSeleccionadas = ref<string[]>([])
+const notasSeleccionadas = ref<Record<string, number>>({})
 const cargandoNotas = ref(false)
 const errorNotas = ref('')
 const pagoConNotas = computed(() => String(formaPagoId.value) === '12')
-const saldoNotas = computed(() => notasDisponibles.value.reduce((saldo, nota) =>
-  notasSeleccionadas.value.includes(nota.slug) ? saldo + Math.round(Number(nota.saldo_disponible) * 100) : saldo, 0))
+const saldoNotas = computed(() => Object.values(notasSeleccionadas.value).reduce((total, importe) => total + importe, 0))
+const notaEditando = ref<NotaAbono | null>(null)
+const mostrarNota = ref(false)
+const importeNota = ref('')
+const saldoNota = computed(() => Math.round(Number(notaEditando.value?.saldo_disponible ?? 0) * 100))
+const importeIngresado = computed(() => {
+  const texto = importeNota.value.trim().replace(',', '.')
+  return /^\d+(?:\.\d{1,2})?$/.test(texto) ? Math.round(Number(texto) * 100) : 0
+})
+const maximoNota = computed(() => {
+  const abonosPrevios = saldoNotas.value - (notasSeleccionadas.value[notaEditando.value?.slug ?? ''] ?? 0)
+  const saldoCuenta = Math.round(Number(detalle.value?.venta.saldo_actual ?? 0) * 100)
+  return Math.max(0, Math.min(saldoNota.value, saldoCuenta - abonosPrevios))
+})
+watch([saldoNotas, pagoConNotas], ([total, conNotas], anterior) => {
+  if (conNotas) monto.value = total > 0 ? total / 100 : null
+  else if (anterior?.[1]) monto.value = null
+}, { flush: 'sync' })
+
+function editarNota(nota: NotaAbono) {
+  notaEditando.value = nota
+  const actual = notasSeleccionadas.value[nota.slug]
+  importeNota.value = actual ? (actual / 100).toFixed(2) : ''
+  mostrarNota.value = true
+}
+function confirmarNota() {
+  if (!notaEditando.value || importeIngresado.value <= 0 || importeIngresado.value > maximoNota.value) return
+  notasSeleccionadas.value[notaEditando.value.slug] = importeIngresado.value
+  mostrarNota.value = false
+}
+
 let versionNotas = 0
 
 async function cargarNotas() {
@@ -143,7 +172,8 @@ async function cargarNotas() {
 
 watch([slug, pagoConNotas], () => {
   ++versionNotas
-  notasSeleccionadas.value = []
+  notasSeleccionadas.value = {}
+  mostrarNota.value = false
   notasDisponibles.value = []
   cargandoNotas.value = false
   errorNotas.value = ''
@@ -447,8 +477,8 @@ const distribuirPago = async () => {
     return
   }
 
-  if (pagoConNotas.value && (cargandoNotas.value || saldoNotas.value < Math.round(importe * 100))) {
-    errorDistribucion.value = 'Selecciona notas que cubran el monto del abono.'
+  if (pagoConNotas.value && (cargandoNotas.value || saldoNotas.value !== Math.round(importe * 100))) {
+    errorDistribucion.value = 'Indica cuánto quieres usar de cada nota.'
     return
   }
 
@@ -616,7 +646,7 @@ const procesarPago = async (operacionId: string) => {
           venta_slug: slug.value,
           monto: importe,
           forma_pago_id: formaPagoId.value,
-          notas_credito: pagoConNotas.value ? [...notasSeleccionadas.value] : undefined,
+          notas_credito: pagoConNotas.value ? Object.entries(notasSeleccionadas.value).map(([slug, centavos]) => ({ slug, monto: (centavos / 100).toFixed(2) })) : undefined,
           observacion: observacion.value.trim(),
           historial: null,
           avisar_auditoria: avisarAuditoria.value,
@@ -1365,7 +1395,7 @@ watch(
                   density="comfortable"
                   hide-details="auto"
                   prepend-inner-icon="mdi-cash"
-                  :disabled="!puedePostear || procesandoPago"
+                  :disabled="!puedePostear || procesandoPago || pagoConNotas"
               />
 
               <v-select
@@ -1411,17 +1441,22 @@ watch(
                   <v-list v-else density="compact" aria-label="Seleccionar notas de crédito">
                     <v-list-item v-for="nota in notasDisponibles" :key="nota.slug">
                       <template #prepend>
-                        <v-checkbox-btn v-model="notasSeleccionadas" :value="nota.slug"
-                          :aria-label="'Seleccionar ' + (nota.codigo || nota.concepto)" :disabled="procesandoPago" />
+                        <v-checkbox-btn :model-value="!!notasSeleccionadas[nota.slug]"
+                          :aria-label="'Seleccionar ' + (nota.codigo || nota.concepto)" :disabled="procesandoPago"
+                          @update:model-value="$event ? editarNota(nota) : delete notasSeleccionadas[nota.slug]" />
                       </template>
                       <p class="font-weight-bold">{{ nota.codigo }} · {{ moneda(nota.saldo_disponible) }}</p>
                       <p class="text-body-2 text-medium-emphasis">{{ nota.concepto }}</p>
                       <v-chip v-if="Number(nota.para_esta_venta)" color="primary" variant="tonal" size="small" class="mt-1">
                         Nota para esta venta
                       </v-chip>
+                      <div v-if="notasSeleccionadas[nota.slug]" class="d-flex flex-wrap align-center ga-2 mt-1">
+                        <span>Abonar {{ moneda((notasSeleccionadas[nota.slug] ?? 0) / 100) }}</span>
+                        <v-btn variant="text" size="small" :disabled="procesandoPago" @click="editarNota(nota)">Editar</v-btn>
+                      </div>
                     </v-list-item>
                   </v-list>
-                  <p class="mt-3">Saldo seleccionado <strong>{{ moneda(saldoNotas / 100) }}</strong></p>
+                  <p class="mt-3">Total a abonar <strong>{{ moneda(saldoNotas / 100) }}</strong></p>
                 </v-card-text>
               </v-card>
 
@@ -1781,6 +1816,29 @@ watch(
         @cerrar-error="cerrarPosPorError"
     />
   </div>
+    <v-dialog v-model="mostrarNota" max-width="480" aria-label="Importe de la nota de crédito">
+      <v-card rounded="lg">
+        <v-card-title>Usar nota {{ notaEditando?.codigo }}</v-card-title>
+        <v-card-text>
+          <div class="d-flex flex-wrap justify-space-between ga-2 mb-3">
+            <span>Saldo disponible</span><strong>{{ moneda(saldoNota / 100) }}</strong>
+          </div>
+          <v-form @submit.prevent="confirmarNota">
+            <v-text-field v-model="importeNota" label="¿Cuánto deseas usar?" prefix="L" inputmode="decimal"
+              variant="outlined" :error-messages="importeIngresado > maximoNota ? ['El máximo para este abono es ' + moneda(maximoNota / 100)] : []" />
+            <div class="d-flex flex-wrap justify-space-between ga-2 mb-4">
+              <span>Saldo que quedará en la nota</span>
+              <strong>{{ importeIngresado <= maximoNota ? moneda((saldoNota - importeIngresado) / 100) : '—' }}</strong>
+            </div>
+            <div class="d-flex flex-wrap justify-end ga-2">
+              <v-btn variant="text" @click="mostrarNota = false">Cancelar</v-btn>
+              <v-btn type="submit" color="primary" :disabled="importeIngresado <= 0 || importeIngresado > maximoNota">Usar saldo</v-btn>
+            </div>
+          </v-form>
+        </v-card-text>
+      </v-card>
+    </v-dialog>
+
 </template>
 
 <style scoped>
