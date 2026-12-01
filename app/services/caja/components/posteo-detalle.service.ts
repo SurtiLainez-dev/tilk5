@@ -144,6 +144,7 @@ export interface ProcesarPagoCajaPayload {
     venta_slug: string
     monto: string | number
     forma_pago_id: string | number
+    notas_credito?: string[]
     observacion: string
     avisar_auditoria: boolean
     historial?: string | null
@@ -259,6 +260,16 @@ export const PosteoDetalleService = () => {
     // PROCESAR PAGO DEFINITIVO
     // ==========================================
 
+    const listarNotas = async <T>(ventaSlug: string): Promise<T[]> => {
+        const token = obtenerTokenCaja()
+        if (!token) throw new Error('Inicia una sesión de Caja para consultar las notas.')
+        const { data } = await $api2.get<T[]>(
+            '/caja/pagos/' + encodeURIComponent(ventaSlug) + '/notas-credito',
+            { headers: { 'X-Caja-Token': token } },
+        )
+        return data
+    }
+
     const procesarPago = async (payload: ProcesarPagoCajaPayload): Promise<ProcesarPagoCajaRespuesta> => {
         console.log('[TILK POSTEO] Iniciando procesamiento', {
             operacion_id: payload.operacion_id,
@@ -297,6 +308,7 @@ export const PosteoDetalleService = () => {
             venta_slug: payload.venta_slug.trim(),
             monto: Number((montoCentavos / 100).toFixed(2)),
             forma_pago_id: payload.forma_pago_id,
+            notas_credito: payload.notas_credito,
             observacion: payload.observacion ?? '',
             avisar_auditoria: payload.avisar_auditoria,
             historial: payload.historial ?? null,
@@ -387,5 +399,6 @@ export const PosteoDetalleService = () => {
         obtenerMensajeError,
         distribuirPago,
         procesarPago,
+        listarNotas,
     }
 }

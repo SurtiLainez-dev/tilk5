@@ -72,14 +72,6 @@ export const contabilidadMenu: MenuModulo[] = [
         options: [
 
             {
-                key: 'aplicar_anticipo',
-                title: 'Aplicar Anticipo',
-                icon: 'mdi-cash-check',
-                path: '/apps/contabilidad/anticipos/aplicar',
-                newTab: true,
-            },
-
-            {
                 key: 'anticipos_pendientes',
                 title: 'Anticipos Pendientes',
                 icon: 'mdi-timer-sand',

@@ -110,6 +110,48 @@ const distribucion = ref<CajaDistribucionRespuesta | null>(null)
 // Identificador de la última consulta válida.
 const firmaConsulta = ref('')
 
+interface NotaAbono {
+  slug: string
+  codigo: string
+  concepto: string
+  saldo_disponible: string | number
+  para_esta_venta: boolean | number
+}
+
+const notasDisponibles = ref<NotaAbono[]>([])
+const notasSeleccionadas = ref<string[]>([])
+const cargandoNotas = ref(false)
+const errorNotas = ref('')
+const pagoConNotas = computed(() => String(formaPagoId.value) === '12')
+const saldoNotas = computed(() => notasDisponibles.value.reduce((saldo, nota) =>
+  notasSeleccionadas.value.includes(nota.slug) ? saldo + Math.round(Number(nota.saldo_disponible) * 100) : saldo, 0))
+let versionNotas = 0
+
+async function cargarNotas() {
+  const version = ++versionNotas
+  cargandoNotas.value = true
+  errorNotas.value = ''
+  try {
+    const notas = await posteoDetalleService.listarNotas<NotaAbono>(slug.value)
+    if (version === versionNotas) notasDisponibles.value = notas
+  } catch (error) {
+    if (version === versionNotas) errorNotas.value = error instanceof Error ? error.message : 'No se pudieron consultar las notas.'
+  } finally {
+    if (version === versionNotas) cargandoNotas.value = false
+  }
+}
+
+watch([slug, pagoConNotas], () => {
+  ++versionNotas
+  notasSeleccionadas.value = []
+  notasDisponibles.value = []
+  cargandoNotas.value = false
+  errorNotas.value = ''
+  if (pagoConNotas.value) void cargarNotas()
+})
+
+
+
 // ==========================================
 // FIRMA DEL FORMULARIO
 // ==========================================
@@ -119,6 +161,7 @@ const firmaActual = computed(() =>
       slug: slug.value,
       monto: monto.value,
       formaPagoId: formaPagoId.value,
+      notas: pagoConNotas.value ? notasSeleccionadas.value : [],
       observacion: observacion.value,
     }),
 )
@@ -128,6 +171,7 @@ const firmaActual = computed(() =>
 // ==========================================
 
 const formaPagoSeleccionada = computed(() => {
+  if (pagoConNotas.value) return 'Nota de crédito'
   return (
       formasPago.value.find(
           f => String(f.id) === String(formaPagoId.value),
@@ -153,7 +197,7 @@ const esEfectivo = (nombre: string): boolean =>
 // Cualquier forma diferente de efectivo
 // requiere el procedimiento POS.
 const formaPagoEsPos = computed(() => {
-  if (!formaPagoId.value) return false
+  if (!formaPagoId.value || pagoConNotas.value) return false
 
   const seleccionada = formasPago.value.find(
       f => String(f.id) === String(formaPagoId.value),
@@ -288,7 +332,7 @@ const confirmarReferenciaPos = (referencia: string) => {
 const posConfirmado = computed(() => {
   if (!formaPagoEsPos.value) return true
 
-  if (!formaPagoId.value) return false
+  if (!formaPagoId.value || pagoConNotas.value) return false
 
   if (
       formaPagoPosConfirmada.value !==
@@ -328,7 +372,7 @@ watch(formaPagoId, (nuevo, anterior) => {
   // se cambia de forma de pago.
   limpiarReferenciaPosObservacion()
 
-  if (!nuevo) {
+  if (!nuevo || String(nuevo) === '12') {
     modalConfirmacionPos.value = false
     return
   }
@@ -400,6 +444,11 @@ const distribuirPago = async () => {
 
     abrirConfirmacionPos()
 
+    return
+  }
+
+  if (pagoConNotas.value && (cargandoNotas.value || saldoNotas.value < Math.round(importe * 100))) {
+    errorDistribucion.value = 'Selecciona notas que cubran el monto del abono.'
     return
   }
 
@@ -567,6 +616,7 @@ const procesarPago = async (operacionId: string) => {
           venta_slug: slug.value,
           monto: importe,
           forma_pago_id: formaPagoId.value,
+          notas_credito: pagoConNotas.value ? [...notasSeleccionadas.value] : undefined,
           observacion: observacion.value.trim(),
           historial: null,
           avisar_auditoria: avisarAuditoria.value,
@@ -747,12 +797,10 @@ const nombreCliente = computed(() => {
 // OPCIONES DE FORMAS DE PAGO
 // ==========================================
 
-const opcionesFormas = computed(() =>
-    formasPago.value.map(f => ({
-      title: f.nombre,
-      value: f.id,
-    })),
-)
+const opcionesFormas = computed(() => [
+  ...formasPago.value.filter(f => String(f.id) !== '12').map(f => ({ title: f.nombre, value: f.id })),
+  { title: 'Nota de crédito', value: '12' },
+])
 
 // ==========================================
 // ESTADO DE LA VENTA
@@ -1350,6 +1398,33 @@ watch(
                   Reintentar
                 </v-btn>
               </v-alert>
+
+              <v-card v-if="pagoConNotas" variant="outlined" class="mt-4">
+                <v-card-title class="text-subtitle-1">Notas de crédito disponibles</v-card-title>
+                <v-card-text>
+                  <v-progress-linear v-if="cargandoNotas" indeterminate color="primary" />
+                  <v-alert v-else-if="errorNotas" type="error" variant="tonal">
+                    {{ errorNotas }}
+                    <v-btn variant="text" @click="cargarNotas">Reintentar</v-btn>
+                  </v-alert>
+                  <p v-else-if="!notasDisponibles.length">Este cliente no tiene notas disponibles para esta cuenta.</p>
+                  <v-list v-else density="compact" aria-label="Seleccionar notas de crédito">
+                    <v-list-item v-for="nota in notasDisponibles" :key="nota.slug">
+                      <template #prepend>
+                        <v-checkbox-btn v-model="notasSeleccionadas" :value="nota.slug"
+                          :aria-label="'Seleccionar ' + (nota.codigo || nota.concepto)" :disabled="procesandoPago" />
+                      </template>
+                      <p class="font-weight-bold">{{ nota.codigo }} · {{ moneda(nota.saldo_disponible) }}</p>
+                      <p class="text-body-2 text-medium-emphasis">{{ nota.concepto }}</p>
+                      <v-chip v-if="Number(nota.para_esta_venta)" color="primary" variant="tonal" size="small" class="mt-1">
+                        Nota para esta venta
+                      </v-chip>
+                    </v-list-item>
+                  </v-list>
+                  <p class="mt-3">Saldo seleccionado <strong>{{ moneda(saldoNotas / 100) }}</strong></p>
+                </v-card-text>
+              </v-card>
+
 
               <v-textarea
                   v-model="observacion"

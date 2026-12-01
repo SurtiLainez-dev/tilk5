@@ -8,6 +8,7 @@ import { useCajaStore} from "@app/store/caja/caja.store";
 import CajaHistorialHoy from '@app/components/caja/sesion/CajaHistorialHoy.vue'
 import CajaEgresos from "@app/components/caja/sesion/CajaEgresos.vue";
 import CajaVentaContado from "@app/components/caja/sesion/CajaVentaContado.vue";
+import CajaAnticiposPendientes from '~/components/caja/sesion/CajaAnticiposPendientes.vue'
 import CajaAnticipo from "@app/components/caja/sesion/CajaAnticipo.vue";
 import CajaCierre from "@app/components/caja/sesion/CajaCierre.vue";
 import CajaHistorialCierres from '@app/components/caja/sesion/CajaHistorialCierres.vue';
@@ -30,6 +31,7 @@ type Seccion =
     | 'cierre'
     | 'configuracion'
     | 'anticipo'
+    | 'anticipos_pendientes'
     | 'historial_cierres'
 
 const cajaStore = useCajaStore()
@@ -75,6 +77,12 @@ const menu: {
     titulo: 'Crear Anticipo',
     descripcion: 'Registrar anticipos de clientes',
     icono: 'mdi-cash-plus',
+  },
+  {
+    id: 'anticipos_pendientes',
+    titulo: 'Anticipos pendientes de liquidar',
+    descripcion: 'Consultar notas de crédito pendientes de la sucursal',
+    icono: 'mdi-cash-clock',
   },
   {
     id: 'historial',
@@ -352,6 +360,8 @@ onUnmounted(() => {
             v-else-if="seccionActual === 'anticipo'"
             @ir-inicio="cambiarSeccion('inicio')"
         />
+
+        <CajaAnticiposPendientes v-else-if="seccionActual === 'anticipos_pendientes'" />
 
         <DepositoCliente v-else-if="seccionActual === 'depositos'" />
 
