@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DepositoCliente from '~/components/caja/sesion/DepositoCliente.vue'
 import CajaChicaTk2 from '~/components/caja/sesion/CajaChicaTk2.vue'
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import CajaPostearPago from '@app/components/caja/sesion/CajaPostearPago.vue'
@@ -351,6 +352,8 @@ onUnmounted(() => {
             v-else-if="seccionActual === 'anticipo'"
             @ir-inicio="cambiarSeccion('inicio')"
         />
+
+        <DepositoCliente v-else-if="seccionActual === 'depositos'" />
 
         <CajaCierre
             v-else-if="seccionActual === 'cierre'"

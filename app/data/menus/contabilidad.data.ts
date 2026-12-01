@@ -140,6 +140,22 @@ export const contabilidadMenu: MenuModulo[] = [
                 disabled: false,
             },
 
+            {
+                key: 'validar_depositos_clientes',
+                title: 'Validar depósitos',
+                icon: 'mdi-bank-check-outline',
+                path: '/apps/contabilidad/notas-creditos/clientes/validar-depositos',
+                appKey: 'contabilidad',
+                newTab: true,
+            },
+            {
+                key: 'buscar_depositos_clientes',
+                title: 'Buscar depósitos por cliente',
+                icon: 'mdi-account-search-outline',
+                path: '/apps/contabilidad/notas-creditos/clientes/buscar-depositos',
+                appKey: 'contabilidad',
+                newTab: true,
+            },
         ],
     },
 
