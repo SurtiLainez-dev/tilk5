@@ -309,9 +309,8 @@ export const useAplicarAnticipoApi = (
                 []
 
             try {
-                const slug =
-                    state.cuentaSeleccionada
-                        .value.slug
+                const cuenta = state.cuentaSeleccionada.value
+                const slug = cuenta.slug
 
                 /*
                  * Ruta solicitada:
@@ -321,18 +320,23 @@ export const useAplicarAnticipoApi = (
                 const {
                     data
                 } = await $api.get(
-                    `venta/${slug}`
-                )
-
-                console.log(
-                    'RESPUESTA COMPLETA DE LA VENTA',
-                    data
+                    `venta/${encodeURIComponent(slug)}`
                 )
 
                 const venta =
                     data?.venta ||
                     data?.cuenta ||
                     data
+
+                if (state.cuentaSeleccionada.value !== cuenta || state.paso.value !== 3) return
+
+                if (!venta || String(venta.id) !== String(cuenta.id)) {
+                    actions.notificar(
+                        'El servidor devolvió una venta distinta a la cuenta seleccionada. No se cargaron sus pagos.',
+                        'error'
+                    )
+                    return
+                }
 
                 const pagosContrato =
                     Array.isArray(

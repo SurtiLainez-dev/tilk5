@@ -71,7 +71,7 @@
         <button
             type="button"
             class="type-card"
-            :disabled="cantidadDXC === 0"
+            :disabled="cantidadDxc === 0"
             @click="seleccionarTipo('dxc')"
         >
           <div class="type-icon dxc">
@@ -91,14 +91,14 @@
 
             <small
                 :class="{
-                unavailable: cantidadDXC === 0
+                unavailable: cantidadDxc === 0
               }"
             >
               {{
-                cantidadDXC === 0
+                cantidadDxc === 0
                     ? 'No hay DXC pendientes'
-                    : `${cantidadDXC} ${
-                        cantidadDXC === 1
+                    : `${cantidadDxc} ${
+                        cantidadDxc === 1
                             ? 'DXC disponible'
                             : 'DXC disponibles'
                     }`
@@ -155,7 +155,7 @@ defineProps<{
   anticipo: AnticipoDisponible | null
   cuenta: VentaType | null
   cantidadPagos: number
-  cantidadDXC: number
+  cantidadDxc: number
 }>()
 
 const emit = defineEmits<{
