@@ -982,11 +982,17 @@ async function procesarCompra(solicitud: SolicitudPagoVentaContado): Promise<Res
   const series: { cuerpo_carrito_id: string; serie_fabricante: string }[] = []
   for (const linea of articulos.value) {
     if (linea.esRegalia || linea.esMotocicleta || linea.remisionArticulo || !linea.capturaSerie) continue
-    if (numero(linea.cantidad) !== 1) throw new Error(`El backend requiere cantidad 1 para registrar la serie de ${linea.nombreArticulo}.`)
-    const serie = linea.seriesManuales?.[0]?.trim()
-    if (!serie) throw new Error(`Ingresa la serie de ${linea.nombreArticulo}.`)
+    const seriesLinea = linea.seriesManuales?.map(serie => serie.trim()) ?? []
+    if (seriesLinea.length !== numero(linea.cantidad) || seriesLinea.some(serie => !serie || serie.length > 100)) {
+      throw new Error(`Ingresa una serie de hasta 100 caracteres por cada unidad de ${linea.nombreArticulo}.`)
+    }
+    if (new Set(seriesLinea.map(serie => serie.toUpperCase())).size !== seriesLinea.length) {
+      throw new Error(`Las unidades de ${linea.nombreArticulo} deben tener series diferentes.`)
+    }
     if (!linea.lineaId) throw new Error(`No se identificó la línea guardada de ${linea.nombreArticulo}.`)
-    series.push({ cuerpo_carrito_id: linea.lineaId, serie_fabricante: serie })
+    for (const serie of seriesLinea) {
+      series.push({ cuerpo_carrito_id: linea.lineaId, serie_fabricante: serie })
+    }
   }
 
   registrandoVenta.value = true

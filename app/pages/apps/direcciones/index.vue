@@ -1,566 +1,392 @@
 <template>
-  <v-container fluid class="pa-4">
-    <v-card class="rounded-xl elevation-2">
-      <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-3 py-4 px-4">
-        <div>
-          <div class="text-h5 font-weight-bold">Direcciones</div>
-          <div class="text-body-2 text-medium-emphasis">
-            Catálogo interactivo de direcciones de Honduras
-          </div>
+  <section class="direcciones">
+    <header class="page-header">
+      <div>
+        <h1>Direcciones</h1>
+        <p>Catálogo territorial de Honduras</p>
+      </div>
+      <v-btn v-if="!editor && !error" color="primary" prepend-icon="mdi-plus" :disabled="loading"
+        @click="abrirAlta(vista === 'colonias' ? 'colonias' : 'localidades')">
+        {{ vista === 'colonias' ? 'Nueva colonia' : 'Nueva localidad' }}
+      </v-btn>
+    </header>
+
+    <v-alert v-if="error" type="error" variant="tonal" class="mb-4">
+      {{ error }}
+      <v-btn variant="text" @click="cargar">Reintentar</v-btn>
+    </v-alert>
+    <v-progress-linear v-if="loading" indeterminate color="primary" />
+    <template v-else-if="!error">
+      <v-tabs v-if="!editor" v-model="vista" color="primary" show-arrows class="mb-4">
+        <v-tab value="municipios">Municipios</v-tab>
+        <v-tab value="localidades">Localidades</v-tab>
+        <v-tab value="colonias">Colonias</v-tab>
+      </v-tabs>
+
+      <div class="workspace">
+        <div class="panel">
+          <v-form v-if="editor" class="pa-4" @submit.prevent="guardar">
+            <div class="d-flex align-center justify-space-between ga-2 mb-4">
+              <h2>{{ editor.id ? 'Editar ubicación' : editor.tipo === 'localidades' ? 'Nueva localidad' : 'Nueva colonia' }}</h2>
+              <v-btn icon="mdi-close" variant="text" size="small" aria-label="Cerrar formulario" :disabled="guardando" @click="editor = null" />
+            </div>
+            <template v-if="!editor.id">
+              <v-text-field v-model="form.nombre" label="Nombre" maxlength="60" variant="outlined" density="compact" />
+              <v-select v-if="editor.tipo === 'localidades'" v-model="form.tipo" label="Tipo" :items="tipos"
+                variant="outlined" density="compact" />
+              <v-autocomplete v-model="form.padreId" :items="opcionesPadre" item-title="etiqueta" item-value="id"
+                :label="editor.tipo === 'localidades' ? 'Municipio' : 'Ciudad, aldea o caserío'"
+                variant="outlined" density="compact" />
+            </template>
+            <p v-else class="mb-4">{{ editor.nombre }}</p>
+            <p class="text-body-2 mb-3">
+              {{ editor.id ? 'Selecciona el punto en el mapa o ingresa las coordenadas.' : 'El pin es opcional. Puedes agregarlo después.' }}
+            </p>
+            <div class="coordinates">
+              <v-text-field v-model="form.lat" label="Latitud" inputmode="decimal" variant="outlined" density="compact" />
+              <v-text-field v-model="form.lon" label="Longitud" inputmode="decimal" variant="outlined" density="compact" />
+            </div>
+            <v-alert v-if="errorGuardar" type="error" variant="tonal" density="compact" class="mb-4">{{ errorGuardar }}</v-alert>
+            <div class="d-flex ga-2 justify-end">
+              <v-btn variant="text" :disabled="guardando" @click="editor = null">Cancelar</v-btn>
+              <v-btn color="primary" type="submit" :loading="guardando">Guardar</v-btn>
+            </div>
+          </v-form>
+
+          <template v-else>
+            <div class="pa-4 pb-0">
+              <v-text-field v-model="busqueda" label="Buscar por nombre" prepend-inner-icon="mdi-magnify"
+                clearable variant="outlined" density="compact" />
+              <v-autocomplete v-model="departamentoId" :items="catalogo.departamentos" item-title="nombre" item-value="id"
+                label="Departamento" clearable variant="outlined" density="compact" />
+              <v-autocomplete v-if="vista !== 'municipios'" v-model="municipioId" :items="municipiosFiltrados"
+                item-title="etiqueta" item-value="id" label="Municipio" clearable variant="outlined" density="compact" />
+              <v-autocomplete v-if="vista === 'colonias'" v-model="localidadId" :items="localidadesFiltradas"
+                item-title="etiqueta" item-value="id" label="Localidad" clearable variant="outlined" density="compact" />
+            </div>
+            <div class="results" aria-label="Resultados">
+              <p v-if="!resultados.length" class="pa-4 text-medium-emphasis">No hay resultados.</p>
+              <div v-for="fila in visibles" :key="fila.id" class="result" :class="{ selected: seleccionadoId === fila.id }">
+                <button type="button" class="result-name" :aria-pressed="seleccionadoId === fila.id" @click="seleccionadoId = fila.id">
+                  <strong>{{ fila.nombre }}</strong>
+                  <span>{{ fila.detalle }}</span>
+                </button>
+                <v-btn v-if="vista !== 'municipios'" :icon="fila.pin ? 'mdi-map-marker-check' : 'mdi-map-marker-plus'"
+                  :aria-label="fila.pin ? 'Editar pin de ' + fila.nombre : 'Agregar pin de ' + fila.nombre"
+                  :title="fila.pin ? 'Editar pin' : 'Agregar pin'" variant="text" size="small" color="primary"
+                  @click="abrirPin(fila)" />
+              </div>
+            </div>
+            <div v-if="paginas > 1" class="d-flex align-center justify-space-between px-3 py-2">
+              <v-btn icon="mdi-chevron-left" aria-label="Página anterior" size="small" variant="text" :disabled="pagina <= 1" @click="pagina--" />
+              <span class="text-caption">Página {{ pagina }} de {{ paginas }}</span>
+              <v-btn icon="mdi-chevron-right" aria-label="Página siguiente" size="small" variant="text" :disabled="pagina >= paginas" @click="pagina++" />
+            </div>
+          </template>
         </div>
 
-        <div class="d-flex align-center ga-2 flex-wrap">
-
-        </div>
-      </v-card-title>
-
-      <v-divider />
-
-      <v-row class="ma-0">
-        <v-col cols="12" class="pa-0">
-          <div class="px-4 pt-4">
-            <v-tabs
-                v-model="tab"
-                color="primary"
-                density="comfortable"
-                show-arrows
-            >
-              <v-tab value="departamentos">Departamentos</v-tab>
-              <v-tab value="municipios">Municipios</v-tab>
-              <v-tab value="municipios">Ciudades/Aldea/Caserio</v-tab>
-              <v-tab value="municipios">Todas Las Colonias</v-tab>
-            </v-tabs>
+        <div class="panel map-panel">
+          <div class="map-heading">
+            <div>
+              <h2>{{ editor?.nombre || seleccionado?.nombre || municipioMapa?.nombre || 'Mapa de Honduras' }}</h2>
+              <p>{{ editor ? 'Haz clic en el mapa para marcar la ubicación' : seleccionado?.detalle || 'Selecciona un registro para ubicarlo' }}</p>
+            </div>
+            <v-btn v-if="!editor && seleccionado && vista !== 'colonias'" variant="tonal" size="small"
+              @click="navegar(seleccionado)">
+              {{ vista === 'municipios' ? 'Ver localidades' : 'Ver colonias' }}
+            </v-btn>
+            <v-btn v-if="!editor && seleccionado && vista === 'localidades'" variant="text" size="small"
+              prepend-icon="mdi-plus" @click="abrirAlta('colonias', seleccionado.id)">Colonia</v-btn>
           </div>
-
-          <v-window v-model="tab" class="pa-4">
-            <v-window-item value="departamentos">
-              <v-card variant="flat" class="rounded-xl border-thin">
-                <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-2">
-                  <div>
-                    <div class="text-h6 font-weight-bold">Departamentos</div>
-                    <div class="text-body-2 text-medium-emphasis">
-                      Listado general de departamentos de Honduras
-                    </div>
-                  </div>
-
-                  <div class="d-flex align-center ga-2 flex-wrap">
-                    <v-chip color="primary" variant="tonal">
-                      {{ Departamentos.length }} registros
-                    </v-chip>
-                  </div>
-                </v-card-title>
-
-                <v-divider />
-
-                <v-row no-gutters>
-                  <v-col cols="4">
-                    <v-data-table
-                        :headers="departamentosHeaders"
-                        :items="Departamentos"
-                        item-value="id"
-                        @click:row="(e, v) => getDepartamentoFeature(v.item.nombre)"
-                        :items-per-page="18"
-                        class="elevation-0"
-                        density="comfortable"
-                    >
-                      <template #bottom />
-                    </v-data-table>
-                  </v-col>
-
-                  <v-divider vertical></v-divider>
-
-                  <v-col
-                      cols="8"
-                      class="d-flex flex-column align-center justify-center"
-                  >
-                    <v-card-title class="text-center">
-                      Mapa de {{ DepSeleccionado }}
-                    </v-card-title>
-
-                    <div class="pa-5 w-100 d-flex justify-center">
-                      <div style="width: 600px; max-width: 100%;">
-                        <MapaDepartamentos
-                            v-if="tab === 'departamentos' && mapDeptoReady"
-                            :key="mapDeptoKey"
-                            :feature="geoDepartamento"
-                        />
-                      </div>
-                    </div>
-                  </v-col>
-                </v-row>
-              </v-card>
-            </v-window-item>
-
-            <v-window-item value="municipios">
-              <v-card variant="flat" class="rounded-xl border-thin">
-                <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-2">
-                  <div>
-                    <div class="text-h6 font-weight-bold">{{ titulo }}</div>
-                    <div class="text-body-2 text-medium-emphasis">
-                      {{ subtitulo }}
-                    </div>
-                  </div>
-
-                  <div class="d-flex align-center ga-2 flex-wrap">
-                    <v-chip color="primary" variant="tonal">
-                      {{
-                        vistaMunicipios === 'index'
-                            ? Municipios.length
-                            : vistaMunicipios === 'ciudades'
-                                ? CiudadesOnMunicipios.length
-                                : ColoniasOnMunicipios.length
-                      }} registros
-                    </v-chip>
-                  </div>
-                </v-card-title>
-
-                <v-divider />
-
-                <v-row no-gutters>
-                  <v-col cols="4" v-if="vistaMunicipios === 'index'">
-                    <v-text-field
-                        v-model="search"
-                        label="Buscar municipio..."
-                        prepend-inner-icon="mdi-magnify"
-                        variant="outlined"
-                        density="comfortable"
-                        clearable
-                        class="mb-4"
-                    />
-                    <v-data-table
-                        :headers="MunicipiosHeaders"
-                        :items="Municipios"
-                        item-value="id"
-                        :search="search"
-                        @click:row="(e, v) => getMunicipioFeature(v.item.nombre, v.item.departamento_id, v.item.id)"
-                        :items-per-page="10"
-                        class="elevation-0"
-                        density="comfortable"
-                    >
-                      <template #item.deprtamento_id="{ item }">
-                        <v-chip
-                            size="small"
-                            color="primary"
-                            variant="tonal"
-                        >
-                          {{ selectDepto(item.departamento_id) }}
-                        </v-chip>
-                      </template>
-                    </v-data-table>
-                  </v-col>
-
-                  <v-col cols="6" v-if="vistaMunicipios === 'ciudades'">
-                    <v-row no-gutters>
-                      <v-col class="d-flex justify-center mt-2" cols="2">
-                        <v-btn @click="vistaMunicipios = 'index'" density="comfortable" class="text-white" color="orange" icon="mdi-arrow-left"></v-btn>
-                      </v-col>
-                      <v-col>
-                        <v-text-field
-                            v-model="searchCiudadesOnMunicipio"
-                            label="Buscar ciudad..."
-                            prepend-inner-icon="mdi-magnify"
-                            variant="outlined"
-                            density="comfortable"
-                            clearable
-                            class="mb-4"
-                        />
-                      </v-col>
-                    </v-row>
-
-                    <v-divider></v-divider>
-
-                    <v-data-table
-                        :headers="CiudadesHeaders"
-                        :items="CiudadesOnMunicipios"
-                        item-value="id"
-                        :search="searchCiudadesOnMunicipio"
-                        :items-per-page="10"
-                        class="elevation-0"
-                        density="comfortable"
-                    >
-                      <template #item.nombres="{ item }">
-                        #{{item.id}} - {{item.nombres}}
-                      </template>
-                      <template #item.id="{ item }">
-                        <v-btn
-                            text
-                            density="comfortable"
-                            @click.stop="selectCiudadePin(item)"
-                            class="text-white"
-                            color="green"
-                            icon="mdi-map-marker-plus"
-                        ></v-btn>
-
-                        <v-btn
-                            density="comfortable"
-                            @click.stop="getColoniasOfCiudade(item)"
-                            class="text-white ml-1"
-                            color="orange"
-                            icon="mdi-arrow-right"
-                        ></v-btn>
-                      </template>
-                    </v-data-table>
-                  </v-col>
-
-                  <v-col cols="6" v-if="vistaMunicipios === 'colonias'">
-                    <v-row no-gutters>
-                      <v-col class="d-flex justify-center mt-2" cols="2">
-                        <v-btn @click="vistaMunicipios = 'ciudades'" density="comfortable" class="text-white" color="orange" icon="mdi-arrow-left"></v-btn>
-                      </v-col>
-                      <v-col>
-                        <v-text-field
-                            v-model="searchCiudadesOnColonia"
-                            label="Buscar colonia..."
-                            prepend-inner-icon="mdi-magnify"
-                            variant="outlined"
-                            density="comfortable"
-                            clearable
-                            class="mb-4"
-                        />
-                      </v-col>
-                    </v-row>
-
-                    <v-divider></v-divider>
-
-                    <v-data-table
-                        :headers="ColoniasHeaders"
-                        :items="ColoniasOnMunicipios"
-                        item-value="id"
-                        :search="searchCiudadesOnColonia"
-                        :items-per-page="10"
-                        class="elevation-0"
-                        density="comfortable"
-                    >
-                      <template #item.nombre="{ item }">
-                        <span :class="item.lat && item.lon ? 'text-green' : null">#{{ item.id }} - {{ item.nombre }}</span>
-                      </template>
-
-                      <template #item.id="{ item }">
-                        <v-btn
-                            text
-                            density="comfortable"
-                            @click.stop="openModalPincolonia(item)"
-                            class="text-white"
-                            color="green"
-                            icon="mdi-map-marker-plus"
-                        ></v-btn>
-                        <v-btn
-                            density="comfortable"
-                            class="text-white ml-1"
-                            color="orange"
-                            icon="mdi-arrow-right"
-                        ></v-btn>
-                      </template>
-                    </v-data-table>
-                  </v-col>
-
-                  <v-divider vertical></v-divider>
-
-                  <v-col
-                      :cols="vistaMunicipios === 'index' ? 8 : 6"
-                      class="d-flex flex-column align-center justify-center"
-                  >
-                    <v-card-title class="text-center">
-                      Mapa de {{ MunSeleccionado }}
-                    </v-card-title>
-
-                    <div class="pa-5 w-100 d-flex justify-center">
-                      <div style="width: 600px; max-width: 100%;">
-                        <MapaDepartamentos
-                            v-if="tab === 'municipios' && mapMunicipioReady"
-                            :key="mapMunicipioKey"
-                            :feature="geoMunicipio"
-                            :lugares="vistaMunicipios === 'ciudades' ? CiudadesOnMunicipios : []"
-                            :lugar-seleccionado="vistaMunicipios === 'colonias' ? CiudadeSeleccionada : null"
-                            :colonias="vistaMunicipios === 'colonias' ? ColoniasOnMunicipios : []"
-                            :focus-on-selected-place="vistaMunicipios === 'colonias'"
-                        />
-                      </div>
-                    </div>
-                  </v-col>
-                </v-row>
-              </v-card>
-            </v-window-item>
-          </v-window>
-        </v-col>
-      </v-row>
-    </v-card>
-
-    <ModalPinCiudad
-        v-model="modalPin"
-        :lugar="CiudadeSeleccionada"
-        :geo-municipio="geoMunicipio"
-        @save="guardarPin"
-    />
-
-    <ModalPinColonia
-        v-model="modalPinCol"
-        :colonia="ColoniaSeleccionada"
-        :geo-municipio="geoMunicipio"
-        :lugar-padre="CiudadeSeleccionada"
-        :colonias="ColoniasOnMunicipios"
-        @save="guardarPinColonia"
-    />
-  </v-container>
+          <MapaCatalogo :limite="limite" :pines="pines" :foco="foco" :editando="!!editor"
+            :borrador="pinFormulario ?? undefined" @ubicar="ubicar" @seleccionar="seleccionadoId = $event" />
+        </div>
+      </div>
+    </template>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, watch, nextTick } from "vue"
-import { useTilkPestanasStore } from "@/store/tilk.store"
-import { useTabsStore } from "@/store/tabs.store"
-import MapaDepartamentos from "@/components/mapa/MapaDepartamentos.vue";
-import { CiudadeType, DepartamentosType, ColoniaType } from "@apptypes/api/cliente/ClienteType";
-import ModalPinCiudad from "@/components/mapa/ModalPinCiudad.vue";
-import ModalPinColonia from "@/components/mapa/ModalPinColonia.vue";
-import { useDireccionesStore } from "@/store/direcciones.store";
+import axios from 'axios'
+import type { Feature, FeatureCollection } from 'geojson'
+import MapaCatalogo from '~/components/mapa/MapaCatalogo.vue'
 
-const tilkStore = useTilkPestanasStore();
-const tabs = useTabsStore()
-const tabId = computed(() => tabs.activeId)
+type Id = string | number
+type Punto = [number, number]
+type Vista = 'municipios' | 'localidades' | 'colonias'
+type TipoAlta = Exclude<Vista, 'municipios'>
+type Lugar = { id: Id; lat: string | null; lon: string | null }
+type Localidad = Omit<Lugar, 'id'> & { id: string; municipio_id: string; nombres: string; tipo: string | null }
+type Colonia = Omit<Lugar, 'id'> & { id: string; ciudade_id: string; nombre: string }
+type Municipio = { id: string; departamento_id: string; nombre: string; latitud?: string | null; longitud?: string | null }
+type Catalogo = { departamentos: { id: string; nombre: string }[]; municipios: Municipio[]; localidades: Localidad[]; colonias: Colonia[] }
+type Fila = { id: string; padreId: string; nombre: string; detalle: string; pin?: Punto }
+type Editor = { tipo: TipoAlta; id?: string; nombre?: string }
 
-const modalPin = ref(false);
-const modalPinCol = ref(false);
-const tab = ref("departamentos");
-const search = ref("");
-const searchCiudadesOnMunicipio = ref("");
-const searchCiudadesOnColonia = ref("");
-const DepSeleccionado = ref("Honduras");
-const MunSeleccionado = ref("Honduras");
-const vistaMunicipios = ref<"index"|"ciudades"|"colonias">("index");
-const CiudadesOnMunicipios = ref<CiudadeType[] | []>([]);
-const ColoniasOnMunicipios = ref<ColoniaType[] | []>([]);
-const CiudadeSeleccionada = ref<CiudadeType | null>(null);
-const ColoniaSeleccionada = ref<ColoniaType | null>(null)
-const titulo = ref("Municipios")
-const subtitulo = ref("Listado general de municipios de Honduras")
+const { $api2 } = useNuxtApp()
+const ruta = 'direcciones/catalogo'
+const catalogo = ref<Catalogo>({ departamentos: [], municipios: [], localidades: [], colonias: [] })
+const vista = ref<Vista>('localidades')
+const busqueda = ref<string | null>('')
+const departamentoId = ref<string | null>(null)
+const municipioId = ref<string | null>(null)
+const localidadId = ref<string | null>(null)
+const seleccionadoId = ref<string | null>(null)
+const pagina = ref(1)
+const tamanoPagina = 10
+const loading = ref(true)
+const error = ref('')
+const editor = ref<Editor | null>(null)
+const guardando = ref(false)
+const errorGuardar = ref('')
+const form = reactive({ nombre: '', tipo: 'Ciudad', padreId: null as string | null, lat: '', lon: '' })
+const tipos = [{ title: 'Ciudad', value: 'Ciudad' }, { title: 'Aldea', value: 'Aldea' }, { title: 'Caserío', value: 'Caserio' }]
+const limitesMunicipales = shallowRef<Feature[]>([])
+const limitesDepartamentales = shallowRef<Feature[]>([])
 
-const departamentosHeaders = [
-  { title: "Departamento", key: "nombre" },
-]
+function normalizar(valor: string) {
+  return valor.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
+}
 
-const MunicipiosHeaders = [
-  { title: "Departamento", key: "deprtamento_id" },
-  { title: "Municipio", key: "nombre" },
-]
+function punto(lat: string | null, lon: string | null): Punto | null {
+  if (!lat?.trim() || !lon?.trim()) return null
+  const coord: Punto = [Number(lat.trim().replace(',', '.')), Number(lon.trim().replace(',', '.'))]
+  return Number.isFinite(coord[0]) && Math.abs(coord[0]) <= 90 &&
+    Number.isFinite(coord[1]) && Math.abs(coord[1]) <= 180 ? coord : null
+}
 
-const CiudadesHeaders = [
-  { title: "Nombre", key: "nombres" },
-  { title: "Tipo", key: "tipo" },
-  { title: "Acciones", key: "id" },
-]
+const departamentos = computed(() => new Map(catalogo.value.departamentos.map(d => [d.id, d.nombre])))
+const municipios = computed(() => new Map(catalogo.value.municipios.map(m => [m.id, m])))
+const localidades = computed(() => new Map(catalogo.value.localidades.map(l => [l.id, l])))
+const municipiosConEtiqueta = computed(() => catalogo.value.municipios.map(m => ({
+  ...m, etiqueta: [m.nombre, departamentos.value.get(m.departamento_id)].filter(Boolean).join(' · '),
+})))
+const municipiosFiltrados = computed(() => municipiosConEtiqueta.value.filter(m => !departamentoId.value || m.departamento_id === departamentoId.value))
+const localidadesConEtiqueta = computed(() => catalogo.value.localidades.map(l => ({
+  ...l, etiqueta: [l.nombres, municipios.value.get(l.municipio_id)?.nombre].filter(Boolean).join(' · '),
+})))
+const localidadesFiltradas = computed(() => localidadesConEtiqueta.value.filter(l => {
+  const municipio = municipios.value.get(l.municipio_id)
+  return (!municipioId.value || l.municipio_id === municipioId.value) &&
+    (!departamentoId.value || municipio?.departamento_id === departamentoId.value)
+}))
+const opcionesPadre = computed(() => editor.value?.tipo === 'localidades' ? municipiosConEtiqueta.value : localidadesConEtiqueta.value)
 
-const ColoniasHeaders = [
-  { title: "Nombre", key: "nombre" },
-  { title: "Acciones", key: "id" },
-]
+const filas = computed<Fila[]>(() => {
+  if (vista.value === 'municipios') {
+    return municipiosFiltrados.value.map(m => ({ id: m.id, nombre: m.nombre, detalle: departamentos.value.get(m.departamento_id) ?? '', padreId: m.departamento_id }))
+  }
+  if (vista.value === 'localidades') {
+    return localidadesFiltradas.value.map(l => ({
+      id: l.id, nombre: l.nombres, padreId: l.municipio_id, pin: punto(l.lat, l.lon) ?? undefined,
+      detalle: [tipos.find(t => t.value === l.tipo)?.title || l.tipo, municipios.value.get(l.municipio_id)?.nombre].filter(Boolean).join(' · '),
+    }))
+  }
+  const padres = new Set(localidadesFiltradas.value.map(l => l.id))
+  return catalogo.value.colonias.filter(c => padres.has(c.ciudade_id) && (!localidadId.value || c.ciudade_id === localidadId.value))
+    .map(c => ({ id: c.id, nombre: c.nombre, padreId: c.ciudade_id, pin: punto(c.lat, c.lon) ?? undefined, detalle: localidades.value.get(c.ciudade_id)?.nombres ?? '' }))
+})
+const resultados = computed(() => {
+  const filtro = normalizar(busqueda.value ?? '')
+  return filas.value.filter(f => normalizar(f.nombre + ' ' + f.detalle).includes(filtro))
+})
+const paginas = computed(() => Math.max(1, Math.ceil(resultados.value.length / tamanoPagina)))
+const visibles = computed(() => resultados.value.slice((pagina.value - 1) * tamanoPagina, pagina.value * tamanoPagina))
+const seleccionado = computed(() => resultados.value.find(f => f.id === seleccionadoId.value))
+const pines = computed(() => {
+  if (editor.value) return []
+  const filasVisibles = [...visibles.value]
+  if (seleccionado.value && !filasVisibles.some(f => f.id === seleccionado.value?.id)) {
+    filasVisibles.push(seleccionado.value)
+  }
+  return filasVisibles.flatMap(f => f.pin ? [{ id: f.id, nombre: f.nombre, punto: f.pin }] : [])
+})
+const pinFormulario = computed(() => punto(form.lat, form.lon))
 
-const Ciudades = computed(() => {
-  const st = tilkStore.getState(tabId.value, "direcciones");
-  return st?.data?.distritos ?? []
+watch(vista, () => { seleccionadoId.value = null; busqueda.value = ''; pagina.value = 1 }, { flush: 'sync' })
+watch(departamentoId, () => {
+  if (!municipiosFiltrados.value.some(m => m.id === municipioId.value)) municipioId.value = null
+}, { flush: 'sync' })
+watch([municipioId, departamentoId], () => {
+  if (!localidadesFiltradas.value.some(l => l.id === localidadId.value)) localidadId.value = null
+}, { flush: 'sync' })
+watch([busqueda, departamentoId, municipioId, localidadId], () => { pagina.value = 1 })
+watch(paginas, total => { pagina.value = Math.min(pagina.value, total) })
+
+const localidadMapa = computed(() => {
+  if (editor.value) return editor.value.tipo === 'colonias' ? localidades.value.get(form.padreId ?? '') : undefined
+  if (vista.value === 'colonias') return localidades.value.get(seleccionado.value?.padreId ?? localidadId.value ?? '')
+  return undefined
+})
+const municipioMapa = computed(() => {
+  if (editor.value?.tipo === 'localidades') return municipios.value.get(form.padreId ?? '')
+  if (localidadMapa.value) return municipios.value.get(localidadMapa.value.municipio_id)
+  if (!editor.value && seleccionado.value) {
+    if (vista.value === 'municipios') return municipios.value.get(seleccionado.value.id)
+    if (vista.value === 'localidades') return municipios.value.get(seleccionado.value.padreId)
+  }
+  return municipios.value.get(municipioId.value ?? '')
+})
+const limite = computed(() => {
+  const municipio = municipioMapa.value
+  const departamento = departamentos.value.get(municipio?.departamento_id ?? departamentoId.value ?? '') ?? ''
+  const porDepartamento = (f: Feature) => normalizar(String(f.properties?.NAME_1 ?? '')) === normalizar(departamento)
+  const municipal = municipio && limitesMunicipales.value.find(f =>
+    porDepartamento(f) && normalizar(String(f.properties?.NAME_2 ?? '')) === normalizar(municipio.nombre))
+  return municipal || limitesDepartamentales.value.find(porDepartamento)
+})
+const foco = computed(() => {
+  if (editor.value?.id) return seleccionado.value?.pin
+  if (!editor.value && seleccionado.value?.pin) return seleccionado.value.pin
+  const lugar = localidadMapa.value
+  const pinLocalidad = lugar && punto(lugar.lat, lugar.lon)
+  if (pinLocalidad) return pinLocalidad
+  const municipio = municipioMapa.value
+  if (!limite.value && municipio) return punto(municipio.latitud ?? null, municipio.longitud ?? null) ?? undefined
+  return undefined
 })
 
-const Municipios = computed(() => {
-  const st = tilkStore.getState(tabId.value, "direcciones");
-  return st?.data?.municipios ?? [];
-})
+async function cargar() {
+  loading.value = true
+  error.value = ''
+  try {
+    const { data } = await $api2.get<Catalogo>(ruta)
+    catalogo.value = {
+      departamentos: data.departamentos.map(d => ({ ...d, id: String(d.id) })),
+      municipios: data.municipios.map(m => ({ ...m, id: String(m.id), departamento_id: String(m.departamento_id) })),
+      localidades: data.localidades.map(l => ({ ...l, id: String(l.id), municipio_id: String(l.municipio_id) })),
+      colonias: data.colonias.map(c => ({ ...c, id: String(c.id), ciudade_id: String(c.ciudade_id) })),
+    }
+  } catch (e) {
+    error.value = mensaje(e, 'No se pudo cargar el catálogo.')
+  } finally {
+    loading.value = false
+  }
+}
 
-const Departamentos = computed(() => {
-  const st = tilkStore.getState(tabId.value, "direcciones");
-  return st?.data?.departamentos ?? [];
-})
-
-const Colonias = computed(() => {
-  const st = tilkStore.getState(tabId.value, "direcciones");
-  return st?.data?.colonias ?? [];
-})
-
-const selectCiudadePin = (ciudade: CiudadeType) => {
-  modalPin.value = true;
-  CiudadeSeleccionada.value = ciudade
+async function cargarLimites(archivo: string, destino: typeof limitesMunicipales) {
+  try {
+    const res = await fetch('/maps/' + archivo)
+    if (res.ok) destino.value = ((await res.json()) as FeatureCollection).features
+  } catch {
+    // El mapa y los pines siguen disponibles si falla la capa de límites.
+  }
 }
 
 onMounted(() => {
-  refresh();
+  void cargar()
+  void cargarLimites('geo_mapa_municipios.json', limitesMunicipales)
+  void cargarLimites('geo_mapa_departamentos.json', limitesDepartamentales)
 })
 
-const refresh = () => {
-  tilkStore.fetchData(tabId.value, "direcciones", null);
-}
-
-const geoDepartamento = computed(() => {
-  const f = FeatureMap.value
-  if (!f?.geometry) return null
-
-  return {
-    type: "Feature",
-    properties: {
-      nombre: f?.properties?.NAME_1 ?? null,
-      gid: f?.properties?.GID_1 ?? null,
-    },
-    geometry: f.geometry,
+function navegar(fila: Fila) {
+  if (vista.value === 'municipios') {
+    vista.value = 'localidades'
+    departamentoId.value = fila.padreId
+    municipioId.value = fila.id
+  } else {
+    vista.value = 'colonias'
+    municipioId.value = fila.padreId
+    localidadId.value = fila.id
   }
-})
+}
 
-const geoMunicipio = computed(() => {
-  const f = FeatureMapDep.value
-  if (!f?.geometry) return null
+function abrirAlta(tipo: TipoAlta, padreId?: string) {
+  errorGuardar.value = ''
+  editor.value = { tipo }
+  Object.assign(form, { nombre: '', tipo: 'Ciudad', padreId: padreId ?? (tipo === 'localidades' ? municipioId.value : localidadId.value), lat: '', lon: '' })
+}
 
-  return {
-    type: "Feature",
-    properties: {
-      nombre: f?.properties?.NAME_2 ?? null,
-      gid: f?.properties?.GID_2 ?? null,
-      departamento: f?.properties?.NAME_1 ?? null,
-      departamento_gid: f?.properties?.GID_1 ?? null,
-    },
-    geometry: f.geometry,
+function abrirPin(fila: Fila) {
+  if (vista.value === 'municipios') return
+  seleccionadoId.value = fila.id
+  errorGuardar.value = ''
+  editor.value = { tipo: vista.value, id: fila.id, nombre: fila.nombre }
+  Object.assign(form, { padreId: fila.padreId, lat: fila.pin?.[0].toString() ?? '', lon: fila.pin?.[1].toString() ?? '' })
+}
+
+function ubicar(coord: Punto) {
+  if (guardando.value) return
+  form.lat = coord[0].toFixed(7)
+  form.lon = coord[1].toFixed(7)
+}
+
+function mensaje(e: unknown, fallback: string) {
+  if (!axios.isAxiosError(e)) return fallback
+  const detalle = e.response?.data?.message
+  if (Array.isArray(detalle)) return detalle.join(' ')
+  return typeof detalle === 'string' && detalle ? detalle : fallback
+}
+
+async function guardar() {
+  const actual = editor.value
+  if (!actual || guardando.value) return
+  errorGuardar.value = ''
+  const pin = pinFormulario.value
+  if ((actual.id || form.lat.trim() || form.lon.trim()) && !pin) {
+    errorGuardar.value = 'Ingresa una latitud y una longitud válidas o marca el punto en el mapa.'
+    return
   }
-})
-
-const FeatureMap = ref<any>(null)
-const FeatureMapDep = ref<any>(null)
-
-const openModalPincolonia = (colonia: ColoniaType) => {
-  ColoniaSeleccionada.value = colonia;
-  modalPinCol.value = true;
-}
-
-const getDepartamentoFeature = async (nombre: string) => {
-  DepSeleccionado.value = nombre;
-
-  const res = await fetch("/maps/geo_mapa_departamentos.json")
-  const geo = await res.json()
-
-  const nombreBuscado = quitarEspacios(nombre)
-
-  const feature = geo.features.find((f: any) => {
-    const nombreFeature = String(f?.properties?.NAME_1 || "")
-        .replace(/\s+/g, "")
-        .trim()
-
-    return nombreFeature === nombreBuscado
-  })
-
-  FeatureMap.value = feature ?? null
-  remountMapaDepto()
-}
-
-const getMunicipioFeature = async (nombre: string, departamento: string, municipio_id: number) => {
-  titulo.value = 'Ciudades/Aldea/Caserios del municipio ' + nombre;
-  subtitulo.value = 'Listado general de ciudades/aldeas/caserios del municipio de ' + nombre
-  MunSeleccionado.value = nombre;
-
-  const res = await fetch("/maps/geo_mapa_municipios.json")
-  const geo = await res.json()
-  const nombreBuscado = quitarEspacios(nombre)
-
-  const feature = geo.features.find((f: any) => {
-    const nombreFeature = String(f?.properties?.NAME_2 || "")
-        .replace(/\s+/g, "")
-        .trim()
-
-    return nombreFeature === nombreBuscado
-  })
-
-  FeatureMapDep.value = feature ?? null
-
-  const ciudades: CiudadeType[] = Ciudades.value.filter(
-      (ciudade: CiudadeType) => ciudade.municipio_id === municipio_id
-  );
-
-  CiudadesOnMunicipios.value = ciudades;
-  CiudadeSeleccionada.value = null
-  ColoniasOnMunicipios.value = []
-
-  vistaMunicipios.value = 'ciudades'
-  remountMapaMunicipio()
-}
-
-const getColoniasOfCiudade = (ciudade: CiudadeType) => {
-  titulo.value = 'Colonias y barrios de ' + ciudade.nombres + '(' + ciudade.tipo + ')';
-  subtitulo.value =
-      'Listado general de colonias y barrios ' +
-      (
-          ciudade.tipo === 'Aldea'
-              ? 'de la Aldea '
-              : ciudade.tipo === 'Ciudad'
-                  ? 'de la ciudad de '
-                  : 'del caserio '
-      ) +
-      ciudade.nombres
-
-  CiudadeSeleccionada.value = ciudade;
-
-  const colonias = Colonias.value.filter(
-      (colonia: ColoniaType) => colonia.ciudade_id === ciudade.id
-  );
-
-  ColoniasOnMunicipios.value = colonias;
-  vistaMunicipios.value = 'colonias';
-  remountMapaMunicipio()
-}
-
-const quitarEspacios = (text: string) => {
-  return String(text || "").replace(/\s+/g, "")
-}
-
-const selectDepto = (id: number): string => {
-  const dep = Departamentos.value.find((d: DepartamentosType) => d.id === id);
-  return dep?.nombre ?? '-'
-}
-
-const mapDeptoReady = ref(true)
-const mapMunicipioReady = ref(true)
-
-const mapDeptoKey = ref(0)
-const mapMunicipioKey = ref(0)
-
-const remountMapaDepto = async () => {
-  mapDeptoReady.value = false
-  await nextTick()
-  mapDeptoKey.value++
-  mapDeptoReady.value = true
-}
-
-const remountMapaMunicipio = async () => {
-  mapMunicipioReady.value = false
-  await nextTick()
-  mapMunicipioKey.value++
-  mapMunicipioReady.value = true
-}
-
-const guardarPin = (payload: { id: number; lat: number; lon: number }) => {
-  useDireccionesStore().savePinMunicipio(payload, tabId.value)
-}
-
-const guardarPinColonia = async (payload: { id: number; lat: number; lon: number }) => {
-  await useDireccionesStore().savePinColonia(payload, tabId.value);
-}
-
-watch(tab, async (val) => {
-  await nextTick()
-
-  setTimeout(async () => {
-    if (val === 'departamentos') {
-      await remountMapaDepto()
+  if (!actual.id && (!form.padreId || !form.nombre.trim())) {
+    errorGuardar.value = 'Completa el nombre y selecciona el registro superior.'
+    return
+  }
+  guardando.value = true
+  const coords = pin ? { lat: pin[0], lon: pin[1] } : {}
+  try {
+    if (actual.id) {
+      const { data } = await $api2.patch(ruta + '/' + actual.tipo + '/' + actual.id + '/pin', coords)
+      const registro = catalogo.value[actual.tipo].find(r => r.id === actual.id)
+      if (registro) Object.assign(registro, { lat: data.lat, lon: data.lon })
+    } else {
+      const payload = { nombre: form.nombre.trim(), padreId: form.padreId, ...coords }
+      if (actual.tipo === 'localidades') {
+        const { data } = await $api2.post<Localidad>(ruta + '/localidades', { ...payload, tipo: form.tipo })
+        catalogo.value.localidades.push({ ...data, id: String(data.id), municipio_id: String(data.municipio_id) })
+        vista.value = 'localidades'
+        departamentoId.value = municipios.value.get(String(data.municipio_id))?.departamento_id ?? null
+        municipioId.value = String(data.municipio_id)
+        seleccionadoId.value = String(data.id)
+      } else {
+        const { data } = await $api2.post<Colonia>(ruta + '/colonias', payload)
+        const padre = localidades.value.get(String(data.ciudade_id))
+        catalogo.value.colonias.push({ ...data, id: String(data.id), ciudade_id: String(data.ciudade_id) })
+        vista.value = 'colonias'
+        departamentoId.value = municipios.value.get(padre?.municipio_id ?? '')?.departamento_id ?? null
+        municipioId.value = padre?.municipio_id ?? null
+        localidadId.value = String(data.ciudade_id)
+        seleccionadoId.value = String(data.id)
+      }
+      busqueda.value = ''
+      await nextTick()
+      const indice = resultados.value.findIndex(f => f.id === seleccionadoId.value)
+      pagina.value = Math.floor(Math.max(0, indice) / tamanoPagina) + 1
     }
-
-    if (val === 'municipios') {
-      await remountMapaMunicipio()
-    }
-  }, 180)
-})
+    editor.value = null
+  } catch (e) {
+    errorGuardar.value = mensaje(e, 'No se pudo guardar el registro.')
+  } finally {
+    guardando.value = false
+  }
+}
 </script>
 
 <style scoped>
-.border-thin {
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-}
-
-.map-box {
-  width: 100%;
-  height: 500px;
-  border-radius: 20px;
-  overflow: hidden;
-}
+.page-header, .map-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.page-header { margin-bottom: 16px; }
+h1 { font-size: clamp(1.65rem, 3vw, 2.15rem); letter-spacing: -.025em; }
+h2 { font-size: 1.08rem; }
+.page-header p, .map-heading p { color: rgba(var(--v-theme-on-surface), .7); font-size: .875rem; }
+.workspace { display: grid; grid-template-columns: minmax(285px, .74fr) minmax(0, 1.5fr); gap: 16px; align-items: start; }
+.panel { background: rgb(var(--v-theme-surface)); border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); border-radius: 16px; overflow: hidden; }
+.map-heading { padding: 14px 16px; }
+.results { max-height: 410px; overflow: auto; border-block: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); }
+.result { display: flex; align-items: center; padding-right: 8px; }
+.result + .result { border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); }
+.result.selected, .result:hover { background: rgba(var(--v-theme-primary), .10); }
+.result-name { min-width: 0; flex: 1; text-align: left; padding: 10px 14px; }
+.result-name strong, .result-name span { display: block; overflow-wrap: anywhere; }
+.result-name span { font-size: .8rem; color: rgba(var(--v-theme-on-surface), .7); }
+.coordinates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 850px) { .workspace { grid-template-columns: minmax(0, 1fr); } .results { max-height: 265px; } }
 </style>

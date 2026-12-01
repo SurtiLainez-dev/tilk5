@@ -15,6 +15,7 @@
         v-if="activeTab?.appKey === 'contabilidad'"
         :tab-id="activeTab.id"
     />
+    <AuditoriaSide v-if="activeTab?.appKey === 'auditoria'" />
     <DireccionesSide
         v-if="activeTab?.appKey === 'direcciones'"
         :tab-id="activeTab.id"
@@ -108,6 +109,7 @@ import { useVentasStore } from "@/store/ventas/ventas.store";
 
 import ContabilidadApp from "@/pages/apps/contabilidad.vue";
 import ContabilidadSide from "@/components/layouts/Sides/ContabilidadSide.vue";
+import AuditoriaSide from "@/components/layouts/Sides/AuditoriaSide.vue";
 
 import DireccionesApp from "@/pages/apps/direcciones";
 import DireccionesSide from "@/components/layouts/Sides/DireccionesSide.vue";

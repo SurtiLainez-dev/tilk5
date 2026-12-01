@@ -11,7 +11,7 @@
     </div>
 
     <v-row dense>
-      <v-col cols="12" sm="6" md="4" lg="3">
+      <v-col cols="12" sm="6" md="4" lg="4">
         <v-card class="module-card" elevation="0">
           <div class="module-content" @click="toggleMenu('ventas')">
             <div class="module-icon">
@@ -43,6 +43,28 @@
               <!--                <v-icon>mdi-file-search-outline</v-icon>-->
               <!--                <span>Busqueda Profunda</span>-->
               <!--              </button>-->
+            </div>
+          </v-expand-transition>
+        </v-card>
+      </v-col>
+      <v-col cols="12" sm="6" md="4" lg="4">
+        <v-card class="module-card" elevation="0">
+          <button type="button" class="module-content w-100 text-start"
+            :aria-expanded="openMenu === 'cajas'" @click="toggleMenu('cajas')">
+            <div class="module-icon"><v-icon size="32">mdi-cash-register</v-icon></div>
+            <div class="module-text"><h3>Cajas</h3></div>
+            <v-icon class="arrow-icon">{{ openMenu === 'cajas' ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+          </button>
+          <v-expand-transition>
+            <div v-if="openMenu === 'cajas'" class="submenu-list">
+              <button type="button" @click="goTo('/apps/auditoria/cajas/generales')">
+                <v-icon>mdi-clipboard-check-outline</v-icon>
+                <span>Revisión de cierres de caja general</span>
+              </button>
+              <button type="button" disabled class="text-medium-emphasis">
+                <v-icon>mdi-cash-multiple</v-icon>
+                <span>Revisión de cierres de caja chica <small class="d-block">Próximamente</small></span>
+              </button>
             </div>
           </v-expand-transition>
         </v-card>

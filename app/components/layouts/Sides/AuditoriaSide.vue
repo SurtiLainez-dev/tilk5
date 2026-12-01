@@ -7,24 +7,13 @@
           <button
               type="button"
               class="hero-left hero-left--button"
-              @click="toggleLeftDrawer"
-              aria-label="Abrir menú lateral"
+              @click="ui.setSide()"
+              :aria-label="ui.side ? 'Cerrar menú lateral' : 'Abrir menú lateral'"
+              :aria-expanded="ui.side"
           >
             <v-icon size="18" class="mr-2">mdi-view-dashboard</v-icon>
           </button>
-          <span class="brand-title">Auditoria</span>
-        </div>
-        <div class="menus">
-          <MenuSac/>
-        </div>
-
-        <div class="actions">
-          <v-btn icon variant="text" size="small" @click="open('help')">
-            <v-icon>mdi-help-circle-outline</v-icon>
-          </v-btn>
-          <v-btn icon variant="text" size="small" @click="open('settings')">
-            <v-icon>mdi-cog-outline</v-icon>
-          </v-btn>
+          <span class="brand-title">Auditoría</span>
         </div>
       </div>
     </div>
@@ -32,21 +21,12 @@
 </template>
 
 <script setup lang="ts">
-import MenuSac from "~/components/layouts/menu/MenuSac.vue";
-import {useUiStore} from "~/store/ui";
-defineProps<{ tabId: string }>();
+import { useUiStore } from "~/store/ui";
 
-const useUi = useUiStore();
-const toggleLeftDrawer = () =>{
-  useUi.setSide();
-}
+const ui = useUiStore();
 </script>
 
 <style scoped>
-.tilk-shell {
-  width: 100%;
-  min-height: 100%;
-}
 .tilk-topbar {
   position: sticky;
   top: calc(var(--tabs-height) + var(--top-header-height));
@@ -75,33 +55,12 @@ const toggleLeftDrawer = () =>{
   font-size: 14px;
 }
 
-.menus {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-}
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
 
-:deep(.v-btn--icon) {
-  color: rgba(255, 255, 255, 0.92);
-}
 
-.tilk-body {
-  width: 100%;
-  padding: 18px 0 28px;
-}
 
 .tilk-container {
   width: min(1200px, calc(100% - 48px));
   margin: 0 auto;
 }
 
-.tilk-content {
-  padding-top: 18px;
-}
 </style>
