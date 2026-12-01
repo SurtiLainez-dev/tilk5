@@ -86,6 +86,11 @@ const recibirDocumento = async (documento: File) => {
     error.value = e instanceof Error ? e.message : 'No se pudo cargar el documento.'
   } finally { validandoDocumento.value = false }
 }
+const elegirDocumento = (valor: File | File[] | null) => {
+  const documento = Array.isArray(valor) ? valor[0] : valor
+  if (documento) void recibirDocumento(documento)
+  else seleccionarArchivo(null)
+}
 watch(archivo, nuevo => {
   dialogDocumento.value = false
   if (documentoUrl.value) URL.revokeObjectURL(documentoUrl.value)
@@ -193,10 +198,11 @@ const detalleValido = computed(() => {
 // VALIDAR CONFIRMACIÓN POS
 // ==========================================
 
+const montoPosConfirmado = ref<number | null>(null)
 const posConfirmado = computed(() => {
   if (!formaPagoEsPos.value) return true
 
-  if (!formaPagoId.value) return false
+  if (!formaPagoId.value || !montoValido.value || montoPosConfirmado.value !== montoNumerico.value) return false
 
   if (
       formaPagoPosConfirmada.value !==
@@ -227,7 +233,7 @@ const posConfirmado = computed(() => {
 const abrirConfirmacionPos = () => {
   if (
       formularioBloqueado.value ||
-      !formaPagoEsPos.value
+      !formaPagoEsPos.value || !montoValido.value
   ) {
     return
   }
@@ -317,7 +323,7 @@ const confirmarReferenciaPos = (
 
   if (
       !formaPagoEsPos.value ||
-      !formaPagoId.value ||
+      !formaPagoId.value || !montoValido.value ||
       formularioBloqueado.value
   ) {
     return
@@ -351,6 +357,7 @@ const confirmarReferenciaPos = (
   formaPagoPosConfirmada.value =
       String(formaPagoId.value)
 
+  montoPosConfirmado.value = montoNumerico.value
   observacion.value = nuevaObservacion
 
   modalConfirmacionPos.value = false
@@ -929,6 +936,33 @@ const ejecutarAccionRecibo = (
               <div>
 
                 <label class="anticipo-label">
+                  Total recibido *
+                </label>
+
+                <v-text-field
+                    v-model="monto"
+                    prefix="L"
+                    placeholder="0.00"
+                    inputmode="decimal"
+                    variant="outlined"
+                    density="comfortable"
+                    class="anticipo-monto-input"
+                    :disabled="formularioBloqueado"
+                    :error-messages="
+                      monto && !montoValido
+                        ? [
+                            'Ingresa un monto válido con hasta dos decimales.'
+                          ]
+                        : []
+                    "
+                    hide-details="auto"
+                />
+
+              </div>
+
+              <div>
+
+                <label class="anticipo-label">
                   Forma de pago *
                 </label>
 
@@ -943,7 +977,7 @@ const ejecutarAccionRecibo = (
                     prepend-inner-icon="mdi-credit-card-outline"
                     :loading="cargandoFormas"
                     :disabled="
-                      cargandoFormas ||
+                      cargandoFormas || !montoValido ||
                       formularioBloqueado
                     "
                     :error-messages="
@@ -958,7 +992,7 @@ const ejecutarAccionRecibo = (
                 <!-- CONFIRMACIÓN POS PENDIENTE -->
 
                 <v-alert
-                    v-if="formaPagoEsPos && !posConfirmado"
+                    v-if="montoValido && formaPagoEsPos && !posConfirmado"
                     type="warning"
                     variant="tonal"
                     density="compact"
@@ -969,7 +1003,7 @@ const ejecutarAccionRecibo = (
                 </v-alert>
 
                 <v-btn
-                    v-if="formaPagoEsPos && !posConfirmado"
+                    v-if="montoValido && formaPagoEsPos && !posConfirmado"
                     size="small"
                     variant="outlined"
                     color="warning"
@@ -1011,35 +1045,6 @@ const ejecutarAccionRecibo = (
                 >
                   Volver a cargar
                 </v-btn>
-
-              </div>
-
-              <!-- MONTO RECIBIDO -->
-
-              <div>
-
-                <label class="anticipo-label">
-                  Total recibido *
-                </label>
-
-                <v-text-field
-                    v-model="monto"
-                    prefix="L"
-                    placeholder="0.00"
-                    inputmode="decimal"
-                    variant="outlined"
-                    density="comfortable"
-                    class="anticipo-monto-input"
-                    :disabled="formularioBloqueado"
-                    :error-messages="
-                      monto && !montoValido
-                        ? [
-                            'Ingresa un monto válido con hasta dos decimales.'
-                          ]
-                        : []
-                    "
-                    hide-details="auto"
-                />
 
               </div>
 
@@ -1112,7 +1117,7 @@ const ejecutarAccionRecibo = (
               <strong>Adjuntar comprobante</strong>
 
               <p>
-                PDF, JPG, PNG o WEBP. Máximo 15 MB.
+                PDF de hasta 15 MB.
               </p>
 
               <v-btn color="teal-darken-1" variant="tonal" prepend-icon="mdi-camera" class="mb-3"
@@ -1121,7 +1126,7 @@ const ejecutarAccionRecibo = (
               </v-btn>
               <v-file-input
                   :model-value="archivo"
-                  accept=".pdf,.jpg,.jpeg,.png,.webp"
+                  accept="application/pdf,.pdf"
                   label="Seleccionar documento"
                   variant="outlined"
                   density="comfortable"
@@ -1137,7 +1142,7 @@ const ejecutarAccionRecibo = (
                   clearable
                   hide-details="auto"
                   class="anticipo-file-input"
-                  @update:model-value="seleccionarArchivo"
+                  @update:model-value="elegirDocumento"
               />
 
             </div>

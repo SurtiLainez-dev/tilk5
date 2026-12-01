@@ -26,6 +26,17 @@ export interface CajaHistorialCierreComentario {
     created_at: string | null;
 }
 
+export interface CajaHistorialCierreIngreso {
+    id: string;
+    tipo_documento: number;
+    referencia: string | null;
+    total: number | string;
+    forma_pago: string | null;
+    recibo: string | null;
+    factura: string | null;
+    tiene_adjunto: number;
+}
+
 export interface CajaHistorialCierreDetalle extends CajaHistorialCierre {
     total: string;
     ingreso: string;
@@ -41,6 +52,7 @@ export interface CajaHistorialCierreDetalle extends CajaHistorialCierre {
     updated_at: string | null;
 
     comentarios: CajaHistorialCierreComentario[];
+    ingresos?: CajaHistorialCierreIngreso[];
 }
 
 export interface CajaHistorialCierresListado {

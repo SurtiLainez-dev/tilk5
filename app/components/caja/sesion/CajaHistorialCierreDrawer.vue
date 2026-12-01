@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useDisplay } from 'vuetify';
 import DocumentoEscaner from '~/components/documentos/DocumentoEscaner.vue';
 import { CajaHistorialCierresService } from '~/services/caja/caja-historial-cierres.service';
-import type { CajaHistorialCierre, CajaHistorialCierreDetalle } from '@apptypes/response/caja/caja-historial-cierres.types';
+import type { CajaHistorialCierre, CajaHistorialCierreDetalle, CajaHistorialCierreIngreso } from '@apptypes/response/caja/caja-historial-cierres.types';
 
 interface ComprobanteEgreso {
   tipo: string;
@@ -75,9 +75,37 @@ const abierto = computed({
   },
 });
 
-const ocupado = computed(() => cargando.value || guardando.value || imprimiendo.value || viendoDocumento.value || !!viendoEgreso.value);
+const ocupado = computed(() => cargando.value || guardando.value || imprimiendo.value || viendoDocumento.value || !!viendoEgreso.value || viendoIngreso.value);
 
-const anchoDrawer = computed(() => smAndDown.value ? '100vw' : '560px');
+const anchoDrawer = computed(() => smAndDown.value ? '100vw' : 'min(980px, 86vw)');
+
+const secciones = [
+  { id: 'info', titulo: 'Información', icono: 'mdi-information-outline' },
+  { id: 'egresos', titulo: 'Egresos', icono: 'mdi-cash-minus' },
+  { id: 'comentarios', titulo: 'Comentarios', icono: 'mdi-comment-text-outline' },
+  { id: 'ingresos', titulo: 'Ingresos', icono: 'mdi-cash-plus' },
+] as const;
+const seccion = ref<(typeof secciones)[number]['id']>('info');
+const cuerpoDrawer = ref<HTMLElement | null>(null);
+const viendoIngreso = ref(false);
+function cambiarSeccion(id: typeof seccion.value) {
+  seccion.value = id;
+  cuerpoDrawer.value?.scrollTo({ top: 0 });
+}
+async function verIngreso(ingreso: CajaHistorialCierreIngreso, tipo: 'factura' | 'recibo' | 'adjunto') {
+  if (!detalle.value || ocupado.value) return;
+  const fecha = detalle.value.fecha;
+  viendoIngreso.value = true;
+  mensajeError.value = '';
+  try {
+    await servicio.verIngreso(fecha, ingreso, tipo);
+  } catch (error) {
+    mensajeError.value = await servicio.obtenerMensajeError(error);
+  } finally {
+    viendoIngreso.value = false;
+  }
+}
+
 
 const comprobantesEgresos = computed(() => {
   const registros = detalle.value?.egresos;
@@ -386,6 +414,7 @@ watch(
       consultaActual++;
 
       detalle.value = null;
+      cambiarSeccion('info');
       mensajeError.value = '';
       mensajeExito.value = '';
       escanerAbierto.value = false;
@@ -451,9 +480,17 @@ onBeforeUnmount(() => {
 
       <v-divider />
 
+      <nav v-if="detalle" class="cierre-navegacion" aria-label="Secciones del cierre">
+        <v-btn v-for="item in secciones" :key="item.id" :prepend-icon="item.icono"
+          :variant="seccion === item.id ? 'flat' : 'tonal'" color="primary"
+          :aria-pressed="seccion === item.id" @click="cambiarSeccion(item.id)">
+          {{ item.titulo }}
+        </v-btn>
+      </nav>
+
       <!-- CONTENIDO CON SCROLL -->
 
-      <div class="drawer-contenido">
+      <div ref="cuerpoDrawer" class="drawer-contenido">
 
         <v-alert
             v-if="mensajeError"
@@ -485,9 +522,31 @@ onBeforeUnmount(() => {
 
         <template v-else-if="detalle">
 
+          <section v-if="seccion === 'ingresos'" class="seccion">
+            <h4><v-icon icon="mdi-cash-plus" size="18" /> Ingresos del cierre</h4>
+            <p v-if="!detalle.ingresos?.length" class="text-medium-emphasis">No hay ingresos para este cierre.</p>
+            <v-list v-else class="lista-ingresos" aria-label="Ingresos">
+              <v-list-item v-for="ingreso in detalle.ingresos" :key="ingreso.id" class="ingreso-item">
+                <div class="ingreso-resumen">
+                  <strong>{{ ingreso.referencia || ingreso.forma_pago || 'Ingreso de Caja' }}</strong>
+                  <strong>{{ formatoMonto(ingreso.total) }}</strong>
+                </div>
+                <p v-if="ingreso.forma_pago" class="text-body-2 text-medium-emphasis">{{ ingreso.forma_pago }}</p>
+                <div class="d-flex flex-wrap ga-2 mt-2">
+                  <v-btn v-if="ingreso.factura" size="small" color="primary" variant="tonal" prepend-icon="mdi-file-pdf-box"
+                    :disabled="ocupado" @click="verIngreso(ingreso, 'factura')">Factura {{ ingreso.factura }}</v-btn>
+                  <v-btn v-if="ingreso.recibo && [2, 5].includes(Number(ingreso.tipo_documento))" size="small" color="primary" variant="tonal"
+                    prepend-icon="mdi-receipt-text-outline" :disabled="ocupado" @click="verIngreso(ingreso, 'recibo')">Recibo {{ ingreso.recibo }}</v-btn>
+                  <v-btn v-if="Number(ingreso.tiene_adjunto)" size="small" color="primary" variant="tonal" prepend-icon="mdi-paperclip"
+                    :disabled="ocupado" @click="verIngreso(ingreso, 'adjunto')">Comprobante adjunto</v-btn>
+                </div>
+              </v-list-item>
+            </v-list>
+          </section>
+
           <!-- INFORMACIÓN GENERAL -->
 
-          <section class="seccion">
+          <section v-if="seccion === 'info'" class="seccion">
 
             <h4>
               <v-icon icon="mdi-information-outline" size="18" />
@@ -541,7 +600,7 @@ onBeforeUnmount(() => {
 
           <!-- LIQUIDACIÓN -->
 
-          <section class="seccion">
+          <section v-if="seccion === 'info'" class="seccion">
 
             <h4>
               <v-icon icon="mdi-cash-check" size="18" />
@@ -578,7 +637,7 @@ onBeforeUnmount(() => {
 
           <!-- COMPROBANTES DE EGRESOS -->
 
-          <section class="seccion">
+          <section v-if="seccion === 'egresos'" class="seccion">
 
             <h4>
 
@@ -637,7 +696,7 @@ onBeforeUnmount(() => {
 
           <!-- RESUMEN FINANCIERO -->
 
-          <section class="seccion">
+          <section v-if="seccion === 'info'" class="seccion">
 
             <h4>
               <v-icon icon="mdi-calculator-variant-outline" size="18" />
@@ -703,7 +762,7 @@ onBeforeUnmount(() => {
 
           <!-- OBSERVACIÓN DEL RESPONSABLE -->
 
-          <section class="seccion">
+          <section v-if="seccion === 'info'" class="seccion">
 
             <h4>
               <v-icon icon="mdi-note-text-outline" size="18" />
@@ -718,7 +777,7 @@ onBeforeUnmount(() => {
 
           <!-- COMENTARIO DEL AUDITOR -->
 
-          <section class="seccion">
+          <section v-if="seccion === 'comentarios'" class="seccion">
 
             <h4>
               <v-icon icon="mdi-clipboard-account-outline" size="18" />
@@ -733,7 +792,7 @@ onBeforeUnmount(() => {
 
           <!-- HISTORIAL DE COMENTARIOS -->
 
-          <section class="seccion">
+          <section v-if="seccion === 'comentarios'" class="seccion">
 
             <h4>
 
@@ -822,7 +881,7 @@ onBeforeUnmount(() => {
 
           <!-- DOCUMENTO FIRMADO -->
 
-          <section class="seccion">
+          <section v-if="seccion === 'info'" class="seccion">
 
             <h4>
               <v-icon icon="mdi-file-document-check-outline" size="18" />
@@ -1062,6 +1121,16 @@ onBeforeUnmount(() => {
   background: rgb(var(--v-theme-surface));
   box-shadow: -8px 0 30px rgba(0, 0, 0, .15);
 }
+
+.cierre-navegacion { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 10px 14px; flex-shrink: 0; border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); }
+.cierre-navegacion .v-btn { min-width: 0; text-transform: none; letter-spacing: 0; padding-inline: 6px; }
+.lista-ingresos { padding: 0; }
+.ingreso-item { padding: 12px 0; }
+.ingreso-item + .ingreso-item { border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); }
+.ingreso-resumen { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; overflow-wrap: anywhere; }
+.ingreso-item .v-btn { max-width: 100%; letter-spacing: 0; text-transform: none; }
+.ingreso-item .v-btn :deep(.v-btn__content) { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 540px) { .cierre-navegacion { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .drawer-contenedor {
   height: 100dvh;

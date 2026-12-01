@@ -102,10 +102,10 @@ export const useCajaAnticipos = () => {
     const errorArchivo = computed(() => {
         if (!archivo.value) return null
 
-        const tipos = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+        const tipos = ['application/pdf']
 
         if (!tipos.includes(archivo.value.type)) {
-            return 'Selecciona un archivo PDF, JPG, PNG o WEBP.'
+            return 'Selecciona un comprobante PDF.'
         }
 
         if (archivo.value.size > 15 * 1024 * 1024) {

@@ -1,6 +1,7 @@
 import { CajaService } from '~/services/caja/caja.service';
 import type {
     CajaHistorialCierreDetalle,
+    CajaHistorialCierreIngreso,
     CajaHistorialCierresListado,
     CajaHistorialCierresRespuesta,
     CajaHistorialCierreDocumento,
@@ -228,6 +229,34 @@ export const CajaHistorialCierresService = () => {
     // CARGAR DOCUMENTO FIRMADO
     // ==========================================
 
+    const verIngreso = async (fecha: string, ingreso: CajaHistorialCierreIngreso, tipo: 'factura' | 'recibo' | 'adjunto') => {
+        validarFecha(fecha);
+        const ventana = abrirVentana();
+        try {
+            if (tipo === 'adjunto') {
+                const { data } = await $api2.get<{ url: string }>(
+                    rutas.detalle(fecha) + '/ingresos/' + encodeURIComponent(ingreso.id) + '/adjunto',
+                    { headers: cajaService.headersSesionCaja() },
+                );
+                ventana.location.replace(data.url);
+                return;
+            }
+            const codigo = ingreso[tipo];
+            if (!codigo) throw new Error('El ingreso no tiene ese documento.');
+            const { data } = await $api2.get<Blob>(
+                '/documentos/' + tipo + '/' + encodeURIComponent(codigo) + '/pdf',
+                { responseType: 'blob', timeout: 60000 },
+            );
+            await validarPdf(data);
+            const url = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
+            ventana.location.replace(url);
+            window.setTimeout(() => URL.revokeObjectURL(url), 300000);
+        } catch (error) {
+            ventana.close();
+            throw error;
+        }
+    };
+
     const cargarDocumento = async (fecha: string, archivo: File) => {
         validarFecha(fecha);
 
@@ -289,6 +318,7 @@ export const CajaHistorialCierresService = () => {
         imprimir,
         obtenerUrlDocumento,
         verDocumento,
+        verIngreso,
         obtenerUrlComprobanteEgreso,
         verComprobanteEgreso,
         cargarDocumento,
