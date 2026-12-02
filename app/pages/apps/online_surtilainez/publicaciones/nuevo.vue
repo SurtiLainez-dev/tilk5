@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BlogExtrasEditor from '~/components/online/BlogExtrasEditor.vue'
 import {
   computed,
   onBeforeUnmount,
@@ -31,6 +32,7 @@ import {
 } from '~/services/online/publicacion.service'
 
 const router = useRouter()
+const extrasEditor = ref<InstanceType<typeof BlogExtrasEditor>>()
 
 const service =
     PublicacionOnlineService()
@@ -108,9 +110,10 @@ const estados = [
 |--------------------------------------------------------------------------
 */
 
+const textoEditor = ref('')
 const editor = new Editor({
   extensions: [
-    StarterKit,
+    StarterKit.configure({ underline: false, link: false }),
 
     Underline,
 
@@ -128,12 +131,10 @@ const editor = new Editor({
     })
   ],
 
-  content: `
-    <p>
-      Escribe aquí el contenido
-      de la publicación...
-    </p>
-  `,
+  content: '',
+  onUpdate({ editor }) {
+    textoEditor.value = editor.getText()
+  },
 
   editorProps: {
     attributes: {
@@ -150,7 +151,7 @@ const editor = new Editor({
 */
 
 const editorVacio = computed(()=>{
-  return editor.isEmpty
+  return !textoEditor.value.trim()
 })
 
 /*
@@ -337,6 +338,8 @@ const guardar = async ()=>{
       )
     }
 
+    extrasEditor.value?.agregarAlFormulario(data)
+
     const response =
         await service.store(
             data
@@ -399,47 +402,17 @@ onBeforeUnmount(()=>{
 </script>
 
 <template>
-  <div class="publication-editor-page pa-5">
-
-    <!-- HEADER -->
-    <div class="page-header mb-5">
-
-      <div
-          class="d-flex align-center ga-3"
-      >
-
-        <v-btn
-            variant="outlined"
-            prepend-icon="mdi-arrow-left"
-            @click="volver"
-        >
-          Volver
-        </v-btn>
-
-        <div>
-
-          <div class="page-kicker">
-            Publicaciones
-          </div>
-
-          <h1 class="page-title">
-            Nueva publicación
-          </h1>
-
-        </div>
-
+  <div class="publication-editor-page">
+    <header class="page-header">
+      <div>
+        <v-btn variant="text" prepend-icon="mdi-arrow-left" class="back-link px-0" @click="volver">Publicaciones</v-btn>
+        <h1 class="page-title">Nueva publicación</h1>
       </div>
-
-      <v-btn
-          color="primary"
-          prepend-icon="mdi-content-save-outline"
-          :loading="guardando"
-          @click="guardar"
-      >
-        Guardar publicación
+      <v-btn color="primary" rounded="lg" prepend-icon="mdi-content-save-outline"
+          :loading="guardando" @click="guardar">
+        {{ estado === 'PUBLICADO' ? 'Publicar' : 'Guardar publicación' }}
       </v-btn>
-
-    </div>
+    </header>
 
     <!-- ERROR -->
     <v-alert
@@ -463,18 +436,18 @@ onBeforeUnmount(()=>{
 
       <v-col
           cols="12"
-          lg="8"
+          md="8"
       >
 
         <!-- INFORMACIÓN -->
         <v-card
-            variant="outlined"
-            rounded="lg"
+            variant="flat"
+            rounded="xl"
             class="mb-4"
         >
 
           <v-card-title class="pa-5">
-            Información
+            Encabezado
           </v-card-title>
 
           <v-divider />
@@ -510,8 +483,8 @@ onBeforeUnmount(()=>{
 
         <!-- EDITOR -->
         <v-card
-            variant="outlined"
-            rounded="lg"
+            variant="flat"
+            rounded="xl"
         >
 
           <v-card-title class="pa-5">
@@ -875,7 +848,7 @@ onBeforeUnmount(()=>{
           </div>
 
           <!-- ÁREA EDITABLE -->
-          <div class="editor-wrapper">
+          <div class="editor-wrapper" :class="{ 'editor-vacio': editorVacio }">
 
             <EditorContent
                 :editor="editor"
@@ -888,10 +861,7 @@ onBeforeUnmount(()=>{
           <div class="editor-footer">
 
             <span>
-              {{
-                editor.getText()
-                    .length
-              }}
+              {{ textoEditor.length }}
               caracteres
             </span>
 
@@ -914,18 +884,18 @@ onBeforeUnmount(()=>{
 
       <v-col
           cols="12"
-          lg="4"
+          md="4"
       >
 
         <!-- PUBLICACIÓN -->
         <v-card
-            variant="outlined"
-            rounded="lg"
+            variant="flat"
+            rounded="xl"
             class="mb-4"
         >
 
           <v-card-title>
-            Publicación
+            Configuración
           </v-card-title>
 
           <v-divider />
@@ -982,8 +952,8 @@ onBeforeUnmount(()=>{
 
         <!-- PORTADA -->
         <v-card
-            variant="outlined"
-            rounded="lg"
+            variant="flat"
+            rounded="xl"
             class="mb-4"
         >
 
@@ -1054,71 +1024,20 @@ onBeforeUnmount(()=>{
 
         </v-card>
 
-        <!-- RESUMEN DEL ESTADO -->
-        <v-card
-            variant="tonal"
-            rounded="lg"
-        >
-
-          <v-card-text>
-
-            <div
-                class="text-subtitle-2 font-weight-bold mb-2"
-            >
-              Estado al guardar
-            </div>
-
-            <v-chip
-                :color="
-                  estado === 'PUBLICADO'
-                    ? 'success'
-                    : estado === 'BORRADOR'
-                      ? 'warning'
-                      : 'grey'
-                "
-                variant="flat"
-            >
-              {{ estado }}
-            </v-chip>
-
-            <div
-                class="text-caption text-medium-emphasis mt-3"
-            >
-              <template
-                  v-if="
-                    estado ===
-                    'PUBLICADO'
-                  "
-              >
-                La fecha de publicación se
-                establecerá automáticamente
-                al guardar.
-              </template>
-
-              <template
-                  v-else-if="
-                    estado ===
-                    'BORRADOR'
-                  "
-              >
-                La publicación se guardará
-                pero todavía no estará
-                disponible públicamente.
-              </template>
-
-              <template v-else>
-                La publicación permanecerá
-                oculta en el sitio web.
-              </template>
-            </div>
-
-          </v-card-text>
-
-        </v-card>
+        <section class="publicacion-preview" aria-label="Vista previa de la publicación">
+          <img v-if="portadaPreview" :src="portadaPreview" alt="" class="publicacion-preview-imagen">
+          <div class="publicacion-preview-texto">
+            <span class="publicacion-preview-tipo">{{ tipos.find(opcion => opcion.value === tipo)?.title }}</span>
+            <h2>{{ titulo.trim() || 'Título de la publicación' }}</h2>
+            <p v-if="resumen.trim()">{{ resumen.trim() }}</p>
+            <p class="publicacion-visibilidad">{{ estado === 'PUBLICADO' ? 'Visible en el blog al guardar.' : estado === 'BORRADOR' ? 'Se guardará como borrador.' : 'Se guardará oculta.' }}</p>
+          </div>
+        </section>
 
       </v-col>
 
     </v-row>
+    <BlogExtrasEditor ref="extrasEditor" />
 
   </div>
 </template>
@@ -1416,4 +1335,39 @@ onBeforeUnmount(()=>{
   margin: 0 5px;
   background: #cfd8dc;
 }
+
+.publication-editor-page { max-width: 1380px; padding: clamp(14px, 3vw, 40px); }
+.page-header {
+  margin-bottom: 24px;
+  padding: clamp(18px, 3vw, 28px);
+  border-radius: 20px;
+  background: #102b49;
+  color: white;
+  align-items: flex-end;
+}
+.page-title { font-size: clamp(1.55rem, 4vw, 2.15rem); font-weight: 750; }
+.back-link { color: #e6eef9; text-transform: none; }
+.publication-editor-page :deep(.v-card) { border: 1px solid rgba(var(--v-border-color), .16); border-radius: 16px; }
+.publication-editor-page :deep(.v-card-title) { font-size: 1.08rem; font-weight: 700; }
+.editor-wrapper, .editor-wrapper :deep(.tiptap-editor-content) { min-height: 340px; }
+.editor-vacio :deep(.tiptap-editor-content p:first-child::before) {
+  content: 'Escribe aquí el contenido de la publicación…';
+  float: left;
+  height: 0;
+  opacity: .55;
+  pointer-events: none;
+}
+.publicacion-preview { overflow: hidden; border: 1px solid rgba(var(--v-border-color), .16); border-radius: 16px; background: rgb(var(--v-theme-surface)); }
+.publicacion-preview-imagen { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+.publicacion-preview-texto { padding: 18px; overflow-wrap: anywhere; }
+.publicacion-preview-tipo { font-size: .78rem; font-weight: 700; color: rgb(var(--v-theme-primary)); }
+.publicacion-preview h2 { font-size: 1.15rem; line-height: 1.35; margin-block: 5px; }
+.publicacion-preview p { font-size: .875rem; }
+.publicacion-visibilidad { opacity: .72; margin-top: .8rem; }
+@media (max-width: 600px) {
+  .page-header { align-items: stretch; gap: 16px; }
+  .page-header > .v-btn { width: 100%; }
+  .editor-wrapper :deep(.tiptap-editor-content) { padding: 16px; }
+}
+
 </style>

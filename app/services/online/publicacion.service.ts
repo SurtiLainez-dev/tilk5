@@ -1,5 +1,5 @@
 export const PublicacionOnlineService = ()=>{
-    const { $api } = useNuxtApp()
+    const { $api2 } = useNuxtApp()
 
     const loading = ref(false)
 
@@ -14,7 +14,7 @@ export const PublicacionOnlineService = ()=>{
 
         try {
             // @ts-ignore
-            const { data } = await $api.get(
+            const { data } = await $api2.get(
                 'online/publicaciones',
                 { params }
             )
@@ -30,7 +30,7 @@ export const PublicacionOnlineService = ()=>{
 
         try {
             // @ts-ignore
-            const { data } = await $api.get(
+            const { data } = await $api2.get(
                 `online/publicaciones/${encodeURIComponent(slug)}`
             )
 
@@ -45,7 +45,7 @@ export const PublicacionOnlineService = ()=>{
 
         try {
             // @ts-ignore
-            const { data } = await $api.post(
+            const { data } = await $api2.post(
                 'online/publicaciones',
                 formData,
                 {
@@ -75,7 +75,7 @@ export const PublicacionOnlineService = ()=>{
 
         try {
             // @ts-ignore
-            const { data } = await $api.post(
+            const { data } = await $api2.post(
                 `online/publicaciones/${encodeURIComponent(slug)}`,
                 formData,
                 {

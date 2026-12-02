@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BlogExtrasEditor from '~/components/online/BlogExtrasEditor.vue'
 import {
   computed,
   onBeforeUnmount,
@@ -52,6 +53,8 @@ interface Publicacion {
 }
 
 const route = useRoute()
+const extrasEditor = ref<InstanceType<typeof BlogExtrasEditor>>()
+const datosExtras = ref<InstanceType<typeof BlogExtrasEditor>['$props']['inicial']>()
 const router = useRouter()
 
 const service =
@@ -209,6 +212,7 @@ const cargar = async ()=>{
 
     publicacion.value =
         data
+    datosExtras.value = data
 
     titulo.value =
         data.titulo || ''
@@ -470,6 +474,8 @@ const guardar = async ()=>{
       )
     }
 
+    extrasEditor.value?.agregarAlFormulario(data)
+
     const response =
         await service.update(
             slug.value,
@@ -485,6 +491,7 @@ const guardar = async ()=>{
 
     publicacion.value =
         actualizada
+    datosExtras.value = actualizada
 
     portadaActual.value =
         actualizada.imagen_portada ||
@@ -1421,6 +1428,7 @@ onBeforeUnmount(()=>{
         </v-col>
 
       </v-row>
+      <BlogExtrasEditor ref="extrasEditor" :inicial="datosExtras" :slug="slug" />
 
     </template>
 
