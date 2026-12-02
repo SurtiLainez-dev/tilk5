@@ -106,6 +106,7 @@ export type TokenDireccionesType = {
     estado: ActivoBoleanEnum,
     etiqueta: string,
     expires?: string,
+    expires_at?: string,
     id?: number,
     lat: string | null,
     lon: string | null,

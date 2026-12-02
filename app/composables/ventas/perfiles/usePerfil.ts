@@ -152,16 +152,17 @@ export function usePerfil() {
             loadPost.value = false
         }
     }
-    const onNewTokenDireccion = async (id:number, tabId: string, cliente_id: number)=>{
+    const onNewTokenDireccion = async (id:number)=>{
         loadPost.value = true;
         const payload = {id}
         try {
             // @ts-ignore
             await $api.post(DireccionesRountes.direccion_cliente_nuevo_token,payload);
-            await tilk.fetchData(tabId, "perfiles_id", { id: cliente_id }, { force: true });
             useUi.notify("Se ha generado el token exitosamente ", "success")
+            return true;
         }catch (e) {
             useUi.notify("Hubo un error al actualizar esta direccion", "error")
+            return false;
         }finally {
             loadPost.value = false
         }

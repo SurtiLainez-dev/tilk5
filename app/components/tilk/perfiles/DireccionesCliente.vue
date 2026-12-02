@@ -330,6 +330,11 @@
 
             <v-list-item-title class="d-flex flex-wrap align-center ga-2">
               <span class="token-mono">{{ t.token }}</span>
+              <v-btn v-if="sePuedeCompartir(t)"
+                  size="small" variant="tonal" color="primary" prepend-icon="mdi-content-copy"
+                  @click="mostrarEnlace(t.token)">
+                Copiar enlace
+              </v-btn>
 
               <v-chip
                   size="x-small"
@@ -422,6 +427,26 @@
       <MapaUbicaciones :pines="pinesActivos"/>
     </div>
   </v-card>
+  <v-dialog v-model="dialogoEnlace" max-width="600">
+    <v-card title="Enlace para compartir ubicación">
+      <v-card-text>
+        <label for="enlace-captura" class="d-block mb-2">Envía este enlace al cliente.</label>
+        <input id="enlace-captura" ref="campoEnlace" :value="enlaceCaptura" readonly
+            class="w-100 pa-3 border rounded" @focus="seleccionarEnlace">
+        <v-alert v-if="estadoCopia" :type="estadoCopia === 'copiado' ? 'success' : 'warning'"
+            variant="tonal" density="compact" class="mt-3">
+          {{ estadoCopia === 'copiado' ? 'Enlace copiado. Ya puedes pegarlo donde lo necesites.' : 'El navegador bloqueó la copia automática. El enlace está seleccionado para copiarlo manualmente.' }}
+        </v-alert>
+      </v-card-text>
+      <v-card-actions>
+        <v-btn variant="text" @click="dialogoEnlace = false">Cerrar</v-btn>
+        <v-spacer />
+        <v-btn color="primary" variant="flat" prepend-icon="mdi-content-copy" :loading="copiandoEnlace" @click="copiarEnlace">
+          {{ estadoCopia === 'copiado' ? 'Copiar de nuevo' : 'Copiar enlace' }}
+        </v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
 </template>
 
 <script lang="ts" setup>
@@ -435,16 +460,55 @@ import type {EditDireccionClienteRequest} from "@apptypes/request/DireccionesReq
 import { useTabsStore } from "@/store/tabs.store";
 import {useUiStore} from "@/store/ui";
 import {formatFechaHoraDB} from "@/helpers/formatters";
+import { copiarTexto } from '~/utils/copiarTexto'
 
 const props = defineProps<{
   perfil: ClienteType
 }>();
+const emit = defineEmits<{ actualizar: [] }>()
 const tabs = useTabsStore();
 const vista = ref(1);
-const dir   = ref<DireccionClienteType>({})
+const direccionSeleccionada = ref<DireccionClienteType | null>(null)
 const direcciones =  computed(():DireccionClienteType[]=>{
   return props.perfil?.direccion_clientes ? props.perfil?.direccion_clientes : [];
 })
+const dir = computed(() => direcciones.value.find(d => d.id === direccionSeleccionada.value?.id) ?? direccionSeleccionada.value)
+const dialogoEnlace = ref(false)
+const enlaceCaptura = ref('')
+const campoEnlace = ref<HTMLInputElement | null>(null)
+const estadoCopia = ref<'copiado' | 'manual' | ''>('')
+const copiandoEnlace = ref(false)
+
+function sePuedeCompartir(token: TokenDireccionesType) {
+  if (Number(token.used_at) !== 0 || Number(token.estado) !== 1) return false
+  const vence = token.expires_at ?? token.expires
+  if (!vence) return true
+  const fecha = vence.replace(' ', 'T')
+  const conZona = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(fecha) ? fecha : fecha + '-06:00'
+  const instante = Date.parse(conZona)
+  return !Number.isFinite(instante) || instante > Date.now()
+}
+
+function mostrarEnlace(token: string) {
+  enlaceCaptura.value = 'https://surtilainez.com/utilidades/ubicacion/' + encodeURIComponent(token)
+  estadoCopia.value = ''
+  dialogoEnlace.value = true
+}
+
+function seleccionarEnlace() {
+  campoEnlace.value?.select()
+}
+
+async function copiarEnlace() {
+  if (!campoEnlace.value || copiandoEnlace.value) return
+  copiandoEnlace.value = true
+  try {
+    estadoCopia.value = await copiarTexto(campoEnlace.value) ? 'copiado' : 'manual'
+    if (estadoCopia.value === 'manual') seleccionarEnlace()
+  } finally {
+    copiandoEnlace.value = false
+  }
+}
 
 const departamentos = computed(()=>{
   return useDireccionesStore().departamentos ? useDireccionesStore().departamentos : [];
@@ -472,7 +536,7 @@ onMounted(()=>{
   buildPinesActivos(direcciones.value)
 })
 const goEditDireccion = (direccion:DireccionClienteType, typeGo: 'edit' | 'tokens') => {
-  dir.value = direccion;
+  direccionSeleccionada.value = direccion;
   switch (typeGo) {
     case "edit":
       formEditDireccion(direccion);
@@ -534,9 +598,8 @@ const openGoogleMaps = (t: TokenDireccionesType) =>{
   window.tilkDB.openExternal(url);
 }
 const newToken = async ()=>{
-  const tabId = tabs.activeId;
-  onNewTokenDireccion(dir.value.id, tabId, props.perfil.id);
-  vista.value = 1;
+  if (!dir.value || load.value) return;
+  if (await onNewTokenDireccion(dir.value.id)) emit('actualizar');
 }
 
 const onSubmitDir = async () =>{

@@ -68,7 +68,7 @@
 
       <div class="mt-4">
         <ClienteInfo v-if="active === 'info'" :cliente="perfil" @crear-precalificacion="active = 'precalificaciones'" />
-        <DireccionesCliente v-if="active === 'direcciones'" :perfil="perfil"  />
+        <DireccionesCliente v-if="active === 'direcciones'" :perfil="perfil" @actualizar="actualizarPerfilVisible" />
         <ClienteAgendaTelefonica v-if="active === 'agenda'" :key="agendaKey" :perfil="perfil" @actualizado="recargarPerfil"/>
         <ClienteBibliotecaDigital v-if="active === 'documentos'" :cliente="perfil" />
         <ClienteRegistroActualizaciones v-if="active === 'registros_datos'" :cliente="perfil" />
