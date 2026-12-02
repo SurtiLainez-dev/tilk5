@@ -83,6 +83,7 @@
       </v-alert>
 
       <template v-else-if="ficha">
+        <ConstanciasGarantia :folio="String(ficha.cod || slug)" />
         <v-alert
             v-if="error"
             type="warning"
@@ -859,6 +860,7 @@
 </template>
 
 <script setup lang="ts">
+import ConstanciasGarantia from '~/components/sac/politicas/ConstanciasGarantia.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUiStore } from '~/store/ui'

@@ -53,4 +53,21 @@ export const facturacionMenu: MenuModulo[] = [
             },
         ],
     },
+    {
+        key: 'inventario',
+        title: 'Inventario',
+        description: 'Consulta de artículos y trazabilidad por serie',
+        icon: 'mdi-package-variant-closed',
+        disabled: false,
+        options: [
+            {
+                key: 'inventario_series',
+                title: 'Artículos con serie',
+                tabTitle: 'Artículos con serie',
+                icon: 'mdi-barcode-scan',
+                path: '/apps/facturacion/inventario/articulos-con-serie',
+                newTab: true,
+            },
+        ],
+    },
 ]

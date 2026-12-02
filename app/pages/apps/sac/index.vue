@@ -122,6 +122,44 @@
           </v-expand-transition>
         </v-card>
       </v-col>
+      <v-col cols="12" sm="6" md="4" lg="4">
+        <v-card class="module-card" elevation="0">
+          <button
+              type="button"
+              class="module-content w-100 text-left"
+              :aria-expanded="openMenu === 'politicas'"
+              aria-controls="sac-politicas-opciones"
+              @click="toggleMenu('politicas')"
+          >
+            <span class="module-icon garantia-icon">
+              <v-icon size="32">mdi-file-certificate-outline</v-icon>
+            </span>
+            <span class="module-text">
+              <span class="module-title d-block">Políticas de garantías</span>
+              <span class="module-description d-block">Cobertura, condiciones y constancias</span>
+            </span>
+            <v-icon class="arrow-icon">
+              {{ openMenu === 'politicas' ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
+            </v-icon>
+          </button>
+          <v-expand-transition>
+            <div v-show="openMenu === 'politicas'" id="sac-politicas-opciones" class="submenu-list">
+              <button type="button" @click="goTo('/apps/sac/politicas-garantia')">
+                <v-icon size="20">mdi-file-document-outline</v-icon>
+                <span>Ver políticas</span>
+                <v-spacer />
+                <v-icon size="18">mdi-chevron-right</v-icon>
+              </button>
+              <button type="button" @click="goTo('/apps/sac/politicas-garantia?nueva=1')">
+                <v-icon size="20">mdi-plus</v-icon>
+                <span>Nueva política</span>
+                <v-spacer />
+                <v-icon size="18">mdi-chevron-right</v-icon>
+              </button>
+            </div>
+          </v-expand-transition>
+        </v-card>
+      </v-col>
     </v-row>
   </section>
 </template>
@@ -239,14 +277,14 @@ function abrirNuevaPestana(path: string) {
   min-width: 0;
 }
 
-.module-content h3 {
+.module-content h3, .module-title {
   margin: 0;
   font-size: 20px;
   font-weight: 750;
   color: #313b45;
 }
 
-.module-content p {
+.module-content p, .module-description {
   margin: 5px 0 0;
   font-size: 14px;
   color: #77818c;
@@ -348,11 +386,11 @@ function abrirNuevaPestana(path: string) {
     border-radius: 14px;
   }
 
-  .module-content h3 {
+  .module-content h3, .module-title {
     font-size: 18px;
   }
 
-  .module-content p {
+  .module-content p, .module-description {
     font-size: 13px;
   }
 

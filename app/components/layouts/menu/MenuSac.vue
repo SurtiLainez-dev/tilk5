@@ -13,6 +13,8 @@
             title="Traspasos"
             @click="open('sac:traspasos')"
         />
+        <v-list-item title="Ver políticas de garantía" @click="open('sac:politicas')" />
+        <v-list-item title="Nueva política de garantía" @click="open('sac:politicas:nueva')" />
       </v-list>
     </v-card>
 
@@ -63,6 +65,8 @@ const props = defineProps<{ tabId: string }>();
 const open = (key: string)=> {
   const map: Record<string, { to: string; title: string }> = {
     "sac:traspasos":          { to: "/apps/sac/traspasos",      title: "SAC - Traspasos" },
+    "sac:politicas":          { to: "/apps/sac/politicas-garantia", title: "SAC - Políticas de garantía" },
+    "sac:politicas:nueva":    { to: "/apps/sac/politicas-garantia?nueva=1", title: "SAC - Nueva política de garantía" },
   };
 
   const item = map[key];

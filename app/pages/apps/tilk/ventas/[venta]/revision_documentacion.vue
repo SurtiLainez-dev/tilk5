@@ -265,8 +265,9 @@
                   <v-btn color="primary"
                       variant="tonal"
                       prepend-icon="mdi-download-outline"
+                      :loading="documento.tipo === 'GARANTIA' && garantiaProcesando"
                       @click="generarDocumento(documento)">
-                    Descargar
+                    {{ documento.tipo === 'GARANTIA' ? 'Ver e imprimir' : 'Descargar' }}
                   </v-btn>
 
                   <v-btn v-if="!documento.archivo"
@@ -734,10 +735,41 @@
       </v-card>
     </v-dialog>
   </div>
+  <v-dialog v-model="garantiaAdvertencia" max-width="580">
+    <v-card title="Políticas pendientes de verificar">
+      <v-card-text>
+        <p>Confirma la política de estos artículos con SAC. Su cobertura está pendiente de verificar.</p>
+        <ul class="pl-5 mt-3">
+          <li v-for="(item, indice) in garantiaPendientes" :key="indice">
+            {{ item.codigo }} · {{ item.articulo }}{{ item.serie ? ` · Serie ${item.serie}` : '' }}
+          </li>
+        </ul>
+      </v-card-text>
+      <v-card-actions class="flex-wrap">
+        <v-btn @click="garantiaAdvertencia = false">Cerrar</v-btn>
+        <v-btn v-if="garantiaPuedeEmitir" color="primary" :loading="garantiaProcesando" @click="emitirGarantia(true)">
+          Generar con políticas verificadas
+        </v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+  <v-dialog v-model="garantiaVista" max-width="1040" @after-leave="liberarGarantiaPdf">
+    <v-card title="Certificado de garantía">
+      <v-card-text>
+        <iframe v-if="garantiaPdf" :src="garantiaPdf" title="Vista previa del certificado de garantía PDF"
+          style="display: block; width: 100%; height: 65dvh; border: 0" />
+      </v-card-text>
+      <v-card-actions class="flex-wrap">
+        <v-btn @click="garantiaVista = false">Cerrar</v-btn>
+        <v-btn v-if="garantiaPdf" :href="garantiaPdf" target="_blank" rel="noopener" color="primary" prepend-icon="mdi-printer-outline">Abrir PDF para imprimir</v-btn>
+        <v-btn v-if="garantiaPdf" :href="garantiaPdf" download="certificado-garantia.pdf">Descargar PDF</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue"
+import { computed, onMounted, onBeforeUnmount, ref } from "vue"
 import { useRoute } from "vue-router"
 import { useTabsStore } from "~/store/tabs.store"
 import { useTilkPestanasStore } from "~/store/tilk.store"
@@ -766,7 +798,7 @@ type Regalia = {
   cantidad: number
 }
 
-const { $api } = useNuxtApp()
+const { $api, $api2 } = useNuxtApp()
 const route = useRoute()
 const tabs = useTabsStore()
 const tilk = useTilkPestanasStore()
@@ -1167,7 +1199,68 @@ const cargarDocumento = (tipo: DocumentoTipo, event: Event) => {
   input.value = ""
 }
 
+type PendienteGarantia = { codigo: string; articulo: string; serie: string | null }
+const garantiaPendientes = ref<PendienteGarantia[]>([])
+const garantiaPuedeEmitir = ref(false)
+const garantiaProcesando = ref(false)
+const garantiaAdvertencia = ref(false)
+const garantiaVista = ref(false)
+const garantiaPdf = ref('')
+
+function liberarGarantiaPdf() {
+  if (garantiaPdf.value) URL.revokeObjectURL(garantiaPdf.value)
+  garantiaPdf.value = ''
+}
+onBeforeUnmount(liberarGarantiaPdf)
+
+const rutaGarantia = () => `/ventas/${encodeURIComponent(venta.value.slug)}/garantia`
+
+async function emitirGarantia(aceptarPendientes: boolean) {
+  garantiaProcesando.value = true
+  try {
+    const { data } = await $api2.get<Blob>(`${rutaGarantia()}/pdf`, {
+      responseType: 'blob',
+      params: { aceptarPendientes: aceptarPendientes ? '1' : undefined },
+    })
+    liberarGarantiaPdf()
+    garantiaPdf.value = URL.createObjectURL(data)
+    garantiaAdvertencia.value = false
+    garantiaVista.value = true
+  } catch (error: any) {
+    let mensaje = 'No fue posible generar el certificado de garantía.'
+    if (error.response?.data instanceof Blob) {
+      const detalle = await error.response.data.text().then(JSON.parse).catch(() => null)
+      if (typeof detalle?.message === 'string') mensaje = detalle.message
+    }
+    ui.notify(mensaje, 'error')
+  } finally {
+    garantiaProcesando.value = false
+  }
+}
+
+async function revisarGarantia() {
+  if (!venta.value?.slug || garantiaProcesando.value) return
+  garantiaProcesando.value = true
+  try {
+    const { data } = await $api2.get<{ total: number; pendientes: PendienteGarantia[] }>(`${rutaGarantia()}/revision`)
+    if (!data.total) {
+      ui.notify('La venta no tiene artículos para incluir en el certificado.', 'warning')
+    } else if (data.pendientes.length) {
+      garantiaPendientes.value = data.pendientes
+      garantiaPuedeEmitir.value = data.pendientes.length < data.total
+      garantiaAdvertencia.value = true
+    } else {
+      await emitirGarantia(false)
+    }
+  } catch (error: any) {
+    ui.notify(error.response?.data?.message || 'No fue posible consultar las políticas de garantía.', 'error')
+  } finally {
+    garantiaProcesando.value = false
+  }
+}
+
 const generarDocumento = async (documento: DocumentoVenta) => {
+  if (documento.tipo === 'GARANTIA') return revisarGarantia()
   try {
     const token = await ui.solicitarTokenDocumento()
     ui.notify(
