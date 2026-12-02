@@ -111,7 +111,7 @@
             :loading="actualizando"
             :disabled="actualizando"
             aria-label="Actualizar información del cliente"
-            @click="actualizarPerfil"
+            @click="$emit('actualizar')"
         >
           <v-icon
               icon="mdi-refresh"
@@ -130,52 +130,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { ClienteType } from "@/types/api/cliente/ClienteType";
-import { useTabsStore } from "~/store/tabs.store";
-import { useTilkPestanasStore } from "~/store/tilk.store";
-import { useUiStore } from "~/store/ui";
 
 const props = defineProps<{
   cliente: ClienteType | null;
+  actualizando: boolean;
 }>();
 
 defineEmits<{
   (e: "volver"): void;
   (e: "editar"): void;
+  (e: "actualizar"): void;
 }>();
-
-const route = useRoute();
-
-const tabs = useTabsStore();
-const tilk = useTilkPestanasStore();
-const ui = useUiStore();
-
-/*
-|--------------------------------------------------------------------------
-| ESTADO
-|--------------------------------------------------------------------------
-*/
-
-const actualizando = ref(false);
-
-/*
-|--------------------------------------------------------------------------
-| TAB ACTUAL
-|--------------------------------------------------------------------------
-*/
-
-const tabId = computed(() => tabs.activeTabId);
-
-/*
-|--------------------------------------------------------------------------
-| PAYLOAD DEL PERFIL
-|--------------------------------------------------------------------------
-*/
-
-const payload = computed(() => ({
-  id: route.params.id,
-}));
 
 /*
 |--------------------------------------------------------------------------
@@ -225,52 +192,6 @@ const sexoTexto = computed(() => {
   return "—";
 });
 
-/*
-|--------------------------------------------------------------------------
-| ACTUALIZAR PERFIL
-|--------------------------------------------------------------------------
-*/
-
-async function actualizarPerfil() {
-  if (actualizando.value) {
-    return;
-  }
-
-  try {
-    actualizando.value = true;
-
-    await tilk.fetchData(
-        tabId.value,
-        "perfiles_id",
-        payload.value,
-        {
-          force: true,
-        }
-    );
-
-    ui.notify(
-        "Información del cliente actualizada.",
-        "success"
-    );
-
-  } catch (error) {
-
-    console.error(
-        "Error actualizando perfil:",
-        error
-    );
-
-    ui.notify(
-        "No se pudo actualizar la información del cliente.",
-        "error"
-    );
-
-  } finally {
-
-    actualizando.value = false;
-
-  }
-}
 </script>
 
 <style scoped>

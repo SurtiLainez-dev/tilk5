@@ -1,11 +1,13 @@
 <template>
   <div class="pa-4 cliente-page">
-    <div v-if="st.loading">Cargando perfil...</div>
-    <div v-else-if="st.error" class="text-red">{{ st.error }}</div>
+    <div v-if="st.loading && !actualizandoPerfil">Cargando perfil...</div>
+    <div v-else-if="st.error && !perfil" class="text-red">{{ st.error }}</div>
 
     <div v-else-if="perfil">
       <ClienteProfileHeaderCard
           :cliente="perfil"
+          :actualizando="actualizandoPerfil"
+          @actualizar="actualizarPerfilVisible"
           v-model:active="active"
           @editar="() => console.log('editar')"
           @accion="() => console.log('accion')"
@@ -169,6 +171,8 @@ const tilk = useTilkPestanasStore();
 
 const agendaKey = ref(0);
 const reloadPerfilKey = ref(0);
+const actualizandoPerfil = ref(false);
+const ui = useUiStore();
 
 const dialogEditarCarrito = ref(false);
 const carritoEditando = ref<any | null>(null);
@@ -241,6 +245,24 @@ const esTabActivo = computed(() => tabs.activeId === tabId.value)
 const cargarPerfil = async (force = false) => {
   if (!tabId.value || !id.value) return;
   await tilk.fetchData(tabId.value, "perfiles_id", payload.value, { force });
+};
+
+const actualizarPerfilVisible = async () => {
+  if (!tabId.value || !id.value || actualizandoPerfil.value || st.value.loading) return;
+  const pestaña = tabId.value;
+  const consulta = payload.value;
+  actualizandoPerfil.value = true;
+  try {
+    await tilk.fetchData(pestaña, "perfiles_id", consulta, { force: true });
+    const resultado = tilk.getState(pestaña, "perfiles_id", consulta);
+    if (resultado.error || !resultado.data) {
+      ui.notify("No se pudo actualizar la información del cliente.", "error");
+      return;
+    }
+    ui.notify("Información del cliente actualizada.", "success");
+  } finally {
+    actualizandoPerfil.value = false;
+  }
 };
 
 onMounted(async () => {
