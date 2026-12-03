@@ -984,7 +984,7 @@ const route = useRoute()
 const useUi = useUiStore()
 
 const {
-  getDataTraspaso
+  getDataTraspasoPublico: getDataTraspaso
 } = TraspasosService()
 
 

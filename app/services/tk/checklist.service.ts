@@ -1,3 +1,4 @@
+import { useTKStore } from '~/store/tk/tk.store'
 import {TKRoutes} from "@apptypes/routes/tk";
 import {TKCategoryType} from "@apptypes/tk/TKType";
 import {useUiStore} from "@/store/ui";
@@ -5,6 +6,7 @@ import {useUiStore} from "@/store/ui";
 import { useNuxtApp } from "#app"
 export const TKCheckListService = () =>{
     const { $api } = useNuxtApp()
+    const { refrescarTareaActual } = useTKStore()
     const ui = useUiStore()
 
     const saveChecklistState = async (payload: {task_id: number, changes: { checklist_id?: number,temp_key?: string,completado: boolean }[] }) => {
@@ -21,6 +23,7 @@ export const TKCheckListService = () =>{
 
             ui.notify("Checklist actualizado", "success")
 
+            await refrescarTareaActual(payload.task_id)
             return data
         } catch (e: any) {
             const msg =
@@ -43,6 +46,7 @@ export const TKCheckListService = () =>{
             })
 
             ui.notify("Item agregado al checklist", "success")
+            await refrescarTareaActual(payload.task_id)
             return data
         } catch (e: any) {
             const msg =
@@ -67,6 +71,7 @@ export const TKCheckListService = () =>{
             })
 
             ui.notify("Item desactivado", "success")
+            await refrescarTareaActual(payload.task_id)
             return data
         } catch (e: any) {
             const msg =

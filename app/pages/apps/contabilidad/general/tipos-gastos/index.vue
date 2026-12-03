@@ -3,6 +3,9 @@
     <header class="ctg-page-heading gastos-heading">
       <h1>Tipos de Gastos</h1>
       <div class="gastos-acciones">
+        <v-btn variant="tonal" prepend-icon="mdi-folder-multiple-outline" :disabled="cargando || !listo" @click="abrir('agrupadora')">
+          Nueva agrupadora
+        </v-btn>
         <v-btn variant="outlined" prepend-icon="mdi-folder-plus-outline" :disabled="cargando || !listo" @click="abrir('maestra')">
           Nueva cuenta maestra
         </v-btn>
@@ -50,7 +53,7 @@
             <v-list-item v-for="tipo in tiposFiltrados" :key="tipo.id" link @click="abrir('editarTipo', tipo)">
               <template #prepend><v-icon icon="mdi-receipt-text-outline" color="primary" /></template>
               <div class="gastos-nombre">{{ tipo.nombre }}</div>
-              <div class="gastos-meta">{{ tipo.sucursal }} · {{ tipo.cuenta_codigo }} · {{ tipo.maestra }}</div>
+              <div class="gastos-meta">{{ [tipo.sucursal, tipo.cuenta_codigo ?? 'Sin cuenta contable', tipo.agrupadora, tipo.maestra].filter(Boolean).join(' · ') }}</div>
               <div v-if="tipo.detalle" class="gastos-meta">{{ tipo.detalle }}</div>
               <template #append><v-icon icon="mdi-pencil-outline" size="19" /></template>
             </v-list-item>
@@ -69,7 +72,7 @@
               <template #prepend><v-icon icon="mdi-file-tree-outline" color="primary" /></template>
               <div class="gastos-ficha">
                 <div>
-                  <div class="gastos-nombre">{{ cuenta.codigo }} · {{ cuenta.maestra }}</div>
+                  <div class="gastos-nombre">{{ [cuenta.codigo, cuenta.agrupadora, cuenta.maestra].filter(Boolean).join(' · ') }}</div>
                   <div v-if="cuenta.tipo_nombre" class="gastos-meta">Tipo vinculado: {{ cuenta.tipo_nombre }}</div>
                 </div>
                 <v-chip size="small" variant="tonal" :color="cuenta.tipo_id ? 'secondary' : 'success'">
@@ -85,13 +88,33 @@
 
         <v-window-item value="maestras">
           <v-list v-if="maestrasFiltradas.length" lines="two" class="gastos-lista" aria-label="Cuentas maestras de gastos">
-            <v-list-item v-for="maestra in maestrasFiltradas" :key="maestra.id" link @click="abrir('editarMaestra', maestra)">
-              <template #prepend><v-icon icon="mdi-folder-outline" color="primary" /></template>
+            <template v-for="maestra in maestrasFiltradas" :key="maestra.id">
+            <v-list-item link
+              :class="{ 'gastos-cuenta-hija': maestra.agrupadora }"
+              :density="maestra.agrupadora ? 'compact' : undefined"
+              @click="abrir('editarMaestra', maestra)">
+              <template #prepend>
+                <v-icon
+                  :icon="maestra.rol === 'AGRUPADORA' ? 'mdi-folder-multiple-outline' : 'mdi-folder-outline'"
+                  :size="maestra.agrupadora ? 18 : undefined"
+                  :color="maestra.rol === 'AGRUPADORA' ? 'deep-purple' : 'primary'"
+                  aria-hidden="true"
+                />
+              </template>
               <div class="gastos-nombre">{{ maestra.codigo }} · {{ maestra.nombre }}</div>
-              <div class="gastos-meta">{{ maestra.grupo_nombre }}</div>
+              <div class="gastos-meta">{{ [maestra.grupo_nombre, maestra.agrupadora, maestra.rol === 'AGRUPADORA' ? 'Cuenta agrupadora' : null].filter(Boolean).join(' · ') }}</div>
               <div v-if="maestra.detalle" class="gastos-meta">{{ maestra.detalle }}</div>
               <template #append><v-icon icon="mdi-pencil-outline" size="19" /></template>
             </v-list-item>
+            <v-list-item v-for="subcuenta in maestra.subcuentas" :key="subcuenta.id"
+              class="gastos-cuenta-hija gastos-cuenta-sucursal" density="compact" :lines="subcuenta.detalle ? 'two' : 'one'"
+              link @click="abrir('editarSubcuenta', subcuenta)">
+              <template #prepend><v-icon icon="mdi-file-outline" size="17" aria-hidden="true" /></template>
+              <div class="gastos-nombre">{{ subcuenta.codigo }} · {{ subcuenta.nombre }}</div>
+              <div v-if="subcuenta.detalle" class="gastos-meta">{{ subcuenta.detalle }}</div>
+              <template #append><v-icon icon="mdi-pencil-outline" size="19" /></template>
+            </v-list-item>
+            </template>
           </v-list>
           <p v-else-if="!cargando && listo" class="gastos-vacio">No hay cuentas maestras para esta búsqueda.</p>
         </v-window-item>
@@ -115,10 +138,13 @@
             <v-textarea v-model="form.detalle" label="Detalle de uso u observación" variant="outlined" rows="3" maxlength="500" />
 
             <v-select
-              v-if="accion === 'maestra'" v-model="form.grupo" :items="grupos"
+              v-if="accion === 'agrupadora' || accion === 'maestra'" v-model="form.grupo" :items="grupos"
               item-title="nombre" item-value="id" label="Grupo contable" variant="outlined"
-              hint="La cuenta maestra se crea en el catálogo. Puedes vincular sucursales después." persistent-hint
             />
+
+            <v-autocomplete v-if="accion === 'maestra'" v-model="form.agrupadora"
+              :items="agrupadorasDelGrupo" item-title="nombre" item-value="id" label="Cuenta agrupadora"
+              variant="outlined" no-data-text="Crea primero una agrupadora para este grupo." />
 
             <template v-if="accion === 'tipo'">
               <v-autocomplete
@@ -144,6 +170,9 @@
                 {{ mensajeVinculo }}
               </v-alert>
             </template>
+            <v-autocomplete v-if="accion === 'editarTipo' && tipoSinCuenta" v-model="form.cuenta"
+              :items="maestrasVinculables" item-title="etiqueta" item-value="id"
+              label="Vincular cuenta maestra" variant="outlined" clearable />
             <p v-if="contextoEdicion" class="gastos-meta">{{ contextoEdicion }}</p>
           </v-form>
         </v-card-text>
@@ -151,7 +180,7 @@
         <v-card-actions class="gastos-dialogo-acciones">
           <v-btn variant="text" :disabled="guardando" @click="dialogo = false">Cancelar</v-btn>
           <v-btn type="submit" form="form-tipo-gasto" color="primary" variant="flat" :loading="guardando" :disabled="!formValido">
-            {{ accion === 'tipo' || accion === 'maestra' ? 'Crear' : 'Guardar cambios' }}
+            {{ accion === 'tipo' || accion === 'maestra' || accion === 'agrupadora' ? 'Crear' : 'Guardar cambios' }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -164,15 +193,16 @@ definePageMeta({ layout: 'contabilidad-general' })
 useHead({ title: 'Tipos de Gastos | Tilk ERP' })
 
 type Opcion = { id: string; nombre: string }
-type Maestra = Opcion & { codigo: string; detalle: string | null; grupo_nombre: string }
-type Cuenta = Opcion & { codigo: string; maestra_id: string; maestra: string; tipo_id: string | null; tipo_nombre: string | null }
-type Tipo = Opcion & { detalle: string | null; sucursal_id: string; sucursal: string; cuenta_codigo: string; maestra: string }
-type Accion = 'tipo' | 'maestra' | 'editarTipo' | 'editarMaestra'
+type Subcuenta = Opcion & { codigo: string; maestra_id: string; detalle: string | null }
+type Maestra = Opcion & { codigo: string; detalle: string | null; grupo_nombre: string; grupo: string; rol: string | null; agrupadora: string | null }
+type Cuenta = Opcion & { codigo: string; maestra_id: string; maestra: string; agrupadora: string | null; tipo_id: string | null; tipo_nombre: string | null }
+type Tipo = Opcion & { detalle: string | null; sucursal_id: string; sucursal: string; cuenta_codigo: string | null; maestra: string | null; agrupadora: string | null }
+type Accion = 'agrupadora' | 'tipo' | 'maestra' | 'editarTipo' | 'editarMaestra' | 'editarSubcuenta'
 type Modo = 'SUBCUENTA' | 'MAESTRA'
 
 const { $api2 } = useNuxtApp()
 const ruta = '/contabilidad/tipos-gastos'
-const opciones = ref<{ sucursales: Opcion[]; maestras: Maestra[] }>({ sucursales: [], maestras: [] })
+const opciones = ref<{ sucursales: Opcion[]; maestras: Maestra[]; subcuentas?: Subcuenta[] }>({ sucursales: [], maestras: [] })
 const tipos = ref<Tipo[]>([])
 const cuentas = ref<Cuenta[]>([])
 const cuentasFormulario = ref<Cuenta[]>([])
@@ -187,13 +217,14 @@ const modos = [
   { id: 'MAESTRA', nombre: 'Seleccionar una cuenta maestra' },
 ]
 const titulos: Record<Accion, string> = {
-  tipo: 'Nuevo tipo de gasto', maestra: 'Nueva cuenta maestra',
-  editarTipo: 'Editar tipo de gasto', editarMaestra: 'Editar cuenta maestra',
+  agrupadora: 'Nueva cuenta agrupadora', tipo: 'Nuevo tipo de gasto', maestra: 'Nueva cuenta maestra',
+  editarTipo: 'Editar tipo de gasto', editarMaestra: 'Editar cuenta maestra', editarSubcuenta: 'Editar subcuenta de sucursal',
 }
 const accion = ref<Accion>('tipo')
-const form = reactive({ id: '', nombre: '', detalle: '', grupo: '6.1', sucursal: null as string | null,
+const form = reactive({ id: '', nombre: '', detalle: '', grupo: '6.1', agrupadora: null as string | null, sucursal: null as string | null,
   modo: 'SUBCUENTA' as Modo, cuenta: null as string | null })
 const contextoEdicion = ref('')
+const tipoSinCuenta = ref(false)
 const dialogo = ref(false)
 const guardando = ref(false)
 const cargando = ref(false)
@@ -214,21 +245,37 @@ const coincide = (...valores: Array<string | null>) => {
 }
 const tiposFiltrados = computed(() => tipos.value.filter(tipo =>
   (!sucursalFiltro.value || tipo.sucursal_id === sucursalFiltro.value) &&
-  coincide(tipo.nombre, tipo.cuenta_codigo, tipo.maestra, tipo.detalle)))
-const maestrasFiltradas = computed(() => opciones.value.maestras.filter(m =>
-  coincide(m.nombre, m.codigo, m.detalle)))
+  coincide(tipo.nombre, tipo.cuenta_codigo, tipo.maestra, tipo.agrupadora, tipo.detalle)))
+const maestrasFiltradas = computed(() => {
+  const porMaestra = new Map<string, Subcuenta[]>()
+  for (const cuenta of opciones.value.subcuentas ?? []) {
+    const agrupadas = porMaestra.get(cuenta.maestra_id) ?? []
+    agrupadas.push(cuenta)
+    porMaestra.set(cuenta.maestra_id, agrupadas)
+  }
+  return opciones.value.maestras.flatMap(maestra => {
+    const coincideMaestra = coincide(maestra.nombre, maestra.codigo, maestra.agrupadora, maestra.detalle)
+    const subcuentas = (porMaestra.get(maestra.id) ?? []).filter(cuenta =>
+      coincideMaestra || coincide(cuenta.codigo, cuenta.nombre))
+    return coincideMaestra || subcuentas.length ? [{ ...maestra, subcuentas }] : []
+  })
+})
 const cuentasFiltradas = computed(() => cuentas.value.filter(cuenta =>
   (estado.value === 'todas' || (estado.value === 'ocupadas' ? !!cuenta.tipo_id : !cuenta.tipo_id)) &&
-  coincide(cuenta.codigo, cuenta.maestra, cuenta.tipo_nombre)))
+  coincide(cuenta.codigo, cuenta.maestra, cuenta.agrupadora, cuenta.tipo_nombre)))
 
+const agrupadorasDelGrupo = computed(() => opciones.value.maestras.filter(m => m.rol === 'AGRUPADORA' && m.grupo === form.grupo))
+const maestrasVinculables = computed(() => opciones.value.maestras.filter(m => m.rol !== 'AGRUPADORA').map(m => ({
+  id: m.id, codigo: m.codigo, etiqueta: [m.codigo, m.agrupadora, m.nombre].filter(Boolean).join(' · '),
+})))
 const cuentasParaFormulario = computed(() => {
   if (form.modo === 'SUBCUENTA') {
     return cuentasFormulario.value.filter(c => !c.tipo_id).map(c => ({
       id: c.id, codigo: c.codigo, etiqueta: c.codigo + ' · ' + c.maestra, existente: c,
     }))
   }
-  return opciones.value.maestras.map(m => ({
-    id: m.id, codigo: m.codigo, etiqueta: m.codigo + ' · ' + m.nombre,
+  return maestrasVinculables.value.map(m => ({
+    ...m,
     existente: cuentasFormulario.value.find(c => c.maestra_id === m.id),
   }))
 })
@@ -240,7 +287,8 @@ const mensajeVinculo = computed(() => {
   if (cuenta.existente) return 'Se vinculará la subcuenta existente ' + cuenta.existente.codigo + '.'
   return 'Tilk creará la subcuenta de esta sucursal bajo ' + cuenta.codigo + ' al guardar.'
 })
-const formValido = computed(() => !!form.nombre.trim() && (accion.value !== 'tipo' ||
+const formValido = computed(() => !!form.nombre.trim() &&
+  (accion.value !== 'maestra' || agrupadorasDelGrupo.value.some(a => a.id === form.agrupadora)) && (accion.value !== 'tipo' ||
   (!!form.sucursal && !!cuentaElegida.value && !cuentaElegida.value.existente?.tipo_id &&
     !cargandoFormulario.value && !errorCuentasFormulario.value)))
 
@@ -290,15 +338,16 @@ async function cargar() {
   }
 }
 
-function abrir(siguiente: Accion, registro?: Tipo | Maestra) {
+function abrir(siguiente: Accion, registro?: Tipo | Maestra | Subcuenta) {
   accion.value = siguiente
   errorFormulario.value = ''
+  tipoSinCuenta.value = !!registro && 'cuenta_codigo' in registro && !registro.cuenta_codigo
   contextoEdicion.value = registro && ('cuenta_codigo' in registro
-    ? registro.sucursal + ' · Cuenta ' + registro.cuenta_codigo : registro.codigo + ' · ' + registro.grupo_nombre) || ''
+    ? registro.sucursal + ' · ' + (registro.cuenta_codigo || 'Sin cuenta contable') : 'grupo_nombre' in registro ? registro.codigo + ' · ' + registro.grupo_nombre : registro.codigo) || ''
   Object.assign(form, {
     id: registro?.id ?? '', nombre: registro?.nombre ?? '', detalle: registro?.detalle ?? '',
-    grupo: '6.1', sucursal: siguiente === 'tipo' ? sucursalFiltro.value : null,
-    modo: 'SUBCUENTA', cuenta: null,
+    grupo: '6.1', agrupadora: null, sucursal: siguiente === 'tipo' ? sucursalFiltro.value : null,
+    modo: 'MAESTRA', cuenta: null,
   })
   cuentasFormulario.value = []
   errorCuentasFormulario.value = ''
@@ -316,12 +365,18 @@ async function guardar() {
         await $api2.post(ruta, { ...datos, sucursal_id: form.sucursal, cuenta_id: form.cuenta, modo: form.modo })
         vista.value = 'tipos'
         break
+      case 'agrupadora':
       case 'maestra':
-        await $api2.post(ruta + '/maestras', { ...datos, grupo: form.grupo })
+        await $api2.post(ruta + '/maestras', { ...datos, grupo: form.grupo,
+          ...(accion.value === 'agrupadora' ? { agrupadora: true } : { agrupadora_id: form.agrupadora }) })
         vista.value = 'maestras'
         break
       case 'editarTipo':
-        await $api2.patch(ruta + '/' + form.id, datos)
+        await $api2.patch(ruta + '/' + form.id, { ...datos,
+          ...(tipoSinCuenta.value && form.cuenta ? { maestra_id: form.cuenta } : {}) })
+        break
+      case 'editarSubcuenta':
+        await $api2.patch(ruta + '/subcuentas/' + form.id, datos)
         break
       case 'editarMaestra':
         await $api2.patch(ruta + '/maestras/' + form.id, datos)
@@ -340,6 +395,7 @@ async function guardar() {
   }
 }
 
+watch(() => form.grupo, () => { form.agrupadora = null })
 watch([vista, sucursalFiltro], () => { if (vista.value === 'cuentas') void consultarCuentas() })
 watch(() => [dialogo.value, form.sucursal], () => {
   if (dialogo.value && accion.value === 'tipo') void consultarCuentas(true)
@@ -373,6 +429,11 @@ onMounted(cargar)
 .gastos-lista :deep(.v-list-item + .v-list-item) {
   border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
+.gastos-lista :deep(.v-list-item.gastos-cuenta-hija) { padding-block: .35rem; padding-inline-start: 3rem; }
+.gastos-lista :deep(.v-list-item.gastos-cuenta-sucursal) { padding-inline-start: 4.5rem; }
+.gastos-cuenta-hija :deep(.v-list-item__prepend > .v-list-item__spacer) { width: 12px; }
+.gastos-cuenta-hija .gastos-nombre { font-size: .9rem; }
+.gastos-cuenta-hija .gastos-meta { font-size: .8rem; line-height: 1.3; }
 .gastos-nombre { font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
 .gastos-meta { font-size: .85rem; color: rgba(var(--v-theme-on-surface), .7); overflow-wrap: anywhere; }
 .gastos-vacio { padding: 1.5rem 1rem; text-align: center; }

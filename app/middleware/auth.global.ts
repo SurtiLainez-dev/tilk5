@@ -51,6 +51,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
             error
         )
 
+        session.clearSession()
         return navigateTo('/', { replace: true })
     }
 
@@ -59,6 +60,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
             '[TILK MIDDLEWARE] No se pudo recuperar sesión'
         )
 
+        session.clearSession()
         return navigateTo('/', { replace: true })
     }
 

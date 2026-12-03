@@ -1,7 +1,7 @@
 // @ts-ignore
 import { defineStore } from 'pinia'
 // @ts-ignore
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import {
     TKProjetsInboxResType,
     TKTaskGrupoType,
@@ -78,11 +78,12 @@ export const useTKStore = defineStore('tk', () => {
     const TaskCreated    = ref<number | null>(null);
     const ProjectCreator = ref<number | null>(null);
     const ProjectResponsable = ref<number | null>(null)
-    const { $api, $echo }     = useNuxtApp()
+    const { $api }     = useNuxtApp()
     const { playSound } = useTkSound();
     const notificacionStore = useNotificacion()
-    const realtimeStarted = ref(false)
-    const realtimeUserId = ref<string | null>(null)
+    let sesionVersion = 0
+    let solicitudInbox = 0
+    let solicitudProyecto = 0
 
     const setVistaPrincipal = (value: VistaPrincipalesTaskEnum) => {
         vista.value = value
@@ -98,17 +99,20 @@ export const useTKStore = defineStore('tk', () => {
     const setVistaProject = (vista:VistaProjectEnum)=>{
         vistaProject.value = vista;
     }
-    const getInbox = async ()=>{
+    const getInbox = async (silencioso = false)=>{
         const ruta = TKRoutes.inbox;
-        useUi.setLoadGlobal(true)
+        const sesion = sesionVersion;
+        const solicitud = ++solicitudInbox;
+        if (!silencioso) useUi.setLoadGlobal(true)
 
         try {
             // @ts-ignore
             const { data } = await $api.get(ruta)
+            if (sesion !== sesionVersion || solicitud !== solicitudInbox) return;
             Projects.value = data.projects;
             Tasks.value    = data.tasks;
             Grupos.value   = data.grupos;
-            useUi.notify("Inbox cargado", "success")
+            if (!silencioso) useUi.notify("Inbox cargado", "success")
 
             return data
         } catch (e: any) {
@@ -116,44 +120,54 @@ export const useTKStore = defineStore('tk', () => {
                 e?.response?.data?.message ||
                 "Hubo un error al cargar el inbox"
 
-            useUi.notify(msg, "error")
+            if (!silencioso) useUi.notify(msg, "error")
             throw e
         } finally {
-            useUi.setLoadGlobal(false)
+            if (!silencioso) useUi.setLoadGlobal(false)
         }
     }
-    const fetchProject = async (id:number)=>{
+    const fetchProject = async (id:number, silencioso = false)=>{
+        const sesion = sesionVersion;
+        const solicitud = ++solicitudProyecto;
         const ruta = TKRoutes.project_id(id);
-        useUi.setLoadGlobal(true)
-        loadProject.value = true;
-        ProjectCreator.value = null;
-        ProjectResponsable.value = null;
+        if (!silencioso) {
+            useUi.setLoadGlobal(true)
+            loadProject.value = true;
+            ProjectCreator.value = null;
+            ProjectResponsable.value = null;
+        }
         try {
             // @ts-ignore
             const { data } = await $api.get(ruta)
+            if (sesion !== sesionVersion || solicitud !== solicitudProyecto) return
+            if (silencioso && (vistaInbox.value !== VistaTaskInboxEnum.project || Number(Project.value?.id) !== id || vistaProject.value === VistaProjectEnum.edit)) return
             Project.value = data.project;
             ProjectCreator.value = data.project.created_by_user_id;
             ProjectResponsable.value = data.project.responsable_user_id;
-            useUi.notify("Proyecto cargado exitosamente", "success")
+            if (!silencioso) useUi.notify("Proyecto cargado exitosamente", "success")
             return data
         } catch (e: any) {
             const msg =
                 e?.response?.data?.message ||
                 "Hubo un error al cargar el proyecto"
 
-            useUi.notify(msg, "error")
+            if (!silencioso) useUi.notify(msg, "error")
             throw e
         } finally {
-            useUi.setLoadGlobal(false);
-            loadProject.value = false;
+            if (!silencioso && solicitud === solicitudProyecto) {
+                useUi.setLoadGlobal(false);
+                loadProject.value = false;
+            }
         }
     }
     const fetchGrupo = async (id:number)=>{
+        const sesion = sesionVersion;
         const ruta = TKRoutes.task_group+'/'+id;
         useUi.setLoadGlobal(true);
         try{
             // @ts-ignore
             const { data } = await $api.get(ruta)
+            if (sesion !== sesionVersion) return
             Grupo.value = data.grupo;
             DetalleGrupo.value = data;
         }catch (e:any){
@@ -167,103 +181,129 @@ export const useTKStore = defineStore('tk', () => {
             useUi.setLoadGlobal(false);
         }
     }
-    const fetchTask = async (id:number)=>{
-        const ruta = TKRoutes.task_id(id);
-        cleanIDs();
-        useUi.setLoadGlobal(true)
+    let solicitudTarea = 0
+    let abriendoTarea = false
+    let limpiezaNotificaciones: ReturnType<typeof setTimeout> | undefined
+    let refrescoInbox: ReturnType<typeof setTimeout> | undefined
+    let refrescoTarea: ReturnType<typeof setTimeout> | undefined
+    let refrescoProyecto: ReturnType<typeof setTimeout> | undefined
+    let tareaPendiente: number | null = null
+
+    const fetchTask = async (id: number, silencioso = false, remoto = false) => {
+        if (silencioso && abriendoTarea) return
+        const solicitud = ++solicitudTarea
+        const sesion = sesionVersion
+        if (!silencioso) {
+            abriendoTarea = true
+            cleanIDs()
+            useUi.setLoadGlobal(true)
+        }
         try {
-            // @ts-ignore
-            const { data } = await $api.get(ruta)
-            Task.value = data.task;
-            useUi.notify("Tarea cargado exitosamente", "success")
-            setIDs(Task.value)
+            const { data } = await $api.get(TKRoutes.task_id(id))
+            if (solicitud !== solicitudTarea || sesion !== sesionVersion) return
+            if (silencioso && (vistaInbox.value !== VistaTaskInboxEnum.task || Number(Task.value?.id) !== Number(id))) return
+            if (remoto && vistaConEdicion()) {
+                tareaPendiente = id
+                return
+            }
+            Task.value = data.task
+            setIDs(data.task)
             return data
-        } catch (e: any) {
-            const msg =
-                e?.response?.data?.message ||
-                "Hubo un error al cargar la tarea"
-
-            useUi.notify(msg, "error")
-            throw e
+        } catch (error: any) {
+            if (!silencioso && solicitud === solicitudTarea && sesion === sesionVersion) {
+                useUi.notify(error?.response?.data?.message || 'Hubo un error al cargar la tarea', 'error')
+            }
+            throw error
         } finally {
-            useUi.setLoadGlobal(false);
+            if (!silencioso && solicitud === solicitudTarea) {
+                abriendoTarea = false
+                useUi.setLoadGlobal(false)
+            }
         }
     }
-    const initRealtime = () => {
-        if (!process.client) return
 
-        const userId = localStorage.getItem("idUser")
+    const refrescarTareaActual = async (id: number, remoto = false) => {
+        if (Number(Task.value?.id) !== Number(id) || vistaInbox.value !== VistaTaskInboxEnum.task) return
+        await fetchTask(id, true, remoto).catch(() => {
+            if (!remoto) useUi.notify('No se pudo actualizar la tarea. Puedes volver a abrirla para intentar de nuevo.', 'warning')
+        })
+    }
 
-        if (!userId) {
-            realtimeStarted.value = false
-            realtimeUserId.value = null
-            return
-        }
+    const vistaConEdicion = () => [
+        VistaProjectEnum.edit, VistaProjectEnum.checklist, VistaProjectEnum.auditar,
+        VistaProjectEnum.users_list, VistaProjectEnum.documents, VistaProjectEnum.proceso,
+    ].includes(vistaProject.value)
 
-        if (realtimeStarted.value && realtimeUserId.value === userId) {
-            return
-        }
+    const programarTarea = (id: number) => {
+        if (vistaInbox.value !== VistaTaskInboxEnum.task || Number(Task.value?.id) !== id) return
+        tareaPendiente = id
+        clearTimeout(refrescoTarea)
+        if (vistaConEdicion()) return
+        refrescoTarea = setTimeout(() => {
+            if (vistaConEdicion()) return
+            tareaPendiente = null
+            void refrescarTareaActual(id, true)
+        }, 250)
+    }
 
-        if (realtimeStarted.value && realtimeUserId.value && realtimeUserId.value !== userId) {
-            // @ts-ignore
-            $echo.leave(`private-user.${realtimeUserId.value}`)
-        }
+    watch(vistaProject, () => {
+        if (tareaPendiente !== null && !vistaConEdicion()) programarTarea(tareaPendiente)
+    })
 
-        realtimeStarted.value = true
-        realtimeUserId.value = userId
+    const sincronizarRealtime = (conSonido = false) => {
+        clearTimeout(limpiezaNotificaciones)
+        const sesion = sesionVersion
+        limpiezaNotificaciones = setTimeout(async () => {
+            try {
+                await notificacionStore.getNotificaciones()
+                if (sesion === sesionVersion && conSonido) playSound('notification')
+            } catch {
+                // El siguiente evento, reconexión o vuelta a la pestaña reintenta la consulta.
+            }
+        }, 300)
+    }
 
-        // @ts-ignore
-        $echo.private(`private-user.${userId}`)
-            .listen('.task.created', async (e: { project_id: null | number, task_id: number, type: string }) => {
-                console.log("se ha recibido un pushER")
-                console.log(e)
-
-                useUi.notify('Cargando datos', 'success')
-
-                if (e.type === 'project_created' && e.project_id) {
-                    if (Project.value?.id === e.project_id) {
-                        await fetchProject(e.project_id)
-
-                        if (e.task_id) {
-                            setVistaProject(VistaProjectEnum.tasks)
-                        }
-                    }
-
-                } else if (e.task_id && e.type === 'task_created') {
-                    await fetchTask(e.task_id)
-
-                } else if (e.task_id && e.type === 'task_reminder') {
-                    alert("vamos a cargar el recordatorio")
-                    await fetchTask(e.task_id)
-
-                } else if (e.project_id && e.type === 'new_project') {
-                    await getInbox()
-
-                } else if (e.type === 'notificacion' && !e.project_id && !e.task_id) {
-                    playSound('notification')
-                    console.log("entrado a notificaciones")
-
-                    setTimeout(async () => {
-                        await notificacionStore.getNotificaciones()
-                        localStorage.setItem('tk_notificaciones_sync', Date.now().toString())
-                    }, 700)
-
-                } else if (e.type === 'get_inbox' && !e.project_id && !e.task_id) {
-                    await getInbox()
+    const recibirEvento = (evento: { type?: string; task_id?: number | string | null; project_id?: number | string | null }) => {
+        if (evento.type === 'notificacion' || evento.type === 'task_reminder') sincronizarRealtime(true)
+        const id = Number(evento.task_id)
+        if (id > 0) programarTarea(id)
+        const proyecto = Number(evento.project_id)
+        if (proyecto > 0 && Number(Project.value?.id) === proyecto && vistaInbox.value === VistaTaskInboxEnum.project) {
+            clearTimeout(refrescoProyecto)
+            refrescoProyecto = setTimeout(() => {
+                if (!loadProject.value && vistaProject.value !== VistaProjectEnum.edit && Number(Project.value?.id) === proyecto && vistaInbox.value === VistaTaskInboxEnum.project) {
+                    void fetchProject(proyecto, true).catch(() => {})
                 }
-            })
+            }, 250)
+        }
+        if (id > 0 || evento.project_id || evento.type === 'get_inbox') {
+            clearTimeout(refrescoInbox)
+            refrescoInbox = setTimeout(() => { void getInbox(true).catch(() => {}) }, 300)
+        }
     }
 
-    const stopRealtime = () => {
-        if (!process.client) return
+    const resincronizarConexion = () => {
+        sincronizarRealtime()
+        if (vistaInbox.value === VistaTaskInboxEnum.task && Task.value?.id) programarTarea(Number(Task.value.id))
+    }
 
-        if (realtimeUserId.value) {
-            // @ts-ignore
-            $echo.leave(`private-user.${realtimeUserId.value}`)
-        }
-
-        realtimeStarted.value = false
-        realtimeUserId.value = null
+    const limpiarRealtime = () => {
+        sesionVersion++
+        tareaPendiente = null
+        clearTimeout(limpiezaNotificaciones)
+        clearTimeout(refrescoInbox)
+        clearTimeout(refrescoTarea)
+        clearTimeout(refrescoProyecto)
+        Task.value = null
+        Tasks.value = []
+        Project.value = null
+        Projects.value = []
+        Grupo.value = null
+        Grupos.value = []
+        DetalleGrupo.value = null
+        vistaInbox.value = VistaTaskInboxEnum.index
+        cleanIDs()
+        notificacionStore.limpiar()
     }
     const setIDs = (task: TKTaskType) =>{
         TaskAuditor.value   = task.auditor_id;
@@ -303,8 +343,11 @@ export const useTKStore = defineStore('tk', () => {
         fetchProject,
         fetchTask,
         setVistaProject,
-        initRealtime,
+        recibirEvento,
+        sincronizarRealtime,
+        resincronizarConexion,
+        refrescarTareaActual,
         fetchGrupo,
-        stopRealtime,
+        limpiarRealtime,
     }
 })

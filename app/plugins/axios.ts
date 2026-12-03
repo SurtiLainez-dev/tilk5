@@ -86,7 +86,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
         nuxtApp.$router?.currentRoute?.value?.path || '/'
 
     const clearLocalAuth = () => {
-        session.clearSession()
+        session.clearSession(true)
 
         const auth = useAuthStore()
         const modulos = useModulosStore()
@@ -233,21 +233,16 @@ export default defineNuxtPlugin(async (nuxtApp) => {
                 !esEndpointSesion(url)
             ) {
                 const original = err.config as RetryConfig
+                const rechazado = String(original.headers.Authorization ?? '').replace(/^Bearer\s+/i, '')
+                if (rechazado && !session.getToken()) return Promise.reject(err)
 
                 if (!original._tilkRetry) {
                     original._tilkRetry = true
 
-                    const restored = await session.refresh()
-
-                    if (restored) {
-                        const token = session.getToken()
-
-                        if (token) {
-                            original.headers.Authorization =
-                                `Bearer ${token}`
-
-                            return api.request(original)
-                        }
+                    const token = await session.recoverAfter401(rechazado)
+                    if (token) {
+                        original.headers.Authorization = `Bearer ${token}`
+                        return api.request(original)
                     }
                 }
             }

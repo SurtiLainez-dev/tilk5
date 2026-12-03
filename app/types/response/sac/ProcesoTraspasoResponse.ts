@@ -3,14 +3,10 @@ import {VentaType} from "@apptypes/api/venta/VentaType";
 import {ColoniaType} from "@apptypes/api/cliente/ClienteType";
 
 export type ProcesoTraspasoResponse ={
-    data:{
-        traspasos: ProcesoTraspasoType[]
-    }
+    traspasos: ProcesoTraspasoType[]
 }
 export type ProcesoTraspasoIdResponse = {
-    data:{
-        traspaso: ProcesoTraspasoType
-    }
+    traspaso: ProcesoTraspasoType
 }
 export type ProcesoTraspasoType = {
     id: number,
@@ -45,6 +41,7 @@ export enum ProcesoTraspasoEstadosEnum{
     'NO PROCEDE - VENTA NO CANCELADA' = 'NO PROCEDE - VENTA NO CANCELADA',
     'NO PROCEDE - FALTA DOCUMENTACION' = 'NO PROCEDE - FALTA DOCUMENTACION',
     'CASO ENVIADO' = 'CASO ENVIADO',
+    'ENVIADO AL NOTARIO' = 'ENVIADO AL NOTARIO',
     'CASO RETORNADO EXITOSAMENTE' = 'CASO RETORNADO EXITOSAMENTE',
     'CASO ENVIADO AL IP' = 'CASO ENVIADO AL IP',
     'LISTO PARA ENTREGA' = 'LISTO PARA ENTREGA',

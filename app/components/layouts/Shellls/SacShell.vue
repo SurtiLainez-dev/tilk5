@@ -2,7 +2,7 @@
 <template>
   <div
       class="tilk-shell"
-      :class="{ 'garantias-full-width': esRutaGarantias }"
+      :class="{ 'sac-full-width': esAnchoCompleto }"
   >
     <div class="tilk-body">
       <div class="tilk-container tilk-content">
@@ -18,10 +18,11 @@ import { useRoute } from 'vue-router'
 
 const route = useRoute()
 
-const esRutaGarantias = computed(() => {
+const esAnchoCompleto = computed(() => {
   const path = route.path.replace(/\/+$/, '')
 
   return (
+      path === '/apps/sac/traspasos' ||
       path === '/apps/sac/fichas_garantias' ||
       path.startsWith('/apps/sac/fichas_garantias/')
   )
@@ -56,23 +57,23 @@ const esRutaGarantias = computed(() => {
  * PÁGINAS DE FICHAS DE GARANTÍAS
  * Sin restricción de ancho ni márgenes.
  */
-.garantias-full-width {
+.sac-full-width {
   width: 100%;
   min-height: 100dvh;
 }
 
-.garantias-full-width .tilk-body {
+.sac-full-width .tilk-body {
   width: 100%;
   padding: 0;
 }
 
-.garantias-full-width .tilk-container {
+.sac-full-width .tilk-container {
   width: 100%;
   max-width: none;
   margin: 0;
 }
 
-.garantias-full-width .tilk-content {
+.sac-full-width .tilk-content {
   padding-top: 0;
 }
 </style>

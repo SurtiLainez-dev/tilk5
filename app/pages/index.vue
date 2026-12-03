@@ -65,7 +65,6 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useTKStore } from '~/store/tk/tk.store'
 import { useUiStore } from '@/store/ui'
 import { useLoginAuthUser } from '@/composables/login/useLoginAuthUser'
 
@@ -74,7 +73,6 @@ definePageMeta({
 })
 
 const ui = useUiStore()
-const tkStore = useTKStore()
 
 const { login } = useLoginAuthUser()
 
@@ -113,9 +111,6 @@ const onLogin = async () => {
         'Has accedido exitosamente',
         'success'
     )
-
-    // Mantener las conexiones en tiempo real.
-    tkStore.initRealtime()
 
     await navigateTo('/inicio', {
       replace: true

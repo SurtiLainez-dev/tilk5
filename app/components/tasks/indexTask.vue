@@ -33,7 +33,7 @@
               Grupo
             </v-btn>
 
-            <v-btn icon="mdi-refresh" variant="tonal" @click="getInbox" />
+            <v-btn icon="mdi-refresh" variant="tonal" @click="getInbox()" />
 
             <v-btn
                 v-if="admin === 1"

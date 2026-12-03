@@ -1,6 +1,7 @@
 import {TKRoutes} from "@apptypes/routes/tk";
 import {TKCategoryType} from "@apptypes/tk/TKType";
 import {useUiStore} from "@/store/ui";
+import { useTKStore } from '~/store/tk/tk.store'
 
 export type StoreTaskAttachmentPayload = {
     task_id: number | string
@@ -13,6 +14,7 @@ export type StoreTaskAttachmentPayload = {
 export const TKAttachmentService = () =>{
     const { $api } = useNuxtApp();
     const useUi    = useUiStore();
+    const { refrescarTareaActual } = useTKStore()
 
     const saveAttachment = async (payload: {
         task_id: number | string
@@ -38,6 +40,7 @@ export const TKAttachmentService = () =>{
                 },
             })
             useUi.notify('El documento se cargó exitosamente','success')
+            await refrescarTareaActual(Number(payload.task_id))
         }catch (e){
             useUi.notify('Hubo un error al registrar el documento','error')
         }finally {

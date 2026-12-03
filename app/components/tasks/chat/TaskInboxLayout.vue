@@ -130,6 +130,7 @@ const activeConversationId = ref(1)
 const loading = ref(false)
 const isMobile = ref(false)
 const isMobileContentOpen = ref(false)
+let seleccion = 0
 
 const checkMobile = () => {
   isMobile.value = window.innerWidth <= 960
@@ -137,6 +138,8 @@ const checkMobile = () => {
 
 
 const openIndex = () => {
+  seleccion++
+  loading.value = false
   setVistaInbox(VistaTaskInboxEnum.index)
 
   if (isMobile.value) {
@@ -169,6 +172,7 @@ const volverSidebar = () => {
 }
 
 const selectConversation = async (payload: { id: number; type: VistaTaskInboxEnum }) => {
+  const solicitud = ++seleccion
   activeConversationId.value = payload.id
   loading.value = true
 
@@ -180,9 +184,7 @@ const selectConversation = async (payload: { id: number; type: VistaTaskInboxEnu
     }
 
     if (payload.type === VistaTaskInboxEnum.task) {
-      if (!Task.value || Task.value.id !== payload.id) {
-        await fetchTask(payload.id)
-      }
+      await fetchTask(payload.id)
     }
 
     if (payload.type === VistaTaskInboxEnum.grupo) {
@@ -190,14 +192,17 @@ const selectConversation = async (payload: { id: number; type: VistaTaskInboxEnu
         await fetchGrupo(payload.id)
       }
     }
-  } finally {
-    loading.value = false
+    if (solicitud !== seleccion) return
     setVistaInbox(payload.type)
 
     if (isMobile.value) {
       isMobileContentOpen.value = true
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
+  } catch {
+    // El store ya muestra el error. Se conserva la conversación abierta.
+  } finally {
+    if (solicitud === seleccion) loading.value = false
   }
 }
 </script>

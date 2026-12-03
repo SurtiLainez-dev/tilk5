@@ -19,7 +19,7 @@ type FormStatusRes = {
 export const TKStatusService = () => {
     const { $api } = useNuxtApp()
     const useUi = useUiStore()
-    const {setVistaProject} = useTKStore();
+    const {setVistaProject, refrescarTareaActual} = useTKStore();
 
     const getStatusTK = async () => {
         const url = TKRoutes.status
@@ -91,6 +91,7 @@ export const TKStatusService = () => {
             if (data.data === 'CERRADA POR EL USUARIO')
                 setVistaProject(VistaProjectEnum.index);
 
+            await refrescarTareaActual(task_id)
             return data
         } catch (e: any) {
             const msg =
@@ -118,6 +119,7 @@ export const TKStatusService = () => {
             comentario,
         })
 
+        await refrescarTareaActual(task_id)
         return data
     }
 

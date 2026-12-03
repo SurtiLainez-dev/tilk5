@@ -7,24 +7,32 @@ export const useNotificacion = defineStore('notificacion', () => {
     const Notificaciones = ref<NotificacionType[]>([])
     const loading = ref(false)
     const { $api } = useNuxtApp()
+    let solicitud = 0
 
     const cantNotificaciones = computed(() => Notificaciones.value.length)
     const cantNotificacionesAbiertas = computed(() => Notificaciones.value.filter((n:any) => Boolean(n.abierta)).length)
     const cantNotificacionesPendientes = computed(() => Notificaciones.value.filter((n:any) => !Boolean(n.abierta)).length)
 
     const getNotificaciones = async () => {
+        const actual = ++solicitud
         loading.value = true
 
         try {
             // @ts-ignore
             const { data } = await $api.get('tilk-notificaciones')
 
-            Notificaciones.value = data?.notificaciones?.data || []
+            if (actual === solicitud) Notificaciones.value = data?.notificaciones?.data || []
 
             return data
         } finally {
-            loading.value = false
+            if (actual === solicitud) loading.value = false
         }
+    }
+
+    const limpiar = () => {
+        solicitud++
+        Notificaciones.value = []
+        loading.value = false
     }
 
     const marcarAbiertaLocal = (id: number) => {
@@ -77,6 +85,7 @@ export const useNotificacion = defineStore('notificacion', () => {
         cantNotificacionesPendientes,
         notificacionesOrdenadas,
         getNotificaciones,
+        limpiar,
         refreshNotificaciones,
         abrirNotificacion,
         agregarNotificacion,

@@ -1,3 +1,4 @@
+import { useTKStore } from '~/store/tk/tk.store'
 import { TKRoutes } from "@apptypes/routes/tk"
 import { useUiStore } from "@/store/ui"
 import type { TKTagType} from "@apptypes/tk/TKType";
@@ -21,6 +22,7 @@ type UpdateTagRes = {
 
 export const TKTagService = () => {
     const { $api } = useNuxtApp()
+    const { refrescarTareaActual } = useTKStore()
     const useUi = useUiStore()
 
     const getTagTK = async () => {
@@ -91,6 +93,7 @@ export const TKTagService = () => {
             })
 
             useUi.notify("Etiquetas agregadas exitosamente", "success")
+            await refrescarTareaActual(task_id)
             return data
         } catch (e: any) {
             const msg =
@@ -115,6 +118,7 @@ export const TKTagService = () => {
             })
 
             useUi.notify("Etiquetas removida exitosamente", "success")
+            await refrescarTareaActual(task_id)
             return data
         } catch (e: any) {
             const msg =

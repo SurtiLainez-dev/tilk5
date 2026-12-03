@@ -46,10 +46,14 @@
           class="cart-readonly-alert mx-4 my-2"
           icon="mdi-lock-outline"
       >
-        Este carrito ya fue convertido a venta y no puede modificarse.
+        Carrito en estado {{ detalleLocal?.carrito?.estado }}. Solo se pueden editar carritos abiertos.
       </v-alert>
 
       <v-divider />
+      <v-alert v-if="!carritoSoloLectura && !planesTodosContado && unidadesAgrupadas" type="warning"
+          variant="tonal" density="compact" class="mx-4 my-2">
+        Para solicitar crédito, separa las líneas con varias unidades y selecciona un plan para cada una.
+      </v-alert>
 
       <!-- ========================================================
            CUERPO
@@ -344,6 +348,11 @@
                     </div>
 
                     <div class="item-actions">
+                      <v-btn v-if="!carritoSoloLectura && Number(item.cantidad) > 1"
+                          size="small" variant="tonal" color="primary" :loading="separandoUnidades"
+                          @click.stop="separarUnidades(item.id)">
+                        Separar unidades para crédito
+                      </v-btn>
                       <v-chip
                           v-if="planSeleccionadoPorItem(item.id)"
                           size="x-small"
@@ -1068,6 +1077,25 @@ const planesSeleccionados = ref<any[]>(
 )
 
 const carritoService = CarritoCompraService()
+const { $api2 } = useNuxtApp()
+const separandoUnidades = ref(false)
+
+async function separarUnidades(linea: string | number) {
+  const slug = detalleLocal.value?.carrito?.slug
+  if (!slug || separandoUnidades.value || carritoSoloLectura.value || guardandoPlanes.value) return
+  separandoUnidades.value = true
+  try {
+    await $api2.post(`/carritos/${encodeURIComponent(slug)}/articulos/${encodeURIComponent(String(linea))}/separar-unidades`)
+    detalleLocal.value = await getDetallesCarrito(slug)
+    cargarPlanesGuardados(detalleLocal.value)
+    infoGuardada.value = false
+    useUi.notify('Selecciona un plan para cada unidad.', 'success')
+  } catch (error) {
+    useUi.notify(obtenerMensajeError(error, 'No se pudieron separar las unidades.'), 'error')
+  } finally {
+    separandoUnidades.value = false
+  }
+}
 const generandoVentaContado = ref(false)
 const loadingInterno = ref(false)
 const guardandoPlanes = ref(false)
@@ -1121,6 +1149,12 @@ const totalArticulos = computed(() => {
 const planesConfigurados = computed(
     () => planesSeleccionados.value.length
 )
+const cantidadesCubiertas = computed(() => (detalleLocal.value?.items ?? []).every(item => {
+  const planes = planesSeleccionados.value.filter(plan => String(plan.cuerpo_carrito_compra_id) === String(item.id))
+  if (planes.length !== 1 || Number(planes[0]?.cantidad) !== Number(item.cantidad)) return false
+  return planesTodosContado.value || Number(item.cantidad) === 1
+}))
+const unidadesAgrupadas = computed(() => (detalleLocal.value?.items ?? []).some(item => Number(item.cantidad) > 1))
 
 const totalCredito = computed(() => {
   return redondear(
@@ -1865,6 +1899,7 @@ const puedeAvanzar = computed(() => {
       planesConfigurados.value ===
       totalArticulos.value &&
       infoGuardada.value &&
+      cantidadesCubiertas.value &&
       !carritoMixtoInvalido.value
   )
 })
@@ -2755,6 +2790,10 @@ async function enviarSolicitudCredito(
     firma: FirmaResultado
 ) {
   if (guardandoSdc.value) {
+    return
+  }
+  if (carritoSoloLectura.value || !puedeAvanzar.value || planesTodosContado.value) {
+    useUi.notify('Verifica que el carrito siga abierto y cada unidad tenga un plan de crédito guardado.', 'warning')
     return
   }
 

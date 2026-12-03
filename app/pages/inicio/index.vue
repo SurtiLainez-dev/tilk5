@@ -101,13 +101,11 @@
 import { onMounted, ref } from "vue"
 import { storeToRefs } from "pinia"
 import { useTabsStore } from "~/store/tabs.store"
-import { useTKStore } from "~/store/tk/tk.store"
 import { useUiStore } from "~/store/ui"
 import { useModulosStore, type LauncherApp } from "~/store/modulos.store"
 
 const tabsStore = useTabsStore()
 const useUi = useUiStore()
-const { initRealtime } = useTKStore()
 
 const modulosStore = useModulosStore()
 const { activos: apps } = storeToRefs(modulosStore)

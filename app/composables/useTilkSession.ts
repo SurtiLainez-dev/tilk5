@@ -7,6 +7,7 @@ type TilkSessionResponse = {
 }
 
 let refreshPromise: Promise<boolean> | null = null
+let revisionSesion = 0
 
 const CHANNEL_NAME = 'tilk_auth_sync'
 const REFRESH_LOCK_KEY = 'tilk_refresh_lock'
@@ -55,6 +56,7 @@ export function useTilkSession() {
     }
 
     function clearSession(broadcast = false) {
+        revisionSesion++
         token.value = null
         expiresAt.value = 0
 
@@ -169,6 +171,7 @@ export function useTilkSession() {
             return refreshPromise
         }
 
+        const revision = revisionSesion
         refreshPromise = (async () => {
             console.log('[TILK SESSION] Iniciando recuperación')
 
@@ -185,6 +188,7 @@ export function useTilkSession() {
 
                 while (Date.now() < limite) {
                     await esperar(250)
+                    if (revision !== revisionSesion) return false
 
                     if (
                         token.value &&
@@ -210,6 +214,7 @@ export function useTilkSession() {
                     }
                 )
 
+                if (revision !== revisionSesion) return false
                 if (!response?.success?.token) {
                     console.warn(
                         '[TILK SESSION] Refresh sin access token'
@@ -268,7 +273,9 @@ export function useTilkSession() {
         // ya tiene un token actualizado.
         solicitarTokenOtraPestana()
 
+        const revision = revisionSesion
         await esperar(150)
+        if (revision !== revisionSesion) return null
 
         if (
             token.value &&

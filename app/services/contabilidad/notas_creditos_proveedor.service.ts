@@ -1,11 +1,12 @@
 
 export interface NotaCreditoProveedor {
+    id: string
     referencia: string
     proveedor: string
     concepto: string
     total: number
     fecha_creado: string
-    file: string | null
+    tiene_archivo: boolean
 }
 
 export interface FacturaProveedor {
@@ -38,23 +39,30 @@ export interface VincularNotaCreditoResponseType {
     message: string
 }
 
-const NOTAS_CREDITO_URL = 'notas_credito_proveedor/v.2/pendientes_aplicar'
+const NOTAS_CREDITO_BASE = 'notas_credito_proveedor/v.2'
+const NOTAS_CREDITO_URL = NOTAS_CREDITO_BASE + '/pendientes_aplicar'
 
 const FACTURAS_BUSCAR_URL = 'contabilidad/proveedores/facturas/buscar'
 
 export const NotasCreditoProveedorService = () => {
-    const { $api } = useNuxtApp()
+    const { $api, $api2 } = useNuxtApp()
 
     const obtenerPendientes =
         async (): Promise<NotasCreditoResponseType> => {
 
-        // @ts-ignore
         const { data } =
-        await $api.get<NotasCreditoResponseType>(
+        await $api2.get<NotasCreditoResponseType>(
             NOTAS_CREDITO_URL
         )
 
         return data
+    }
+
+    async function obtenerDocumento(id: string) {
+        const { data } = await $api2.get<{ url: string }>(
+            NOTAS_CREDITO_BASE + '/' + encodeURIComponent(id) + '/documento',
+        )
+        return data.url
     }
 
     const buscarFacturas =
@@ -106,6 +114,7 @@ export const NotasCreditoProveedorService = () => {
 
     return {
         obtenerPendientes,
+        obtenerDocumento,
         buscarFacturas,
         vincularNotaCredito
     }

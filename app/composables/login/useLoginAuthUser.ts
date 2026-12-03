@@ -206,7 +206,7 @@ export function useLoginAuthUser() {
 
         // Limpiar el estado solamente después
         // de que el servidor confirme el logout.
-        session.clearSession()
+        session.clearSession(true)
 
         console.log('[TILK AUTH] LOGOUT 05 - Estado del token', {
             tokenPresente: !!session.getToken(),

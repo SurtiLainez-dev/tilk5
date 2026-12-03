@@ -28,8 +28,8 @@
         <template #item.total="{ item }"><strong>{{ moneda(item.total) }}</strong></template>
         <template #item.fecha_creado="{ item }">{{ fecha(item.fecha_creado) }}</template>
         <template #item.file="{ item }">
-          <v-btn v-if="item.file" size="small" variant="text" color="primary" icon="mdi-file-pdf-box"
-                 aria-label="Abrir documento" @click.stop="abrirArchivo(item.file)" />
+          <v-btn v-if="item.tiene_archivo" size="small" variant="text" color="primary" icon="mdi-file-pdf-box"
+                 aria-label="Abrir PDF para imprimir" @click.stop="abrirArchivo(item)" />
           <span v-else class="muted">Sin archivo</span>
         </template>
         <template #item.acciones="{ item }">
@@ -51,8 +51,8 @@
             <div class="detail-row"><span>Concepto</span><strong>{{ notaSeleccionada.concepto }}</strong></div>
             <div class="detail-row"><span>Fecha</span><strong>{{ fecha(notaSeleccionada.fecha_creado) }}</strong></div>
             <div class="detail-row"><span>Total nota</span><strong class="amount">{{ moneda(notaSeleccionada.total) }}</strong></div>
-            <v-btn v-if="notaSeleccionada.file" class="mt-3" variant="text" color="primary" prepend-icon="mdi-file-pdf-box"
-                   @click="abrirArchivo(notaSeleccionada.file)">Ver archivo de nota</v-btn>
+            <v-btn v-if="notaSeleccionada.tiene_archivo" class="mt-3" variant="text" color="primary" prepend-icon="mdi-file-pdf-box"
+                   @click="abrirArchivo(notaSeleccionada)">Abrir PDF para imprimir</v-btn>
           </v-card>
 
           <div class="section-title mt-6">Buscar factura de proveedor</div>
@@ -181,11 +181,22 @@ function fecha(valor: string) {
   const parte = valor.substring(0, 10).split('-')
   return parte.length === 3 ? `${parte[2]}/${parte[1]}/${parte[0]}` : valor
 }
-function abrirArchivo(url: string | null) {
-  if (!url || !import.meta.client) return
-  const destino = new URL(url, window.location.origin)
-  if (!['http:', 'https:'].includes(destino.protocol)) return
-  window.open(destino.href, '_blank', 'noopener,noreferrer')
+async function abrirArchivo(nota: NotaCreditoProveedor) {
+  if (!nota.tiene_archivo || !import.meta.client) return
+  const ventana = window.open('about:blank', '_blank')
+  if (!ventana) {
+    avisar('El navegador bloqueó la pestaña del PDF.', 'error')
+    return
+  }
+  ventana.opener = null
+  try {
+    const destino = new URL(await service.obtenerDocumento(nota.id))
+    if (!['http:', 'https:'].includes(destino.protocol)) throw new Error('URL de documento inválida')
+    ventana.location.replace(destino.href)
+  } catch {
+    ventana.close()
+    avisar('No se pudo abrir el documento de la nota.', 'error')
+  }
 }
 function seleccionarNota(nota: NotaCreditoProveedor) {
   secuenciaBusqueda++

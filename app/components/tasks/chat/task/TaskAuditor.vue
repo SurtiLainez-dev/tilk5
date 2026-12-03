@@ -100,6 +100,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTKStore } from '~/store/tk/tk.store'
 import { computed, reactive, ref, watch } from "vue"
 import type { TKTaskType } from "@apptypes/tk/TKType"
 import { useNuxtApp } from "#app"
@@ -114,6 +115,7 @@ const emit = defineEmits<{
 }>()
 
 const { $api } = useNuxtApp()
+const { refrescarTareaActual } = useTKStore()
 
 const saving = ref(false)
 
@@ -171,14 +173,16 @@ const cerrarTarea = async () => {
 
   try {
     saving.value = true
+    const tareaId = props.task.id
 
     const res = await $api.post("/tk/tasks/close", {
-      task_id: props.task.id,
+      task_id: tareaId,
       motivo_cierre: form.motivo_cierre,
       comentario_auditor: form.comentario_auditor,
       comentario_cierre: form.comentario_cierre,
     })
 
+    await refrescarTareaActual(tareaId)
     emit("closed", res.data?.data || res.data)
   } catch (e) {
     console.error(e)

@@ -150,8 +150,7 @@ export const TKProjectService = () => {
                 temp_key: form.temp_key
             })
             useUi.notify("Comentario creado correctamente", "success")
-            // useUi.notify("El proyecto se está actualizando", "success")
-            // await useTk.fetchProject(form.project_id)
+            if (form.task_id) await useTk.refrescarTareaActual(form.task_id)
             return data
         }catch (e:any){
             const msg =

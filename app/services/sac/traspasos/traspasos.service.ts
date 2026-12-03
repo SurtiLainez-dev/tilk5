@@ -1,151 +1,74 @@
-import {
-    ProcesoTraspasoIdResponse,
-    ProcesoTraspasoResponse,
-    ProcesoTraspasoType
-} from "@apptypes/response/sac/ProcesoTraspasoResponse";
-import {SacRoutes} from "@apptypes/routes/sac";
-import {useUiStore} from "~/store/ui";
+import type { ProcesoTraspasoIdResponse, ProcesoTraspasoResponse } from '@apptypes/response/sac/ProcesoTraspasoResponse'
+import { useUiStore } from '~/store/ui'
 
-export const TraspasosService = () =>{
-    const { $api } = useNuxtApp();
-    const useUi = useUiStore();
-    const getDataTraspasos = async (): Promise<ProcesoTraspasoResponse> =>{
-        const url = SacRoutes.traspasos;
-        // @ts-ignore
-        const {data} = await $api.get<ProcesoTraspasoResponse>(url);
-        return data
+const base = '/sac/traspasos'
+
+export const TraspasosService = () => {
+    const { $api, $api2 } = useNuxtApp()
+    const ui = useUiStore()
+
+    const getDataTraspasos = async () => (await $api2.get<ProcesoTraspasoResponse>(base)).data
+    const getDataTraspaso = async (uuid: string) =>
+        (await $api2.get<ProcesoTraspasoIdResponse>(base + '/expedientes/' + encodeURIComponent(uuid))).data
+    const getDataTraspasoPublico = async (uuid: string) =>
+        (await $api.get('microservicios/traspaso/' + encodeURIComponent(uuid))).data
+    const getDataLotesTraspasos = async () => (await $api2.get(base + '/lotes')).data
+    const getDataLoteTraspaso = async (id: string | number) =>
+        (await $api2.get(base + '/lotes/' + encodeURIComponent(String(id)))).data
+
+    function informar(error: unknown, mensaje: string) {
+        const detalle = (error as { response?: { data?: { message?: unknown } } })?.response?.data?.message
+        ui.notify(typeof detalle === 'string' ? detalle : mensaje, 'error')
     }
 
-    const getDataTraspaso = async (id: string): Promise<ProcesoTraspasoIdResponse> =>{
-        const url = SacRoutes.traspaso_id(id)
-        // @ts-ignore
-        const {data} = await $api.get<ProcesoTraspasoIdResponse>(url);
-        return data
-    }
-
-    const switchEstadoTraspaso = async (payload: {
-        id: number
-        comentario: string
-        estado: string
-    }) => {
-        const url = SacRoutes.traspaso_switch
-        useUi.setLoadGlobal(true);
+    async function switchEstadoTraspaso(payload: { id: number | string; estado: string; comentario: string }, regresar = true) {
         try {
-            // @ts-ignore
-            const { data } = await $api.post(url, payload)
-
-            useUi.notify('Se actualizo el estado correctamente','success')
-            useUi.setLoadGlobal(false);
-            navigateTo('/apps/sac/traspasos')
-        } catch (error: any) {
-            useUi.notify('Hubo un error al actualizar','error')
-            useUi.setLoadGlobal(false);
+            await $api2.post(base + '/estado', payload)
+            ui.notify('Se actualizó el estado del expediente.', 'success')
+            if (regresar) await navigateTo('/apps/sac/traspasos')
+            return true
+        } catch (error) {
+            informar(error, 'No se pudo actualizar el expediente.')
+            return false
         }
     }
 
-    const submitUpdateDireccionOnTraspaso = async (payload:{id: number, colonia_id:number}) =>{
-        const url = SacRoutes.traspaso_update_dir;
-        useUi.setLoadGlobal(true);
+    async function submitUpdateDireccionOnTraspaso(payload: { id: number | string; colonia_id: number | string }, regresar = true) {
         try {
-            // @ts-ignore
-            const { data } = await $api.post(url, payload)
-
-            useUi.notify('Se actualizo el traspaso correctamente','success')
-            useUi.setLoadGlobal(false);
-            navigateTo('/apps/sac/traspasos')
-        } catch (error: any) {
-            useUi.notify('Hubo un error al actualizar','error')
-            useUi.setLoadGlobal(false);
+            await $api2.post(base + '/direccion', payload)
+            ui.notify('Se actualizó la dirección del expediente.', 'success')
+            if (regresar) await navigateTo('/apps/sac/traspasos')
+            return true
+        } catch (error) {
+            informar(error, 'No se pudo actualizar la dirección.')
+            return false
         }
     }
 
-    const crearLoteTraspasos = async (payload: {
-        traspasos: number[]
-        comentario?: string
-        fecha_enviado_bufete?: string | null
-    }) => {
-        const url = SacRoutes.traspaso_lotes
-
-        useUi.setLoadGlobal(true)
-
+    async function crearLoteTraspasos(payload: { traspasos: (number | string)[]; comentario?: string }) {
         try {
-            // @ts-ignore
-            const { data } = await $api.post(url, payload)
-
-            if (!data?.ok) {
-                useUi.notify(data?.message || 'No fue posible crear el lotes', 'error')
-                return null
-            }
-
-            useUi.notify(data?.message || 'Lote creado correctamente', 'success')
+            const { data } = await $api2.post(base + '/lotes', payload)
+            ui.notify('Lote creado correctamente.', 'success')
             return data
-        } catch (error: any) {
-            useUi.notify(
-                error?.response?.data?.message || 'Hubo un error al crear el lotes',
-                'error'
-            )
+        } catch (error) {
+            informar(error, 'No se pudo crear el lote.')
             return null
-        } finally {
-            useUi.setLoadGlobal(false)
         }
     }
 
-    const getDataLotesTraspasos = async () => {
-        const url = SacRoutes.traspaso_lotes
-
-        useUi.setLoadGlobal(true)
-
+    async function avanzarLote(id: string, payload: { estado: string; comentario: string }) {
         try {
-            // @ts-ignore
-            const { data } = await $api.get(url)
-
+            const { data } = await $api2.post(base + '/lotes/' + encodeURIComponent(id) + '/avance', payload)
+            ui.notify('Se actualizó el avance del lote.', 'success')
             return data
-        } catch (error: any) {
-            useUi.notify(
-                error?.response?.data?.message || 'No fue posible cargar los lotes',
-                'error'
-            )
-
-            return {
-                ok: false,
-                lotes: []
-            }
-        } finally {
-            useUi.setLoadGlobal(false)
+        } catch (error) {
+            informar(error, 'No se pudo avanzar el lote.')
+            return null
         }
     }
 
-    const getDataLoteTraspaso = async (id: string | number) => {
-        const url = `${SacRoutes.traspaso_lotes}/${id}`
-
-        useUi.setLoadGlobal(true)
-
-        try {
-            // @ts-ignore
-            const { data } = await $api.get(url)
-            return data
-        } catch (error: any) {
-            useUi.notify(
-                error?.response?.data?.message || 'No fue posible cargar el lotes',
-                'error'
-            )
-
-            return {
-                ok: false,
-                lote: null
-            }
-        } finally {
-            useUi.setLoadGlobal(false)
-        }
-    }
-
-    return{
-        getDataTraspasos,
-        getDataTraspaso,
-        switchEstadoTraspaso,
-        submitUpdateDireccionOnTraspaso,
-        crearLoteTraspasos,
-        getDataLotesTraspasos,
-        getDataLoteTraspaso
+    return {
+        getDataTraspasos, getDataTraspaso, getDataTraspasoPublico, getDataLotesTraspasos, getDataLoteTraspaso,
+        switchEstadoTraspaso, submitUpdateDireccionOnTraspaso, crearLoteTraspasos, avanzarLote,
     }
 }

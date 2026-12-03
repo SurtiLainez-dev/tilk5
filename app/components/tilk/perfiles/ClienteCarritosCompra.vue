@@ -43,6 +43,7 @@
                 <span>{{ carrito.nombre || 'Carrito sin nombre' }}</span>
 
                 <v-btn
+                    v-if="carrito.estado === 'ABIERTO'"
                     icon="mdi-pencil-outline"
                     size="x-small"
                     variant="text"
