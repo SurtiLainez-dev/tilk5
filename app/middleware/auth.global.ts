@@ -27,7 +27,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
         return
     }
 
-    if (path === '/' || path === '/login' || to.name === 'aprobar-recibo') {
+    if (path === '/' || path === '/login' || path === '/inscribir-equipo' || to.name === 'aprobar-recibo') {
         return
     }
 

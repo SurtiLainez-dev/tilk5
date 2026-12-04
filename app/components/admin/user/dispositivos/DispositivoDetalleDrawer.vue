@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useDisplay } from 'vuetify'
+import DispositivoEnlacePanel from '~/components/admin/user/dispositivos/DispositivoEnlacePanel.vue'
 import DispositivoCertificadosPanel from '~/components/admin/user/dispositivos/DispositivoCertificadosPanel.vue'
 import {
   useDispositivosService,
@@ -414,6 +415,7 @@ const agregarUsuario = async () => {
           Historial
         </v-tab>
 
+        <v-tab v-if="useRuntimeConfig().public.tilkBrowserEnrollment" value="inscripcion" prepend-icon="mdi-link-variant">Inscripción</v-tab>
         <v-tab value="certificados" prepend-icon="mdi-certificate-outline">
           Certificados
         </v-tab>
@@ -853,6 +855,9 @@ const agregarUsuario = async () => {
         <!-- ================================== -->
         <!-- CERTIFICADOS -->
         <!-- ================================== -->
+        <section v-else-if="detalle && tab === 'inscripcion'" class="drawer-tab-panel">
+          <DispositivoEnlacePanel :uuid="detalle.dispositivo.uuid" :key="detalle.dispositivo.uuid" />
+        </section>
         <section v-else-if="detalle && tab === 'certificados'" class="drawer-tab-panel">
           <DispositivoCertificadosPanel
               :dispositivo-uuid="detalle.dispositivo.uuid"

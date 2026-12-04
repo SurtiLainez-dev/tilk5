@@ -4,7 +4,7 @@
       <NuxtPage />
     </NuxtLayout>
 
-    <NotificacionFloatingButton v-if="route.name !== 'aprobar-recibo'" />
+    <NotificacionFloatingButton v-if="route.name !== 'aprobar-recibo' && route.path !== '/inscribir-equipo'" />
   </div>
 </template>
 

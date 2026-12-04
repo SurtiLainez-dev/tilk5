@@ -25,6 +25,8 @@ export type LoginResponse = {
 
 export function useLoginAuthUser() {
     const session = useTilkSession()
+    const config = useRuntimeConfig()
+    const enrollment = useBrowserEnrollment()
 
     const login = async (
         email: string,
@@ -40,6 +42,7 @@ export function useLoginAuthUser() {
         let data: LoginResponse
 
         try {
+            const navegador = config.public.tilkBrowserAccessRequired ? await enrollment.prueba() : undefined
             data = await $fetch<LoginResponse>(
                 '/api/auth/session/login',
                 {
@@ -47,7 +50,8 @@ export function useLoginAuthUser() {
                     credentials: 'same-origin',
                     body: {
                         email,
-                        password
+                        password,
+                        navegador
                     }
                 }
             )
