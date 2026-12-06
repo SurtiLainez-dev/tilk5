@@ -49,6 +49,7 @@ interface ResultadoCompra {
   data?: {
     codigo_venta: string
     codigo_factura: string
+    codigo_recibo_dxc?: string | null
     total: string
     cantidad_articulos: number
     cantidad_remisiones: number
@@ -121,9 +122,11 @@ const compraProcesada = ref(false)
 const resultadoCompra = ref<ResultadoCompra | null>(null)
 const formatoFactura = ref<FormatoFactura>('TICKET')
 const imprimiendoFactura = ref(false)
+const imprimiendoReciboDxc = ref(false)
 const errorImpresion = ref('')
 const resumenVenta = ref({ cliente: '', total: 0, cantidad: 0 })
 const codigoFactura = computed(() => resultadoCompra.value?.data?.codigo_factura ?? '')
+const codigoReciboDxc = computed(() => resultadoCompra.value?.data?.codigo_recibo_dxc ?? '')
 const codigoVenta = computed(() => resultadoCompra.value?.data?.codigo_venta ?? '')
 
 async function imprimirFacturaRegistrada() {
@@ -145,6 +148,19 @@ async function imprimirFacturaRegistrada() {
 }
 
 const errorPago = ref('')
+
+async function imprimirReciboDxcRegistrado() {
+  if (!codigoReciboDxc.value || imprimiendoReciboDxc.value) return
+  imprimiendoReciboDxc.value = true
+  errorImpresion.value = ''
+  try {
+    await servicioProcesar.imprimirReciboDxc(codigoReciboDxc.value)
+  } catch (error) {
+    errorImpresion.value = error instanceof Error ? error.message : 'No se pudo imprimir el recibo DXC.'
+  } finally {
+    imprimiendoReciboDxc.value = false
+  }
+}
 
 const pasos = [
   {
@@ -2293,6 +2309,7 @@ function finalizarVenta() {
             </v-row>
           </v-radio-group>
           <v-btn block color="primary" variant="flat" prepend-icon="mdi-printer-outline" class="mb-3" :loading="imprimiendoFactura" :disabled="imprimiendoFactura" @click="imprimirFacturaRegistrada">Imprimir factura</v-btn>
+          <v-btn v-if="codigoReciboDxc" block color="primary" variant="outlined" prepend-icon="mdi-receipt-text-outline" class="mb-3" :loading="imprimiendoReciboDxc" @click="imprimirReciboDxcRegistrado">Imprimir recibo DXC</v-btn>
           <v-alert v-if="errorImpresion" type="error" variant="tonal" density="compact" class="mb-3">{{ errorImpresion }}</v-alert>
           <v-divider class="my-5" />
           <v-alert type="success" variant="tonal" rounded="lg" icon="mdi-truck-check-outline" class="mb-4">

@@ -124,18 +124,34 @@
       <v-col cols="12" md="6" lg="4">
         <v-text-field
             v-model.number="form.costos_administrativos"
-            label="Gastos administrativos"
+            :label="esMotocicleta ? 'Gastos administrativos de crédito' : 'Gastos administrativos'"
             type="number"
             prefix="L"
             variant="outlined"
             density="comfortable"
-            hint="Este valor se suma al precio contado, pero NO forma parte del precio gravado. Ejemplo: traspasos de motos."
+            :hint="esMotocicleta ? 'Gasto administrativo para ventas a crédito.' : 'Este valor se suma al precio contado sin formar parte del precio gravado.'"
             persistent-hint
             :error-messages="errors.costos_administrativos"
         />
       </v-col>
 
       <!-- PORCENTAJE GANANCIA -->
+
+      <v-col v-if="esMotocicleta" cols="12" md="6" lg="4">
+        <v-text-field
+            v-model.number="form.gastos_administrativos_venta_contado"
+            label="Gastos administrativos de contado"
+            type="number"
+            min="0"
+            step="0.01"
+            prefix="L"
+            variant="outlined"
+            density="comfortable"
+            hint="Aplica al contado base y a promociones de contado. Los descuentos reducen este gasto."
+            persistent-hint
+            :error-messages="errors.gastos_administrativos_venta_contado"
+        />
+      </v-col>
 
       <v-col cols="12" md="6" lg="4">
         <v-text-field
@@ -268,6 +284,8 @@ const props = defineProps<{
   loading?: boolean
 }>()
 
+const esMotocicleta = computed(() => Number(props.articulo?.is_motocicleta) === 1)
+
 /*
 |--------------------------------------------------------------------------
 | EMITS
@@ -332,6 +350,7 @@ const form = reactive({
 
   precio_costo: 0,
   costos_administrativos: 0,
+  gastos_administrativos_venta_contado: 1000,
 
   precio_gravado: 0,
 
@@ -348,6 +367,10 @@ const form = reactive({
   estado: true,
 })
 
+const gastoParaPrecioContado = computed(() => Number(
+  (esMotocicleta.value ? form.gastos_administrativos_venta_contado : form.costos_administrativos) || 0,
+))
+
 /*
 |--------------------------------------------------------------------------
 | ERRORES
@@ -357,6 +380,7 @@ const form = reactive({
 const errors = reactive({
   precio_costo: '',
   costos_administrativos: '',
+  gastos_administrativos_venta_contado: '',
   procentaje_ganancia: '',
   ganancia: '',
   precio_contado: '',
@@ -486,7 +510,7 @@ watch(
 */
 
 watch(
-    () => form.costos_administrativos,
+    gastoParaPrecioContado,
     () => {
       if (calculando.value) return
 
@@ -554,6 +578,7 @@ function resetForm() {
         Number(
             props.precio?.costos_administrativos || 0
         ),
+    gastos_administrativos_venta_contado: Number(props.precio?.gastos_administrativos_venta_contado ?? 1000),
 
     precio_gravado:
         Number(
@@ -718,8 +743,7 @@ function calcularDesdePorcentaje() {
   const costo =
       Number(form.precio_costo || 0)
 
-  const gastos =
-      Number(form.costos_administrativos || 0)
+  const gastos = gastoParaPrecioContado.value
 
   const porcentaje =
       Number(form.procentaje_ganancia || 0)
@@ -786,8 +810,7 @@ function calcularDesdeGanancia() {
   const costo =
       Number(form.precio_costo || 0)
 
-  const gastos =
-      Number(form.costos_administrativos || 0)
+  const gastos = gastoParaPrecioContado.value
 
   const ganancia =
       Number(form.ganancia || 0)
@@ -877,8 +900,7 @@ function calcularDesdePrecioContado() {
   const costo =
       Number(form.precio_costo || 0)
 
-  const gastos =
-      Number(form.costos_administrativos || 0)
+  const gastos = gastoParaPrecioContado.value
 
   const contado =
       Number(form.precio_contado || 0)
@@ -1048,6 +1070,13 @@ function validar() {
     ok = false
   }
 
+  const gastoContado = Number(form.gastos_administrativos_venta_contado)
+  if (esMotocicleta.value && (String(form.gastos_administrativos_venta_contado).trim() === '' ||
+      !Number.isFinite(gastoContado) || gastoContado < 0 || gastoContado > 9999999999.99)) {
+    errors.gastos_administrativos_venta_contado = 'Ingresa un gasto de contado válido, desde L 0.00.'
+    ok = false
+  }
+
   if (Number(form.procentaje_ganancia) < 0) {
     errors.procentaje_ganancia =
         'El precio contado ingresado genera un porcentaje de ganancia negativo.'
@@ -1101,6 +1130,7 @@ function validar() {
 function limpiarErrores() {
   errors.precio_costo = ''
   errors.costos_administrativos = ''
+  errors.gastos_administrativos_venta_contado = ''
   errors.procentaje_ganancia = ''
   errors.ganancia = ''
   errors.precio_contado = ''
@@ -1156,6 +1186,9 @@ function guardar() {
 
     costos_administrativos:
         redondear(form.costos_administrativos),
+    ...(esMotocicleta.value && {
+      gastos_administrativos_venta_contado: redondear(form.gastos_administrativos_venta_contado),
+    }),
 
     precio_gravado:
         redondear(form.precio_gravado),

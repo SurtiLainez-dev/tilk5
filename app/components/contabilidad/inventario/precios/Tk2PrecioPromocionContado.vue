@@ -34,9 +34,9 @@
 <!--            <v-col cols="12" md="4">-->
 <!--              <v-text-field :model-value="tasaEncontrada ? tasaImpuesto.toFixed(2) : 'No disponible'" label="Tasa de ISV" :suffix="tasaEncontrada ? '%' : undefined" variant="outlined" density="comfortable" readonly />-->
 <!--            </v-col>-->
-<!--            <v-col cols="12" md="4">-->
-<!--              <v-text-field :model-value="money(gastosAdministrativos)" label="Gastos administrativos" prefix="L" variant="outlined" density="comfortable" readonly />-->
-<!--            </v-col>-->
+            <v-col v-if="esMotocicleta" cols="12" md="4">
+              <v-text-field :model-value="money(gastosAdministrativos)" label="Gasto de contado después del descuento" prefix="L" variant="outlined" density="comfortable" readonly />
+            </v-col>
 <!--            <v-col cols="12" md="4">-->
 <!--              <v-text-field :model-value="money(baseGravable)" label="Precio sin ISV" prefix="L" variant="outlined" density="comfortable" readonly />-->
 <!--            </v-col>-->
@@ -49,9 +49,9 @@
 <!--            <v-col cols="12" md="6">-->
 <!--              <v-text-field :model-value="margen.toFixed(2)" label="Margen sobre venta sin ISV" suffix="%" variant="outlined" density="comfortable" readonly />-->
 <!--            </v-col>-->
-<!--            <v-col cols="12" md="6">-->
-<!--              <v-text-field :model-value="money(precioNetoDespuesGastos)" label="Precio descontando gastos" prefix="L" variant="outlined" density="comfortable" readonly />-->
-<!--            </v-col>-->
+            <v-col v-if="esMotocicleta" cols="12" md="4">
+              <v-text-field :model-value="money(precioNetoDespuesGastos)" label="Importe estimado de factura SAR" prefix="L" variant="outlined" density="comfortable" readonly />
+            </v-col>
             <v-col v-if="!tasaEncontrada" cols="12">
               <v-alert type="warning" variant="tonal" density="compact">No se pudo identificar el impuesto configurado para este artículo. Verifica impuesto_id y la lista de impuestos antes de guardar.</v-alert>
             </v-col>
@@ -95,6 +95,7 @@ type Impuesto = Record<string, any>
 const props = withDefaults(defineProps<{
   modelValue: boolean
   precio: any
+  esMotocicleta?: boolean
   ultimoPrecioCosto: number
   impuestos: Impuesto[]
   loading?: boolean
@@ -146,7 +147,9 @@ const tasaCruda = computed(() => {
 })
 const tasaEncontrada = computed(() => tasaCruda.value !== null)
 const tasaImpuesto = computed(() => tasaCruda.value ?? 0)
-const gastosAdministrativos = computed(() => numero(props.precio?.gastos_administrativos ?? props.precio?.costos_administrativos))
+const gastosAdministrativos = computed(() => props.esMotocicleta
+  ? Math.max(0, redondear(numero(props.precio?.gastos_administrativos_venta_contado ?? 1000) - descuento.value))
+  : 0)
 const precioNetoDespuesGastos = computed(() => Math.max(0, precioPromo.value - gastosAdministrativos.value))
 const baseGravable = computed(() => redondear(precioNetoDespuesGastos.value / (1 + tasaImpuesto.value / 100)))
 const impuestoIncluido = computed(() => redondear(precioNetoDespuesGastos.value - baseGravable.value))

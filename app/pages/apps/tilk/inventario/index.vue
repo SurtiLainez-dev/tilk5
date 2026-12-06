@@ -285,6 +285,11 @@ function cambiarPagina(page: number) {
   filtros.page = page
 }
 
+const paginasInventario = computed(() => Math.max(
+  Number(paginacion.value.last_page) || 1,
+  Math.ceil((Number(paginacion.value.total) || 0) / (Number(paginacion.value.per_page) || filtros.per_page)),
+))
+
 function cambiarCantidad(valor: number) {
   filtros.per_page = Number(valor)
   filtros.page = 1
@@ -344,6 +349,11 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="d-flex align-center ga-2">
+        <v-btn v-if="paginasInventario > 1" icon="mdi-chevron-left" variant="tonal" size="small"
+          aria-label="Página anterior" :disabled="filtros.page <= 1" @click="cambiarPagina(filtros.page - 1)" />
+        <span v-if="paginasInventario > 1" class="text-caption text-no-wrap">{{ filtros.page }} / {{ paginasInventario }}</span>
+        <v-btn v-if="paginasInventario > 1" icon="mdi-chevron-right" variant="tonal" size="small"
+          aria-label="Página siguiente" :disabled="filtros.page >= paginasInventario" @click="cambiarPagina(filtros.page + 1)" />
         <v-btn
             icon="mdi-refresh"
             variant="outlined"
@@ -633,12 +643,12 @@ onBeforeUnmount(() => {
 
     <!-- PAGINACIÓN -->
     <div
-        v-if="paginacion.last_page > 1"
+        v-if="paginasInventario > 1"
         class="d-flex justify-center mt-5"
     >
       <v-pagination
           :model-value="filtros.page"
-          :length="paginacion.last_page"
+          :length="paginasInventario"
           :total-visible="7"
           rounded="circle"
           density="comfortable"

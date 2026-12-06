@@ -64,6 +64,7 @@ export interface Tk2PrecioType {
 
     precio_costo: number
     costos_administrativos: number
+    gastos_administrativos_venta_contado?: number | string | null
     precio_gravado: number
 
     estado: boolean

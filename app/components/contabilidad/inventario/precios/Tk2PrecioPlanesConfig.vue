@@ -246,6 +246,7 @@
     <Tk2PrecioPromocionContado
         v-model="modalPromocion"
         :precio="props.precio"
+        :es-motocicleta="props.esMotocicleta"
         :ultimo-precio-costo="props.ultimoPrecioCosto"
         :impuestos="props.impuestos"
         :loading="props.loading"
@@ -270,6 +271,7 @@ import type {
 
 const props = defineProps<{
   precio: Tk2PrecioType | null
+  esMotocicleta?: boolean
   planes: Tk2PrecioPlanType[]
   loading?: boolean
   ultimoPrecioCosto: number,

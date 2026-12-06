@@ -20,23 +20,13 @@ export const useInventarioStore = defineStore("inventario",{
             this.INVENTARIO = data.data.inventario
         },
         async getPrecioArticulo(cod: string) {
-            const { $api } = useNuxtApp();
-            const ruta = InventarioRoutes.inventario_precio_articulo_id(cod);
-
-            console.log("GET PRECIO ARTICULO RUTA:", ruta);
-
-            // @ts-ignore
-            const { data } = await $api.get<Tk2PrecioArticuloResponse>(ruta);
-
-            console.log("GET PRECIO ARTICULO DATA:", data);
-
-            return data;
+            const { $api2 } = useNuxtApp()
+            const { data } = await $api2.get<Tk2PrecioArticuloResponse['data']>(`/inventario/configuracion-precios/${encodeURIComponent(cod)}`)
+            return data
         },
         async storePrecio(cod: string, payload: any) {
-            const ruta = InventarioRoutes.inventario_precio_articulo_id(cod)
-            const { $api } = useNuxtApp()
-            // @ts-ignore
-            const data = await $api.post(ruta, payload)
+            const { $api2 } = useNuxtApp()
+            const { data } = await $api2.post(`/inventario/configuracion-precios/${encodeURIComponent(cod)}`, payload)
             return data
         },
         async storePrecioPlan(cod: string, payload: any) {

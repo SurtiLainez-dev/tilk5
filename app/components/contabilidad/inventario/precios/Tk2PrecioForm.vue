@@ -49,6 +49,7 @@
         <Tk2PrecioPlanesConfig
             v-else-if="activeSection === 'planes'"
             :precio="precio"
+            :es-motocicleta="Number(articulo?.is_motocicleta) === 1"
             :planes="planes"
             :impuestos="impuestos"
             :ultimo-precio-costo="ultimoPrecioCosto"

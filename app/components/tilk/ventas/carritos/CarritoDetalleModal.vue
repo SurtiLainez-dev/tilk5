@@ -1739,13 +1739,7 @@ function confirmarCotizacion() {
                         )
                     )
 
-            /*
-             * La cantidad de la cotización la dejamos
-             * en 1 como habíamos definido.
-             *
-             * Esto NO afecta el precio de contado.
-             */
-            const cantidad = 1
+            const cantidad = Number(plan.cantidad ?? item?.cantidad ?? 1)
 
             return {
               ...plan,

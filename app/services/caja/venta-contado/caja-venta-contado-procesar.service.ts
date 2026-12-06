@@ -35,6 +35,7 @@ export interface ResultadoVentaContado {
     data?: {
         codigo_venta: string
         codigo_factura: string
+        codigo_recibo_dxc?: string | null
         total: string
         cantidad_articulos: number
         cantidad_remisiones: number
@@ -59,18 +60,18 @@ export const CajaVentaContadoProcesarService = () => {
         return data
     }
 
-    const imprimirFactura = async (codigo: string): Promise<void> => {
-        const codigoFactura = codigo?.trim()
+    const imprimirDocumento = async (tipo: 'factura' | 'recibo', codigo: string): Promise<void> => {
+        const codigoDocumento = codigo?.trim()
 
-        if (!codigoFactura) throw new Error('No se encontró el código de la factura.')
+        if (!codigoDocumento) throw new Error('No se encontró el código del documento.')
 
         const ventana = window.open('', '_blank')
 
-        if (!ventana) throw new Error('Permita las ventanas emergentes para imprimir la factura.')
+        if (!ventana) throw new Error('Permita las ventanas emergentes para imprimir el documento.')
 
         try {
             const { data } = await $api2.get(
-                `/documentos/factura/${encodeURIComponent(codigoFactura)}/pdf`,
+                `/documentos/${tipo}/${encodeURIComponent(codigoDocumento)}/pdf`,
                 {
                     headers: cajaService.headersSesionCaja(),
                     responseType: 'blob',
@@ -91,6 +92,9 @@ export const CajaVentaContadoProcesarService = () => {
         }
     }
 
+    const imprimirFactura = (codigo: string) => imprimirDocumento('factura', codigo)
+    const imprimirReciboDxc = (codigo: string) => imprimirDocumento('recibo', codigo)
+
     const obtenerMensajeError = (error: unknown): string => {
         const e = error as {
             response?: {
@@ -108,5 +112,5 @@ export const CajaVentaContadoProcesarService = () => {
             : mensaje || e?.message || 'No se pudo confirmar la venta.'
     }
 
-    return { registrar, imprimirFactura, obtenerMensajeError }
+    return { registrar, imprimirFactura, imprimirReciboDxc, obtenerMensajeError }
 }
