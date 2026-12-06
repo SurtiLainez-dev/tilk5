@@ -231,8 +231,7 @@ const revocar = async () => {
         class="mb-4"
         density="comfortable"
     >
-      La emisión real de certificados sigue
-      deshabilitada en Tilk Signer.
+      La emisión del certificado depende de la disponibilidad de Tilk Signer.
 
       La revocación registrada en MySQL no
       bloquea por sí sola un certificado TLS:

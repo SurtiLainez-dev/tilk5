@@ -1,11 +1,14 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute, useNuxtApp } from '#app'
+import { useRoute, useRuntimeConfig } from '#app'
+import axios from 'axios'
 
 definePageMeta({
   layout: false
 })
+
+useHead({ meta: [{ name: 'referrer', content: 'no-referrer' }] })
 
 interface ApiResponse<T> {
   success: boolean
@@ -42,7 +45,7 @@ interface EmisionCertificado {
 type Paso = 1 | 2 | 3
 
 const route = useRoute()
-const { $api } = useNuxtApp()
+const apiDispositivos = axios.create({ baseURL: useRuntimeConfig().public.api2Base, timeout: 20000 })
 
 const token = computed(() => {
   const valor = route.params.token
@@ -119,10 +122,10 @@ const validarToken = async (): Promise<boolean> => {
   error.value = ''
 
   try {
-    const respuesta = await $api.get<
+    const respuesta = await apiDispositivos.get<
         ApiResponse<ValidacionInscripcion>
     >(
-        `v2.0/dispositivos/inscripciones/${encodeURIComponent(
+        `dispositivos/inscripciones/${encodeURIComponent(
             token.value
         )}`
     )
@@ -351,10 +354,10 @@ const generarCertificado = async () => {
     mensajeProceso.value =
         'Solicitando certificado al servidor Tilk...'
 
-    const respuesta = await $api.post<
+    const respuesta = await apiDispositivos.post<
         ApiResponse<EmisionCertificado>
     >(
-        `v2.0/dispositivos/inscripciones/${encodeURIComponent(
+        `dispositivos/inscripciones/${encodeURIComponent(
             token.value
         )}/emitir`,
         {
@@ -631,7 +634,7 @@ watch(token, () => {
                   variant="tonal"
                   class="mb-5"
               >
-                Laravel verificó correctamente el enlace
+                Tilk verificó correctamente el enlace
                 de inscripción.
               </v-alert>
 
@@ -694,6 +697,7 @@ watch(token, () => {
                   block
                   color="primary"
                   size="large"
+                  class="accion-inscripcion"
                   prepend-icon="mdi-key-chain"
                   :loading="procesando"
                   :disabled="!passwordValida || procesando"
@@ -805,6 +809,8 @@ watch(token, () => {
 </template>
 
 <style scoped>
+.accion-inscripcion { height: auto; min-height: 44px; padding-block: 8px; }
+.accion-inscripcion :deep(.v-btn__content) { white-space: normal; text-align: center; flex-shrink: 1; }
 .inscripcion-page {
   min-height: 100vh;
   background: #f4f7fb;

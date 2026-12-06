@@ -28,21 +28,21 @@ interface CertificadosListado {
 
 /** Usa el mismo cliente autenticado de Nuxt que el resto del ERP. */
 export const useDispositivoCertificadosService = () => {
-  const { $api } = useNuxtApp()
-  const ruta = (uuid: string) => `v2.0/dispositivos/${encodeURIComponent(uuid)}/certificados`
+  const { $api2 } = useNuxtApp()
+  const ruta = (uuid: string) => `dispositivos/${encodeURIComponent(uuid)}/certificados`
 
   const listar = async (uuid: string) => {
-    const respuesta = await $api.get<ApiRespuesta<CertificadosListado>>(ruta(uuid))
+    const respuesta = await $api2.get<ApiRespuesta<CertificadosListado>>(ruta(uuid))
     return respuesta.data.data
   }
 
   const detalle = async (uuid: string, certificadoUuid: string) => {
-    const respuesta = await $api.get<ApiRespuesta<CertificadoDispositivo>>(`${ruta(uuid)}/${encodeURIComponent(certificadoUuid)}`)
+    const respuesta = await $api2.get<ApiRespuesta<CertificadoDispositivo>>(`${ruta(uuid)}/${encodeURIComponent(certificadoUuid)}`)
     return respuesta.data.data
   }
 
   const emitir = async (uuid: string, csrPem: string, validezDias = 90) => {
-    const respuesta = await $api.post<ApiRespuesta<unknown>>(`${ruta(uuid)}/emitir`, {
+    const respuesta = await $api2.post<ApiRespuesta<unknown>>(`${ruta(uuid)}/emitir`, {
       csr_pem: csrPem,
       validez_dias: validezDias
     })
@@ -50,12 +50,12 @@ export const useDispositivoCertificadosService = () => {
   }
 
   const revocar = async (uuid: string, certificadoUuid: string, motivo: string) => {
-    const respuesta = await $api.put<ApiRespuesta<unknown>>(`${ruta(uuid)}/${encodeURIComponent(certificadoUuid)}/revocar`, { motivo })
+    const respuesta = await $api2.put<ApiRespuesta<unknown>>(`${ruta(uuid)}/${encodeURIComponent(certificadoUuid)}/revocar`, { motivo })
     return respuesta.data
   }
 
   const descargar = async (uuid: string, certificadoUuid: string) => {
-    const respuesta = await $api.get(`${ruta(uuid)}/${encodeURIComponent(certificadoUuid)}/descargar`, {
+    const respuesta = await $api2.get(`${ruta(uuid)}/${encodeURIComponent(certificadoUuid)}/descargar`, {
       responseType: 'blob'
     })
     const blob = new Blob([respuesta.data], { type: 'application/x-pem-file' })
