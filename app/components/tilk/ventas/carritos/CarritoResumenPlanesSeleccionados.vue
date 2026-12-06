@@ -120,6 +120,7 @@
             </div>
 
             <v-btn
+                v-if="!item.contado_automatico"
                 icon="mdi-trash-can-outline"
                 color="error"
                 variant="text"

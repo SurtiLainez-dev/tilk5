@@ -16,6 +16,7 @@ export default defineNuxtConfig({
 
 
   runtimeConfig: {
+    tilkDeviceAccessProxySecret: '',
     tilkBrowserProofApiBase: '',
     tilkBrowserProofSecret: '',
     tilkLaravelApiBase:

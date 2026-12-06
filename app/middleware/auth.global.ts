@@ -27,7 +27,19 @@ export default defineNuxtRouteMiddleware(async (to) => {
         return
     }
 
-    if (path === '/' || path === '/login' || path === '/inscribir-equipo' || to.name === 'aprobar-recibo') {
+    if (path === '/' || path === '/login') {
+        try {
+            await $fetch('/api/dispositivo/acceso', { cache: 'no-store' })
+        } catch (error: any) {
+            if (error?.response?.status === 403) {
+                return navigateTo('/dispositivo-no-registrado', { replace: true })
+            }
+            throw createError({ statusCode: 503, statusMessage: 'No se pudo verificar el dispositivo', fatal: true })
+        }
+        return
+    }
+
+    if (path === '/dispositivo-no-registrado' || path === '/inscribir-equipo' || to.name === 'aprobar-recibo') {
         return
     }
 

@@ -1,0 +1,32 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
+import { createError, defineEventHandler, getRequestHeader, getRequestURL, sendRedirect, setResponseHeader } from 'h3'
+
+const protegidas = new Set([
+    '/', '/login', '/api/dispositivo/acceso', '/api/auth/session/login', '/api/auth/session/refresh',
+])
+
+const huella = (value: string) => createHash('sha256').update(value).digest()
+
+export default defineEventHandler((event) => {
+    const { pathname, hostname } = getRequestURL(event, { xForwardedHost: false })
+    const ruta = pathname.replace(/\/+$/, '') || '/'
+    if (!protegidas.has(ruta)) return
+
+    setResponseHeader(event, 'Cache-Control', 'no-store')
+    if (import.meta.dev && ['localhost', '127.0.0.1', '[::1]'].includes(hostname)
+        && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(event.node.req.socket.remoteAddress ?? '')) {
+        return
+    }
+
+    const secreto = String(useRuntimeConfig(event).tilkDeviceAccessProxySecret || '')
+    const verificado = getRequestHeader(event, 'x-tilk-acceso-portal')
+    if (secreto.length >= 32 && verificado && verificado.length <= 256
+        && timingSafeEqual(huella(secreto), huella(verificado))) {
+        return
+    }
+
+    if (event.method === 'GET' && (ruta === '/' || ruta === '/login')) {
+        return sendRedirect(event, '/dispositivo-no-registrado')
+    }
+    throw createError({ statusCode: 403, statusMessage: 'Dispositivo no registrado o no autorizado' })
+})
