@@ -6,6 +6,7 @@ const protegidas = new Set([
 ])
 
 const huella = (value: string) => createHash('sha256').update(value).digest()
+const loopback = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
 
 export default defineEventHandler((event) => {
     const { pathname, hostname } = getRequestURL(event, { xForwardedHost: false })
@@ -13,9 +14,13 @@ export default defineEventHandler((event) => {
     if (!protegidas.has(ruta)) return
 
     setResponseHeader(event, 'Cache-Control', 'no-store')
-    if (import.meta.dev && ['localhost', '127.0.0.1', '[::1]'].includes(hostname)
-        && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(event.node.req.socket.remoteAddress ?? '')) {
-        return
+    if (import.meta.dev && ['localhost', '127.0.0.1', '[::1]'].includes(hostname)) {
+        const socket = event.node.req.socket
+        // El proxy de desarrollo de Nitro puede entregar la petición por IPC.
+        const ipc = !socket.remoteAddress && !socket.localAddress && !socket.remotePort
+            && socket.readable && socket.writable && Object.keys(socket.address() || {}).length === 0
+        const ip = ipc ? getRequestHeader(event, 'x-forwarded-for') : socket.remoteAddress
+        if (ip && loopback.has(ip)) return
     }
 
     const secreto = String(useRuntimeConfig(event).tilkDeviceAccessProxySecret || '')
