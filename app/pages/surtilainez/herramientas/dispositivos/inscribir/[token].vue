@@ -208,15 +208,27 @@ const descargarP12 = async (forge: any) => {
       )
     }
 
-    const p12 = forge.pkcs12.toPkcs12Asn1(
-        clavePrivadaTemporal,
-        [certificado],
-        password.value,
-        {
-          algorithm: '3des',
-          friendlyName: 'Tilk Cloud Device'
-        }
-    )
+    const certificadoDer = forge.pem.decode(certificadoTemporal)[0].body
+    const certificadoAsn1 = forge.asn1.fromDer(certificadoDer)
+    if (forge.asn1.toDer(certificadoAsn1).getBytes() !== certificadoDer) {
+      throw new Error('No se pudo conservar el certificado original para la instalación.')
+    }
+
+    // Forge reconstruye el identificador de firma y agrega parámetros NULL
+    // en certificados ECDSA. Empaquetar el ASN.1 original conserva el DER.
+    const convertirCertificado = forge.pki.certificateToAsn1
+    let p12
+    try {
+      forge.pki.certificateToAsn1 = (cert: any) => (
+          cert === certificado ? certificadoAsn1 : convertirCertificado(cert)
+      )
+      p12 = forge.pkcs12.toPkcs12Asn1(clavePrivadaTemporal, [certificado], password.value, {
+        algorithm: '3des',
+        friendlyName: 'Tilk Cloud Device'
+      })
+    } finally {
+      forge.pki.certificateToAsn1 = convertirCertificado
+    }
 
     const der = forge.asn1.toDer(p12).getBytes()
     const bytes = new Uint8Array(der.length)
