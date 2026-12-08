@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import EnviarReciboWhatsapp from '../EnviarReciboWhatsapp.vue'
 import { useDocumentosPdf } from '@app/composables/documentos/useDocumentosPdf'
 import type { AccionReciboAnticipo, RegistrarAnticipoRespuesta } from '@apptypes/api/caja/caja-anticipos.types'
 const props = defineProps<{ modelValue: boolean; resultado: RegistrarAnticipoRespuesta | null; correo?: string }>()
@@ -50,6 +51,7 @@ const compartir = (accion: AccionReciboAnticipo) => {
         <div class="anticipo-exito-acciones">
           <v-btn variant="outlined" :loading="generandoPdf" :disabled="!data?.recibo.codigo || generandoPdf" @click="imprimir"><v-icon icon="mdi-printer" color="primary" size="28" /><strong>Imprimir recibo</strong><small>Comprobante físico</small></v-btn>
           <v-btn variant="outlined" :disabled="generandoPdf" @click="compartir('CORREO')"><v-icon icon="mdi-email-fast-outline" color="blue" size="28" /><strong>Enviar por correo</strong><small>Correo electrónico</small></v-btn>
+          <EnviarReciboWhatsapp :codigo="data?.recibo.codigo" :disabled="generandoPdf" />
           <v-btn variant="outlined" :disabled="generandoPdf" @click="finalizar()"><v-icon icon="mdi-close" color="primary" size="28" /><strong>Cerrar</strong><small>Regresar a Inicio</small></v-btn>
         </div>
         <v-alert v-if="errorPdf || errorLocal" type="warning" variant="tonal" density="compact" class="mt-3">{{ errorPdf || errorLocal }}</v-alert>

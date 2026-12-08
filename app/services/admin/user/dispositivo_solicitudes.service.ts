@@ -3,7 +3,6 @@ import type {
     ApiResultado,
     TipoDispositivo
 } from './dispositivos.service'
-import {UserRoutes} from "@apptypes/routes/user";
 
 export type EstadoSolicitud =
     | 'PENDIENTE'
@@ -37,8 +36,8 @@ export interface SolicitudesPaginacion {
 }
 
 export const useDispositivoSolicitudesService = () => {
-    const { $api } = useNuxtApp()
-    const BASE = UserRoutes.usuariosV2+'/dispositivos';
+    const { $api2 } = useNuxtApp()
+    const BASE = 'dispositivos/solicitudes'
 
     const listar = async (
         estado?: EstadoSolicitud | null,
@@ -52,7 +51,7 @@ export const useDispositivoSolicitudesService = () => {
 
         if (estado) params.estado = estado
 
-        const resp = await $api.get<
+        const resp = await $api2.get<
             ApiResultado<SolicitudesPaginacion>
         >(BASE, { params })
 
@@ -67,7 +66,7 @@ export const useDispositivoSolicitudesService = () => {
         dispositivoUuid: string,
         motivo?: string
     ): Promise<ApiResultado> => {
-        const resp = await $api.post(BASE, {
+        const resp = await $api2.post(BASE, {
             dispositivo_uuid: dispositivoUuid,
             motivo: motivo || null
         })
@@ -80,7 +79,7 @@ export const useDispositivoSolicitudesService = () => {
         accion: 'APROBAR' | 'RECHAZAR',
         observacion?: string
     ): Promise<ApiResultado> => {
-        const resp = await $api.put(
+        const resp = await $api2.put(
             `${BASE}/${encodeURIComponent(uuid)}/resolver`,
             {
                 accion,

@@ -99,7 +99,7 @@ const reciboExitoso = ref<{
   codigo: string
   monto: number
   saldo_nuevo: number
-  url_pdf: string | null
+  whatsapp: { estado: string; mensaje?: string }
 } | null>(null)
 
 const cargandoDistribucion = ref(false)
@@ -699,13 +699,7 @@ const procesarPago = async (operacionId: string) => {
           datos.saldo_nuevo ??
           0,
       ),
-      url_pdf:
-          String(
-              recibo.url_pdf ??
-              recibo.pdf_url ??
-              datos.url_pdf ??
-              '',
-          ).trim() || null,
+      whatsapp: datos.whatsapp_automatico ?? { estado: 'SIN_ESTADO' },
     }
 
     drawerDistribucion.value = false
@@ -746,23 +740,6 @@ const contactoCliente = computed(() => {
       detalle.value?.cliente as
           Record<string, any> | null | undefined
 
-  const telefono =
-      cliente?.telefono_principal ??
-      cliente?.telefono ??
-      null
-
-  const codigoPais = String(
-      telefono?.cod_pais ??
-      telefono?.codigo_pais ??
-      '',
-  ).replace(/\D/g, '')
-
-  const numero = String(
-      telefono?.tel ??
-      telefono?.numero ??
-      '',
-  ).replace(/\D/g, '')
-
   return {
     email: String(
         cliente?.mail ??
@@ -770,10 +747,6 @@ const contactoCliente = computed(() => {
         '',
     ).trim(),
 
-    telefono:
-        codigoPais && numero
-            ? `${codigoPais}${numero}`
-            : numero,
   }
 })
 
@@ -1774,9 +1747,7 @@ watch(
     <CajaReciboExitosoModal
         v-model="modalReciboExitoso"
         :recibo="reciboExitoso"
-        :nombre-cliente="nombreCliente"
         :email="contactoCliente.email"
-        :telefono="contactoCliente.telefono"
         @salir="salirDePosteo"
     />
 

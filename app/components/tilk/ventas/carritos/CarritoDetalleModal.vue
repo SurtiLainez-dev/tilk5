@@ -50,15 +50,15 @@
       </v-alert>
 
       <v-divider />
-      <v-alert v-if="!carritoSoloLectura && !planesTodosContado && unidadesAgrupadas" type="warning"
-          variant="tonal" density="compact" class="mx-4 my-2">
-        Para solicitar crédito, separa las líneas con varias unidades y selecciona un plan para cada una.
-      </v-alert>
 
       <!-- ========================================================
            CUERPO
       ========================================================= -->
       <v-card-text class="detail-body" :inert="carritoSoloLectura" :class="{ 'detail-body--readonly': carritoSoloLectura }">
+        <v-alert v-if="!carritoSoloLectura && !planesTodosContado && unidadesAgrupadas" type="warning"
+            variant="tonal" density="compact" class="aviso-unidades mb-4">
+          Para solicitar crédito, separa las líneas con varias unidades y selecciona un plan para cada una.
+        </v-alert>
 
         <!-- LOADING -->
         <div
@@ -174,13 +174,11 @@
                 class="status-alert"
             >
               <strong>
-                Combinación de planes no permitida
+                Cotización mixta
               </strong>
 
               <div class="mt-1">
-                Si la venta es de contado, todos los artículos deben
-                quedar de contado. Si es a crédito, todos deben tener
-                un plan de pago.
+                Puedes imprimir la cotización con contado y crédito. El envío a revisión requiere una modalidad por carrito.
               </div>
             </v-alert>
 
@@ -348,6 +346,9 @@
                     </div>
 
                     <div class="item-actions">
+                      <v-chip v-if="esContadoSinPlan(item)" size="x-small" color="primary" variant="tonal">
+                        Contado · L {{ money(precioContadoItem(item) * Number(item.cantidad)) }}
+                      </v-chip>
                       <v-btn v-if="!carritoSoloLectura && Number(item.cantidad) > 1"
                           size="small" variant="tonal" color="primary" :loading="separandoUnidades"
                           @click.stop="separarUnidades(item.id)">
@@ -414,7 +415,7 @@
                  RESUMEN
             ================================================= -->
             <CarritoResumenPlanesSeleccionados
-                :planes="planesSeleccionados"
+                :planes="lineasCotizadas"
                 :perfil="perfil"
                 @quitar-plan="
                   quitarPlanSeleccionadoPorLinea(
@@ -471,7 +472,7 @@
               </span>
 
               <strong>
-                {{ planesConfigurados }}/{{ totalArticulos }}
+                {{ lineasCotizadas.length }}/{{ totalArticulos }}
               </strong>
             </div>
 
@@ -479,23 +480,33 @@
 
             <div class="footer-stat">
               <span>
-                Prima
+                Prima de crédito
               </span>
 
               <strong>
-                L {{ money(totalPrima) }}
+                L {{ money(primaCotizada) }}
               </strong>
             </div>
 
             <div class="footer-divider" />
 
+            <div v-if="contadoCotizado > 0" class="footer-stat">
+              <span>Contado</span>
+              <strong>L {{ money(contadoCotizado) }}</strong>
+            </div>
+
+            <div v-if="hayPlanesCotizados && contadoCotizado > 0" class="footer-stat">
+              <span>Pago inicial estimado</span>
+              <strong>L {{ money(redondear(primaCotizada + contadoCotizado)) }}</strong>
+            </div>
+
             <div class="footer-stat">
               <span>
-                Crédito
+                Total cotizado
               </span>
 
               <strong>
-                L {{ money(totalCredito) }}
+                L {{ money(totalCotizado) }}
               </strong>
             </div>
 
@@ -1154,7 +1165,11 @@ const cantidadesCubiertas = computed(() => (detalleLocal.value?.items ?? []).eve
   if (planes.length !== 1 || Number(planes[0]?.cantidad) !== Number(item.cantidad)) return false
   return planesTodosContado.value || Number(item.cantidad) === 1
 }))
-const unidadesAgrupadas = computed(() => (detalleLocal.value?.items ?? []).some(item => Number(item.cantidad) > 1))
+const unidadesAgrupadas = computed(() => planesSeleccionados.value.some(plan =>
+  requiereSdc(plan) && (detalleLocal.value?.items ?? []).some(item =>
+    String(item.id) === String(plan.cuerpo_carrito_compra_id) && Number(item.cantidad) > 1,
+  ),
+))
 
 const totalCredito = computed(() => {
   return redondear(
@@ -1591,7 +1606,7 @@ function obtenerNombreCliente() {
 function imprimirCotizacion() {
   if (!puedeImprimirCotizacion.value) {
     useUi.notify(
-        'Debes seleccionar un plan para todos los artículos antes de imprimir la cotización.',
+        'Selecciona un plan para los artículos que ofrecen planes antes de imprimir.',
         'warning'
     )
 
@@ -1692,76 +1707,8 @@ function confirmarCotizacion() {
    * CONSTRUIR PLANES PARA LA COTIZACIÓN
    * ==========================================================
    */
-  const planesCotizacion =
-      planesSeleccionados.value.map(
-          (plan: any) => {
+  const planesCotizacion = lineasCotizadas.value
 
-            const lineaId =
-                Number(
-                    plan
-                        .cuerpo_carrito_compra_id
-                )
-
-            /*
-             * Encontramos la línea original
-             * del carrito.
-             */
-            const item =
-                items.find(
-                    (itemCarrito: any) => {
-                      return (
-                          Number(
-                              itemCarrito.id
-                          ) ===
-                          lineaId
-                      )
-                    }
-                )
-
-            /*
-             * IMPORTANTE:
-             *
-             * Esta es EXACTAMENTE la misma función
-             * que utiliza tu template para mostrar
-             * el precio de contado del artículo.
-             */
-            const precioContado =
-                item
-                    ? redondear(
-                        precioContadoItem(
-                            item
-                        )
-                    )
-                    : redondear(
-                        Number(
-                            plan.precio_contado
-                            ?? 0
-                        )
-                    )
-
-            const cantidad = Number(plan.cantidad ?? item?.cantidad ?? 1)
-
-            return {
-              ...plan,
-
-              cantidad,
-
-              precio_contado:
-              precioContado,
-
-              total_precio_contado:
-              precioContado,
-            }
-          }
-      )
-
-  /*
-   * ==========================================================
-   * VALIDAR PRECIO DE CONTADO
-   * ==========================================================
-   *
-   * No permitimos imprimir L 0.00 silenciosamente.
-   */
   const sinPrecioContado =
       planesCotizacion.find(
           (plan: any) => {
@@ -1821,15 +1768,7 @@ function confirmarCotizacion() {
       planes:
       planesCotizacion,
 
-      total_prima:
-          redondear(
-              totalPrima.value
-          ),
-
-      total_credito:
-          redondear(
-              totalCredito.value
-          ),
+      total_credito: redondear(planesCotizacion.reduce((total, plan) => total + plan.total_credito, 0)),
     })
 
     dialogCotizacion.value = false
@@ -1876,17 +1815,47 @@ const tipoAlertaCredito = computed(
 const esTodoContado = computed(
     () => planesTodosContado.value
 )
-const puedeImprimirCotizacion =
-    computed(() => {
+function esContadoSinPlan(item: any) {
+  return !planSeleccionadoPorItem(item.id) && !item.planes_activos?.length && precioContadoItem(item) > 0
+}
 
-      return (
-          totalArticulos.value > 0 &&
-          planesSeleccionados.value.length > 0 &&
-          planesSeleccionados.value.length ===
-          totalArticulos.value &&
-          !carritoMixtoInvalido.value
-      )
-    })
+const lineasCotizadas = computed(() => (detalleLocal.value?.items ?? [])
+    .flatMap((item: any) => {
+    const guardado = planesSeleccionados.value.find(plan => String(plan.cuerpo_carrito_compra_id) === String(item.id))
+    if (!guardado && !esContadoSinPlan(item)) return []
+    const plan = guardado ?? crearPlanContadoItem(item)
+    const cantidad = Number(item.cantidad)
+    const precioContado = redondear(precioContadoItem(item))
+    // Los dos planes de crédito devuelven prima, cuota y total unitarios.
+    // Contado y contado en cuotas ya traen los importes de toda la línea.
+    const factor = String(plan.tipo_venta).toUpperCase() === 'CREDITO' ? cantidad : 1
+    return [{
+      contado_automatico: !guardado,
+      ...plan,
+      cantidad,
+      precio_contado: precioContado,
+      total_precio_contado: redondear(precioContado * cantidad),
+      prima_cliente: redondear(Number(plan.prima_cliente ?? plan.prima_sugerida ?? 0) * factor),
+      cuota: plan.periodo_pago === 'CONTADO' ? 0 : redondear(Number(plan.cuota ?? 0) * factor),
+      total_credito: redondear(Number(plan.total_credito ?? 0) * factor),
+    }]
+  }))
+
+const hayPlanesCotizados = computed(() => lineasCotizadas.value.some(requiereSdc))
+const primaCotizada = computed(() => redondear(lineasCotizadas.value
+  .filter(requiereSdc).reduce((suma: number, plan: any) => suma + plan.prima_cliente, 0)))
+const contadoCotizado = computed(() => redondear(lineasCotizadas.value
+  .filter((plan: any) => !requiereSdc(plan)).reduce((suma: number, plan: any) => suma + plan.total_credito, 0)))
+const totalCotizado = computed(() => redondear(lineasCotizadas.value
+  .reduce((suma: number, plan: any) => suma + plan.total_credito, 0)))
+
+const puedeImprimirCotizacion = computed(() => {
+  const items = detalleLocal.value?.items ?? []
+  return items.length > 0 && items.every((item) =>
+    Number.isSafeInteger(Number(item.cantidad)) && Number(item.cantidad) > 0 &&
+    (planSeleccionadoPorItem(item.id) || esContadoSinPlan(item)),
+  )
+})
 const puedeAvanzar = computed(() => {
   return (
       totalArticulos.value > 0 &&
@@ -3552,6 +3521,11 @@ function obtenerMensajeError(
   font-size: 13px;
   line-height: 1.35;
 }
+.aviso-unidades {
+  flex: none;
+  white-space: normal;
+}
+
 .detail-body--readonly {
   opacity: .58;
   cursor: not-allowed;

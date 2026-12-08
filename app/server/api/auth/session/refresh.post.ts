@@ -1,6 +1,8 @@
+import { assertBrowserBinding, bindBrowserAccess, saveBrowserBinding, verifyBrowserProof } from '@app/utils/tilkBrowserProof.server'
 
 import {
     createError,
+    readBody,
     defineEventHandler
 } from 'h3'
 
@@ -64,6 +66,9 @@ export default defineEventHandler(async (event) => {
         })
     }
 
+    const proof = await verifyBrowserProof(event, useRuntimeConfig().public.tilkBrowserAccessRequired ? (await readBody(event))?.navegador : undefined)
+    assertBrowserBinding(event, refreshToken, proof)
+
     try {
         console.log(
             '[TILK REFRESH] 06 - Enviando solicitud a Laravel',
@@ -117,6 +122,7 @@ export default defineEventHandler(async (event) => {
             })
         }
 
+        await bindBrowserAccess(data.success.token, proof)
         console.log(
             '[TILK REFRESH] 08 - Guardando nueva cookie'
         )
@@ -126,6 +132,7 @@ export default defineEventHandler(async (event) => {
             data.refresh_token
         )
 
+        saveBrowserBinding(event, data.refresh_token, proof)
         console.log(
             '[TILK REFRESH] 09 - Nueva cookie guardada',
             {

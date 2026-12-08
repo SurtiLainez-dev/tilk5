@@ -1,11 +1,14 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute, useNuxtApp } from '#app'
+import { useRoute, useRuntimeConfig } from '#app'
+import axios from 'axios'
 
 definePageMeta({
   layout: false
 })
+
+useHead({ meta: [{ name: 'referrer', content: 'no-referrer' }] })
 
 interface ApiResponse<T> {
   success: boolean
@@ -42,7 +45,7 @@ interface EmisionCertificado {
 type Paso = 1 | 2 | 3
 
 const route = useRoute()
-const { $api } = useNuxtApp()
+const apiDispositivos = axios.create({ baseURL: useRuntimeConfig().public.api2Base, timeout: 20000 })
 
 const token = computed(() => {
   const valor = route.params.token
@@ -119,10 +122,10 @@ const validarToken = async (): Promise<boolean> => {
   error.value = ''
 
   try {
-    const respuesta = await $api.get<
+    const respuesta = await apiDispositivos.get<
         ApiResponse<ValidacionInscripcion>
     >(
-        `v2.0/dispositivos/inscripciones/${encodeURIComponent(
+        `dispositivos/inscripciones/${encodeURIComponent(
             token.value
         )}`
     )
@@ -205,15 +208,27 @@ const descargarP12 = async (forge: any) => {
       )
     }
 
-    const p12 = forge.pkcs12.toPkcs12Asn1(
-        clavePrivadaTemporal,
-        [certificado],
-        password.value,
-        {
-          algorithm: '3des',
-          friendlyName: 'Tilk Cloud Device'
-        }
-    )
+    const certificadoDer = forge.pem.decode(certificadoTemporal)[0].body
+    const certificadoAsn1 = forge.asn1.fromDer(certificadoDer)
+    if (forge.asn1.toDer(certificadoAsn1).getBytes() !== certificadoDer) {
+      throw new Error('No se pudo conservar el certificado original para la instalación.')
+    }
+
+    // Forge reconstruye el identificador de firma y agrega parámetros NULL
+    // en certificados ECDSA. Empaquetar el ASN.1 original conserva el DER.
+    const convertirCertificado = forge.pki.certificateToAsn1
+    let p12
+    try {
+      forge.pki.certificateToAsn1 = (cert: any) => (
+          cert === certificado ? certificadoAsn1 : convertirCertificado(cert)
+      )
+      p12 = forge.pkcs12.toPkcs12Asn1(clavePrivadaTemporal, [certificado], password.value, {
+        algorithm: '3des',
+        friendlyName: 'Tilk Cloud Device'
+      })
+    } finally {
+      forge.pki.certificateToAsn1 = convertirCertificado
+    }
 
     const der = forge.asn1.toDer(p12).getBytes()
     const bytes = new Uint8Array(der.length)
@@ -351,10 +366,10 @@ const generarCertificado = async () => {
     mensajeProceso.value =
         'Solicitando certificado al servidor Tilk...'
 
-    const respuesta = await $api.post<
+    const respuesta = await apiDispositivos.post<
         ApiResponse<EmisionCertificado>
     >(
-        `v2.0/dispositivos/inscripciones/${encodeURIComponent(
+        `dispositivos/inscripciones/${encodeURIComponent(
             token.value
         )}/emitir`,
         {
@@ -631,7 +646,7 @@ watch(token, () => {
                   variant="tonal"
                   class="mb-5"
               >
-                Laravel verificó correctamente el enlace
+                Tilk verificó correctamente el enlace
                 de inscripción.
               </v-alert>
 
@@ -694,6 +709,7 @@ watch(token, () => {
                   block
                   color="primary"
                   size="large"
+                  class="accion-inscripcion"
                   prepend-icon="mdi-key-chain"
                   :loading="procesando"
                   :disabled="!passwordValida || procesando"
@@ -805,6 +821,8 @@ watch(token, () => {
 </template>
 
 <style scoped>
+.accion-inscripcion { height: auto; min-height: 44px; padding-block: 8px; }
+.accion-inscripcion :deep(.v-btn__content) { white-space: normal; text-align: center; flex-shrink: 1; }
 .inscripcion-page {
   min-height: 100vh;
   background: #f4f7fb;
