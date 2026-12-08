@@ -17,6 +17,8 @@ let channelInitialized = false
 let authChannel: BroadcastChannel | null = null
 
 export function useTilkSession() {
+    const config = useRuntimeConfig()
+    const enrollment = useBrowserEnrollment()
     const token = useState<string | null>(
         'tilk_access_token',
         () => null
@@ -206,11 +208,13 @@ export function useTilkSession() {
             guardarLock()
 
             try {
+                const navegador = config.public.tilkBrowserAccessRequired ? await enrollment.prueba() : undefined
                 const response = await $fetch<TilkSessionResponse>(
                     '/api/auth/session/refresh',
                     {
                         method: 'POST',
-                        credentials: 'same-origin'
+                        credentials: 'same-origin',
+                        ...(navegador ? { body: { navegador } } : {})
                     }
                 )
 

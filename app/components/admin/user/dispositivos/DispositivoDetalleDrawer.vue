@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useDisplay } from 'vuetify'
+import DispositivoEnlacePanel from '~/components/admin/user/dispositivos/DispositivoEnlacePanel.vue'
 import DispositivoCertificadosPanel from '~/components/admin/user/dispositivos/DispositivoCertificadosPanel.vue'
 import {
   useDispositivosService,
@@ -9,7 +10,6 @@ import {
   type DispositivoDetalle,
   type EstadoDispositivo
 } from '~/services/admin/user/dispositivos.service'
-import { useUsuarioConfigService, type UsuarioConfig } from '~/services/users/usuario_config.service'
 
 const props = defineProps<{
   modelValue: boolean
@@ -36,7 +36,8 @@ const emit = defineEmits<{
 }>()
 
 const service = useDispositivosService()
-const usuariosService = useUsuarioConfigService()
+const { $api2 } = useNuxtApp()
+type UsuarioDisponible = { id: string; usuario: string; email: string; nombre_completo: string; sucursal: string | null; estado: number; colaborador_estado: number }
 
 
 const abierto = computed({
@@ -61,8 +62,8 @@ const motivo = ref('')
 
 const usuarioNuevo = ref('')
 const consultaUsuario = ref('')
-const resultadosUsuarios = ref<UsuarioConfig[]>([])
-const usuarioSeleccionado = ref<UsuarioConfig | null>(null)
+const resultadosUsuarios = ref<UsuarioDisponible[]>([])
+const usuarioSeleccionado = ref<UsuarioDisponible | null>(null)
 const buscandoUsuarios = ref(false)
 const busquedaRealizada = ref(false)
 let numeroBusqueda = 0
@@ -81,7 +82,7 @@ const buscarUsuariosDisponibles = async () => {
   }
   buscandoUsuarios.value = true
   try {
-    const resultado = await usuariosService.listar({ buscar: termino, page: 1, per_page: 30 })
+    const { data: resultado } = await $api2.get<{ data: UsuarioDisponible[] }>('dispositivos/usuarios', { params: { buscar: termino } })
     if (actual !== numeroBusqueda) return
     resultadosUsuarios.value = resultado.data || []
     busquedaRealizada.value = true
@@ -93,7 +94,7 @@ const buscarUsuariosDisponibles = async () => {
   }
 }
 
-const seleccionarUsuario = (usuario: UsuarioConfig) => {
+const seleccionarUsuario = (usuario: UsuarioDisponible) => {
   usuarioSeleccionado.value = usuario
   usuarioNuevo.value = usuario.usuario
   resultadosUsuarios.value = []
@@ -207,6 +208,8 @@ watch(
     },
     { immediate: true }
 )
+
+watch(tab, valor => { if (valor === 'historial' && props.modelValue) void cargar() })
 
 const prepararEditar = () => {
   if (!datos.value) return
@@ -414,6 +417,7 @@ const agregarUsuario = async () => {
           Historial
         </v-tab>
 
+        <v-tab v-if="useRuntimeConfig().public.tilkBrowserEnrollment" value="inscripcion" prepend-icon="mdi-link-variant">Inscripción</v-tab>
         <v-tab value="certificados" prepend-icon="mdi-certificate-outline">
           Certificados
         </v-tab>
@@ -853,6 +857,9 @@ const agregarUsuario = async () => {
         <!-- ================================== -->
         <!-- CERTIFICADOS -->
         <!-- ================================== -->
+        <section v-else-if="detalle && tab === 'inscripcion'" class="drawer-tab-panel">
+          <DispositivoEnlacePanel :uuid="detalle.dispositivo.uuid" :key="detalle.dispositivo.uuid" />
+        </section>
         <section v-else-if="detalle && tab === 'certificados'" class="drawer-tab-panel">
           <DispositivoCertificadosPanel
               :dispositivo-uuid="detalle.dispositivo.uuid"

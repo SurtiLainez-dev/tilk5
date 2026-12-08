@@ -1,3 +1,4 @@
+import { bindBrowserAccess, saveBrowserBinding, verifyBrowserProof } from '@app/utils/tilkBrowserProof.server'
 
 import {
     createError,
@@ -278,6 +279,7 @@ export default defineEventHandler(async (event) => {
             metodo: 'POST',
         })
 
+        const proof = await verifyBrowserProof(event, (body as { navegador?: unknown } | null)?.navegador)
         let data: TilkLaravelResponse
 
         try {
@@ -361,6 +363,11 @@ export default defineEventHandler(async (event) => {
             })
         }
 
+        if (proof && proof.userId !== Number(data.user.id)) {
+            throw createError({ statusCode: 403, statusMessage: 'Este navegador está registrado para otra cuenta' })
+        }
+
+        await bindBrowserAccess(data.success.token, proof)
         log('PASO 7 OK: Respuesta completa')
 
         // ==========================================
@@ -381,6 +388,7 @@ export default defineEventHandler(async (event) => {
                 data.refresh_token,
             )
 
+            saveBrowserBinding(event, data.refresh_token, proof)
             log('PASO 8 OK: Cookie configurada')
         } catch (error) {
             logError(
