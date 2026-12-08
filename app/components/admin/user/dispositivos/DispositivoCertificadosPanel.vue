@@ -43,7 +43,8 @@ const fecha = (valor?: string | null) => {
       ? valor
       : d.toLocaleString('es-HN', {
         dateStyle: 'medium',
-        timeStyle: 'short'
+        timeStyle: 'short',
+        timeZone: 'America/Tegucigalpa'
       })
 }
 
