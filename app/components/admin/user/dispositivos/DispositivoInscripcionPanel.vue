@@ -30,7 +30,7 @@ const emit = defineEmits<{
   generado: []
 }>()
 
-const { $api } = useNuxtApp()
+const { $api2 } = useNuxtApp()
 
 const generando = ref(false)
 const enlace = ref('')
@@ -80,8 +80,8 @@ const generarEnlace = async () => {
   expiracion.value = null
 
   try {
-    const respuesta = await $api.post<RespuestaInscripcion>(
-        `v2.0/dispositivos/${encodeURIComponent(
+    const respuesta = await $api2.post<RespuestaInscripcion>(
+        `dispositivos/${encodeURIComponent(
             props.dispositivoUuid
         )}/inscripciones`,
         {}

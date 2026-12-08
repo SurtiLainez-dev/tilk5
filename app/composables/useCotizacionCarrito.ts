@@ -52,8 +52,20 @@ export type CotizacionCarritoPayload = {
 
     planes: CotizacionPlan[]
 
-    total_prima: number
     total_credito: number
+}
+
+function importesCotizados(plan: CotizacionPlan) {
+    const esContado = plan.tipo_venta?.toUpperCase() === 'CONTADO'
+        || plan.periodo_pago?.toUpperCase() === 'CONTADO'
+    const precioReferencia = Number(plan.total_precio_contado ?? Number(plan.precio_contado ?? 0) * Number(plan.cantidad ?? 1))
+    const contado = esContado ? Number(plan.total_credito ?? precioReferencia) : precioReferencia
+    return {
+        esContado,
+        contado,
+        primerPago: esContado ? contado : Number(plan.prima_cliente ?? plan.prima_sugerida ?? 0),
+        cuota: esContado ? 0 : Number(plan.cuota ?? 0),
+    }
 }
 
 export function useCotizacionCarrito() {
@@ -155,12 +167,7 @@ export function useCotizacionCarrito() {
                         ?? 1
                     )
 
-                const prima =
-                    Number(
-                        plan.prima_cliente
-                        ?? plan.prima_sugerida
-                        ?? 0
-                    )
+                const { esContado, contado, primerPago, cuota } = importesCotizados(plan)
 
                 const cuotas =
                     Number(
@@ -180,17 +187,6 @@ export function useCotizacionCarrito() {
                         plan.periodo_pago
                         ?? 'MENSUAL'
                     ).toUpperCase()
-
-                /*
-                 * Este precio ya viene calculado
-                 * desde precioContadoItem(item)
-                 * en CarritoDetalleModal.
-                 */
-                const precioContado =
-                    Number(
-                        plan.precio_contado
-                        ?? 0
-                    )
 
                 const totalCredito =
                     Number(
@@ -235,34 +231,34 @@ export function useCotizacionCarrito() {
                 )}
                             </div>
 
-                            <div class="plan-detail">
+                            ${esContado ? '' : `<div class="plan-detail">
                                 ${escapeHtml(periodo)}
                                 ·
                                 ${plazo}
                                 ${plazo === 1 ? 'mes' : 'meses'}
-                            </div>
+                            </div>`}
                         </td>
 
                         <td class="right">
                             <strong>
-                                L ${money(precioContado)}
+                                L ${money(contado)}
                             </strong>
                         </td>
 
                         <td class="right">
-                            L ${money(prima)}
+                            L ${money(primerPago)}
                         </td>
 
                         <td class="right">
 
-                            <div class="cuota">
-                                L ${money(plan.cuota)}
+                            ${esContado ? '—' : `<div class="cuota">
+                                L ${money(cuota)}
                             </div>
 
                             <div class="cuota-detail">
                                 ${cuotas}
                                 ${cuotas === 1 ? 'cuota' : 'cuotas'}
-                            </div>
+                            </div>`}
 
                         </td>
 
@@ -367,6 +363,14 @@ export function useCotizacionCarrito() {
         | HTML
         |--------------------------------------------------------------------------
         */
+
+        const sumas = payload.planes.map(importesCotizados).reduce((totales, fila) => ({
+            contado: totales.contado + Math.round(fila.contado * 100),
+            primerPago: totales.primerPago + Math.round(fila.primerPago * 100),
+            cuota: totales.cuota + Math.round(fila.cuota * 100),
+        }), { contado: 0, primerPago: 0, cuota: 0 })
+        const frecuencias = new Set(payload.planes.filter(plan => !importesCotizados(plan).esContado)
+            .map(plan => (plan.periodo_pago ?? 'MENSUAL').toUpperCase()))
 
         const html = `
 <!DOCTYPE html>
@@ -641,6 +645,18 @@ tbody td {
     vertical-align: top;
 
     overflow-wrap: anywhere;
+}
+
+tfoot td {
+    padding: 8px 6px;
+    background: #f1f2f3;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.nota-primer-pago {
+    font-size: 9px;
+    margin: 8px 0 0;
 }
 
 .producto {
@@ -1229,7 +1245,7 @@ tbody td {
     </th>
 
     <th class="right">
-        Prima
+        Primer pago
     </th>
 
     <th class="right">
@@ -1252,7 +1268,22 @@ ${generarFilasPlanes(
 
 </tbody>
 
+<tfoot>
+<tr>
+    <td colspan="3">Totales</td>
+    <td class="right">L ${money(sumas.contado / 100)}</td>
+    <td class="right">L ${money(sumas.primerPago / 100)}</td>
+    <td class="right">L ${money(sumas.cuota / 100)}</td>
+    <td class="right">L ${money(payload.total_credito)}</td>
+</tr>
+</tfoot>
+
 </table>
+
+<p class="nota-primer-pago">
+    El primer pago incluye la prima de los artículos financiados y el precio de contado de los artículos no financiados.
+    ${frecuencias.size > 1 ? 'La suma de cuotas reúne importes con diferentes frecuencias de pago.' : ''}
+</p>
 
 </section>
 
@@ -1268,13 +1299,11 @@ ${generarFilasPlanes(
     <div class="summary-row">
 
         <span>
-            Prima total
+            Primer pago total
         </span>
 
         <strong>
-            L ${money(
-            payload.total_prima
-        )}
+            L ${money(sumas.primerPago / 100)}
         </strong>
 
     </div>

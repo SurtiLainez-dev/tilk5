@@ -16,6 +16,9 @@ export default defineNuxtConfig({
 
 
   runtimeConfig: {
+    tilkDeviceAccessProxySecret: '',
+    tilkBrowserProofApiBase: '',
+    tilkBrowserProofSecret: '',
     tilkLaravelApiBase:
         process.env.NUXT_TILK_LARAVEL_API_BASE ||
         'https://grupolainez.com/api/',
@@ -25,6 +28,8 @@ export default defineNuxtConfig({
         'http://localhost:3000',
 
     public: {
+      tilkBrowserEnrollment: false,
+      tilkBrowserAccessRequired: false,
       apiBase: process.env.NUXT_PUBLIC_API_BASE || '',
       api2Base: process.env.NUXT_PUBLIC_API2_BASE || '',
 

@@ -1,4 +1,3 @@
-import {UserRoutes} from "@apptypes/routes/user";
 
 export type EstadoDispositivo =
     | 'DETECTADO'
@@ -118,8 +117,8 @@ export interface EditarDispositivo {
 }
 
 export const useDispositivosService = () => {
-    const { $api } = useNuxtApp()
-    const BASE = UserRoutes.usuariosV2+'/dispositivos';
+    const { $api2 } = useNuxtApp()
+    const BASE = 'dispositivos'
 
     const listar = async (
         filtros: FiltrosDispositivos = {}
@@ -141,7 +140,7 @@ export const useDispositivosService = () => {
             params.sucursal_id = filtros.sucursal_id
         }
 
-        const resp = await $api.get<
+        const resp = await $api2.get<
             ApiResultado<DispositivosPaginacion>
         >(BASE, { params })
 
@@ -155,7 +154,7 @@ export const useDispositivosService = () => {
     const obtener = async (
         uuid: string
     ): Promise<DispositivoDetalle> => {
-        const resp = await $api.get<
+        const resp = await $api2.get<
             ApiResultado<DispositivoDetalle>
         >(`${BASE}/${encodeURIComponent(uuid)}`)
 
@@ -169,7 +168,7 @@ export const useDispositivosService = () => {
     const crear = async (
         datos: CrearDispositivo
     ): Promise<ApiResultado<{ uuid: string; estado: EstadoDispositivo }>> => {
-        const resp = await $api.post(BASE, datos)
+        const resp = await $api2.post(BASE, datos)
         return resp.data
     }
 
@@ -177,7 +176,7 @@ export const useDispositivosService = () => {
         uuid: string,
         datos: EditarDispositivo
     ): Promise<ApiResultado> => {
-        const resp = await $api.put(
+        const resp = await $api2.put(
             `${BASE}/${encodeURIComponent(uuid)}`,
             datos
         )
@@ -189,7 +188,7 @@ export const useDispositivosService = () => {
         estado: 'AUTORIZADO' | 'SUSPENDIDO' | 'REVOCADO',
         motivo?: string
     ): Promise<ApiResultado> => {
-        const resp = await $api.put(
+        const resp = await $api2.put(
             `${BASE}/${encodeURIComponent(uuid)}/estado`,
             { estado, motivo: motivo || null }
         )
@@ -201,7 +200,7 @@ export const useDispositivosService = () => {
         usuario: string,
         active: boolean
     ): Promise<ApiResultado> => {
-        const resp = await $api.put(
+        const resp = await $api2.put(
             `${BASE}/${encodeURIComponent(uuid)}/usuarios`,
             { usuario, active }
         )

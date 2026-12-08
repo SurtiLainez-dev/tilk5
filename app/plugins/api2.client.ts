@@ -14,6 +14,7 @@ type RetryConfig = InternalAxiosRequestConfig & {
 export default defineNuxtPlugin(() => {
     const config = useRuntimeConfig()
     const session = useTilkSession()
+    const enrollment = useBrowserEnrollment()
 
     const api2 = axios.create({
         baseURL: config.public.api2Base,
@@ -39,6 +40,10 @@ export default defineNuxtPlugin(() => {
             req.headers.delete('Authorization')
         }
 
+        if (token && config.public.tilkBrowserAccessRequired) {
+            req.headers.set('X-Tilk-Enrollment-Origin', window.location.origin)
+            req.headers.set('X-Tilk-Browser-Proof', JSON.stringify(await enrollment.prueba()))
+        }
         req.headers.set('X-Tilk-Client', 'tilk_v2')
 
         if (import.meta.client) {
