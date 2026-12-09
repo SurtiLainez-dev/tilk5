@@ -142,6 +142,24 @@ const openMenu = ref<string | null>(null)
 
 const grupos: Grupo[] = [
   {
+    id: 'notificaciones-salientes',
+    nombre: 'Comunicaciones',
+    descripcion: 'Historial de notificaciones enviadas a clientes',
+    icon: 'mdi-message-text-outline',
+    menus: [{
+      id: 'notificaciones-salientes',
+      nombre: 'Notificaciones salientes',
+      descripcion: 'Consulta los envíos y reenvía comprobantes',
+      icon: 'mdi-send-outline',
+      color: 'blue',
+      items: [{
+        nombre: 'Abrir centro de notificaciones',
+        icon: 'mdi-send-outline',
+        path: '/apps/admin/notificaciones-salientes'
+      }]
+    }]
+  },
+  {
     id: 'usuarios',
     nombre: 'Gestión de usuarios',
     descripcion: 'Cuentas, permisos y módulos del sistema',
