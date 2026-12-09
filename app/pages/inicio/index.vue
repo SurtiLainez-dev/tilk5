@@ -160,7 +160,7 @@ const open = async (app: LauncherApp) => {
       },
     })
 
-    if (app.key === "tilk" || app.key === "contabilidad") {
+    if (app.key === "tilk" || app.key === "contabilidad" || app.key === "cobros") {
       tabsStore.setActive(id)
     }
 

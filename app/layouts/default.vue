@@ -108,6 +108,7 @@ import SideReportes from "@/components/layouts/SideReportes.vue";
 import { useVentasStore } from "@/store/ventas/ventas.store";
 
 import ContabilidadApp from "@/pages/apps/contabilidad.vue";
+import CobrosApp from "@/pages/apps/portafolios.vue";
 import ContabilidadSide from "@/components/layouts/Sides/ContabilidadSide.vue";
 import AuditoriaSide from "@/components/layouts/Sides/AuditoriaSide.vue";
 
@@ -156,6 +157,7 @@ const resolverComponent = (appKey: string) => {
     case "sac": return SacApp;
     case "todo": return TodoApp;
     case "contabilidad": return ContabilidadApp;
+    case "cobros": return CobrosApp;
     case "direcciones": return DireccionesApp;
     case "tk": return TKApp;
     case "facturacion": return FacturacionApp;
@@ -290,6 +292,7 @@ watch(
             t.appKey === "tilk" ? "/apps/tilk/ventas" :
                 t.appKey === "reportes" ? "/apps/reportes" :
                     t.appKey === "contabilidad" ? "/apps/contabilidad" :
+                        t.appKey === "cobros" ? "/apps/portafolios" :
                         t.appKey === "direcciones" ? "/apps/direcciones" :
                             t.appKey === "tk" ? "/apps/tk" :
                                 t.appKey === "welcome" ? "/inicio" :

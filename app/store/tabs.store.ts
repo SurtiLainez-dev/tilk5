@@ -9,6 +9,7 @@ export type AppKey =
     | "chat"
     | "cash"
     | "contabilidad"
+    | "cobros"
     | "direcciones"
     | "tk"
     | "notificaciones"
