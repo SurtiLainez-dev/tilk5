@@ -73,14 +73,14 @@
           <v-btn variant="text" prepend-icon="mdi-arrow-left" @click="tablero = null">Portafolios</v-btn>
           <v-chip>{{ fecha(tablero.hoy) }} · Honduras</v-chip>
           <v-btn variant="tonal" icon="mdi-refresh" aria-label="Actualizar tablero" @click="abrirTablero(tablero.portafolio.id)" />
-          <v-btn variant="tonal" prepend-icon="mdi-calendar-range" @click="panelCartera = 'ciclos'">Ciclos</v-btn>
-          <v-btn variant="text" prepend-icon="mdi-clipboard-alert-outline" @click="panelCartera = 'diagnostico'">Diagnóstico</v-btn>
+          <v-btn variant="tonal" prepend-icon="mdi-calendar-range" @click="abrirPestanaCiclos">Ciclos</v-btn>
+          <v-btn variant="text" prepend-icon="mdi-clipboard-alert-outline" @click="panelCartera = true">Diagnóstico</v-btn>
         </div>
         <v-alert v-if="!tablero.ciclo_activo && !modoAdmin" type="info" variant="tonal" class="mb-4">
           El portafolio necesita un ciclo activo para registrar gestiones.
         </v-alert>
-        <PanelCicloCobros v-if="panelCartera" :id="tablero.portafolio.id" :modo="panelCartera" :admin="modoAdmin"
-                          @cerrar="panelCartera = null" @actualizado="abrirTablero(tablero.portafolio.id)" />
+        <PanelCicloCobros v-if="panelCartera" :id="tablero.portafolio.id" modo="diagnostico" :admin="modoAdmin"
+                          @cerrar="panelCartera = false" />
         <div class="tablero">
           <section v-for="col in tablero.columnas" :key="col.id" class="columna" :class="{ hoy: col.id === 'hoy' }">
             <div class="d-flex align-center justify-space-between ga-2 mb-3">
@@ -272,6 +272,7 @@
 <script setup lang="ts">
 import EditorPlantilla from '@/components/cobros/EditorPlantilla.vue'
 import PanelCicloCobros from '@/components/cobros/PanelCicloCobros.vue'
+import { useTabsStore } from '@/store/tabs.store'
 import { useDisplay } from 'vuetify'
 
 const props = defineProps<{ modoAdmin?: boolean }>()
@@ -315,7 +316,31 @@ const resumen = computed(() => [
   { titulo: 'Promesas que registré hoy', valor: catalogo.value.actividad?.promesas ?? 0 },
 ])
 const tablero = ref<Tablero | null>(null)
-const panelCartera = ref<'ciclos' | 'diagnostico' | null>(null)
+const panelCartera = ref(false)
+const tabs = useTabsStore()
+let actualizarAlVolver = false
+
+function abrirPestanaCiclos() {
+  const portafolio = tablero.value?.portafolio
+  if (!portafolio) return
+  const origen = tabs.activeTab
+  if (origen) origen.params = { ...origen.params, volverAlPortafolio: portafolio.id }
+  actualizarAlVolver = true
+  tabs.openTab({
+    id: `coleccion-ciclo-${props.modoAdmin ? 'admin' : 'operativo'}-${portafolio.id}`,
+    appKey: 'coleccion_ciclo',
+    title: 'Ciclo · ' + portafolio.nombre,
+    icon: 'mdi-chart-box-outline',
+    params: { id: portafolio.id, admin: props.modoAdmin, origen: origen?.id,
+      path: props.modoAdmin ? '/apps/coleccion_admin' : '/apps/coleccion' },
+  })
+}
+
+onActivated(() => {
+  if (!actualizarAlVolver) return
+  actualizarAlVolver = false
+  if (tablero.value) void abrirTablero(tablero.value.portafolio.id)
+})
 const columnas = ref<Record<string, Columna>>({})
 const detalle = ref<Detalle | null>(null)
 const vistaCuenta = ref('historial')
@@ -547,7 +572,13 @@ async function guardarGestion() {
   }
 }
 
-onMounted(cargarCatalogo)
+onMounted(async () => {
+  const origen = tabs.activeTab
+  const id = origen?.params?.volverAlPortafolio
+  if (origen && typeof id === 'string') delete origen.params?.volverAlPortafolio
+  await cargarCatalogo()
+  if (typeof id === 'string') await abrirTablero(id)
+})
 </script>
 
 <style scoped>

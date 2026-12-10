@@ -135,6 +135,7 @@ import Logistica_admin from "~/pages/apps/logistica_admin.vue";
 import LogisticaApp from "~/pages/apps/logistica_user";
 import ColeccionApp from "@/pages/apps/coleccion.vue";
 import ColeccionAdminApp from "@/pages/apps/coleccion_admin.vue";
+import CicloCobrosTab from "@/components/cobros/CicloCobrosTab.vue";
 
 import AuditoriaApp from "~/pages/apps/auditoria";
 import AdminApp from "~/pages/apps/admin";
@@ -165,6 +166,7 @@ const resolverComponent = (appKey: string) => {
     case "contabilidad": return ContabilidadApp;
     case "coleccion": return ColeccionApp;
     case "coleccion_admin": return ColeccionAdminApp;
+    case "coleccion_ciclo": return CicloCobrosTab;
     case "direcciones": return DireccionesApp;
     case "tk": return TKApp;
     case "facturacion": return FacturacionApp;
