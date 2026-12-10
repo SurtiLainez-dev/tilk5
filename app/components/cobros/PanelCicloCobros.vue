@@ -202,7 +202,7 @@ const indicadoresApertura = computed(() => {
     { titulo: 'Saldo capital', valor: dinero(a.capital), icono: 'mdi-bank-outline', ayuda: 'Capital pendiente de las cuentas del portafolio al preparar la apertura.' },
     { titulo: 'Saldo corriente', valor: dinero(a.corriente), icono: 'mdi-wallet-outline', tono: 'verde', ayuda: 'Saldo actual de las cuentas que están al día.' },
     { titulo: 'Normalidad inicial', valor: a.normalidad == null ? '—' : Number(a.normalidad).toFixed(2) + '%', icono: 'mdi-chart-donut', tono: 'verde', ayuda: 'Saldo corriente dividido entre saldo capital.' },
-    { titulo: 'Total de cuotas', valor: dinero(a.total_cuotas), icono: 'mdi-format-list-checks', ayuda: 'Importe pendiente de las cuotas vencidas y de las que vencen en el ciclo.' },
+    { titulo: 'Cuotas del ciclo', valor: dinero(a.total_cuotas), icono: 'mdi-format-list-checks', ayuda: 'Saldo pendiente de cuotas con fecha de pago entre hoy y el cierre, inclusive.' },
     { titulo: 'Saldo vencido al inicio', valor: dinero(a.saldo_vencido_inicio), icono: 'mdi-calendar-alert', tono: 'ambar', ayuda: 'Obligaciones que ya agotaron sus días de gracia.' },
     { titulo: 'Saldo vencido proyectado', valor: dinero(a.saldo_vencido_proyectado), icono: 'mdi-chart-line', tono: 'ambar', ayuda: 'Saldo que quedaría vencido al cierre si nadie paga.' },
     { titulo: 'Cuentas que caerían en mora', valor: String(a.cuentas_que_caerian), icono: 'mdi-account-clock-outline', tono: 'violeta', ayuda: 'Cuentas al día que agotarían su gracia antes del cierre.' },
