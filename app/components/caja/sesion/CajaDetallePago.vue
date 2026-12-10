@@ -1738,6 +1738,7 @@ watch(
         :forma-pago="formaPagoSeleccionada"
         :observacion="observacion"
         :procesando="procesandoPago"
+        :error-procesamiento="errorDistribucion"
         @procesar="procesarPago"
     />
 

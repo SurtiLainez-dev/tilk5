@@ -37,6 +37,8 @@
         :tab-id="activeTab.id"
     />
     <AdminSide v-if="activeTab?.appKey === 'admin'" :tab-id="activeTab.id"/>
+    <ColeccionSide v-if="activeTab?.appKey === 'coleccion'" :tab-id="activeTab.id"/>
+    <ColeccionAdminSide v-if="activeTab?.appKey === 'coleccion_admin'" :tab-id="activeTab.id"/>
 
     <v-main class="main-layout">
       <div class="content-wrap">
@@ -108,12 +110,14 @@ import SideReportes from "@/components/layouts/SideReportes.vue";
 import { useVentasStore } from "@/store/ventas/ventas.store";
 
 import ContabilidadApp from "@/pages/apps/contabilidad.vue";
-import CobrosApp from "@/pages/apps/portafolios.vue";
+
 import ContabilidadSide from "@/components/layouts/Sides/ContabilidadSide.vue";
 import AuditoriaSide from "@/components/layouts/Sides/AuditoriaSide.vue";
 
 import DireccionesApp from "@/pages/apps/direcciones";
 import DireccionesSide from "@/components/layouts/Sides/DireccionesSide.vue";
+import ColeccionSide from "@/components/layouts/Sides/ColeccionSide.vue";
+import ColeccionAdminSide from "@/components/layouts/Sides/ColeccionAdminSide.vue";
 
 import SacApp from "@/pages/apps/sac.vue";
 import SacSide from "@/components/layouts/Sides/SacSide.vue";
@@ -129,6 +133,8 @@ import SideOnline from "~/components/layouts/Sides/SideOnline.vue";
 import LogisticaSide from "~/components/layouts/Sides/LogisticaSide.vue";
 import Logistica_admin from "~/pages/apps/logistica_admin.vue";
 import LogisticaApp from "~/pages/apps/logistica_user";
+import ColeccionApp from "@/pages/apps/coleccion.vue";
+import ColeccionAdminApp from "@/pages/apps/coleccion_admin.vue";
 
 import AuditoriaApp from "~/pages/apps/auditoria";
 import AdminApp from "~/pages/apps/admin";
@@ -157,7 +163,8 @@ const resolverComponent = (appKey: string) => {
     case "sac": return SacApp;
     case "todo": return TodoApp;
     case "contabilidad": return ContabilidadApp;
-    case "cobros": return CobrosApp;
+    case "coleccion": return ColeccionApp;
+    case "coleccion_admin": return ColeccionAdminApp;
     case "direcciones": return DireccionesApp;
     case "tk": return TKApp;
     case "facturacion": return FacturacionApp;
@@ -292,7 +299,8 @@ watch(
             t.appKey === "tilk" ? "/apps/tilk/ventas" :
                 t.appKey === "reportes" ? "/apps/reportes" :
                     t.appKey === "contabilidad" ? "/apps/contabilidad" :
-                        t.appKey === "cobros" ? "/apps/portafolios" :
+                        t.appKey === "coleccion" ? "/apps/coleccion" :
+                        t.appKey === "coleccion_admin" ? "/apps/coleccion_admin" :
                         t.appKey === "direcciones" ? "/apps/direcciones" :
                             t.appKey === "tk" ? "/apps/tk" :
                                 t.appKey === "welcome" ? "/inicio" :

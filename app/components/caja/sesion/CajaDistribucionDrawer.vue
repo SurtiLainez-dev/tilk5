@@ -19,6 +19,7 @@ const props = defineProps<{
   cliente: CajaDistribucionCliente | null
   formaPago: CajaDistribucionFormaPago | string | null
   observacion?: string
+  errorProcesamiento?: string | null
 }>()
 
 // ==========================================
@@ -301,6 +302,14 @@ const solicitarProcesamiento = () => {
       =================================== -->
 
       <v-card-text class="drawer-contenido">
+        <v-alert
+            v-if="errorProcesamiento"
+            type="error"
+            variant="tonal"
+            class="mb-4"
+        >
+          {{ errorProcesamiento }}
+        </v-alert>
         <template v-if="resultado">
           <!-- ADVERTENCIA -->
 
