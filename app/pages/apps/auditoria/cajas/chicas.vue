@@ -1,7 +1,7 @@
 <template>
   <main class="caja-auditoria">
     <header class="cabecera">
-      <div><NuxtLink to="/apps/auditoria">← Auditoría</NuxtLink><h1>Cierre de cajas chicas</h1></div>
+      <div class="cabecera-titulo"><NuxtLink to="/apps/auditoria">← Auditoría</NuxtLink><h1>{{ tab === 'revision' && caja ? caja.nombre : 'Cierre de cajas chicas' }}</h1><p v-if="tab === 'revision' && caja">{{ caja.sucursal }}</p></div>
       <v-btn variant="tonal" prepend-icon="mdi-refresh" :loading="ocupado" @click="recargar">Actualizar</v-btn>
     </header>
     <v-alert v-if="error" type="error" variant="tonal" class="mb-4" closable @click:close="error = ''">{{ error }}</v-alert>
@@ -23,41 +23,51 @@
 
     <template v-else-if="detalle">
       <section class="indicadores" aria-label="Resumen de la caja">
-        <div><span>Total asignado inicialmente</span><strong>{{ moneda(detalle.fondo.total_inicial) }}</strong></div>
-        <div><span>Fecha de cierre programada</span><strong>{{ detalle.asignacion?.fecha_cierre_programada || 'Sin programar' }}</strong></div>
-        <div><span>Saldo actual</span><strong>{{ moneda(detalle.fondo.total_actual) }}</strong></div>
+        <article class="indicador"><v-icon>mdi-wallet-outline</v-icon><span>Total asignado inicialmente</span><strong>{{ moneda(detalle.fondo.total_inicial) }}</strong></article>
+        <article class="indicador saldo"><v-icon>mdi-cash-check</v-icon><span>Saldo actual</span><strong>{{ moneda(detalle.fondo.total_actual) }}</strong></article>
+        <article class="indicador fecha"><v-icon>mdi-calendar-clock</v-icon><span>Cierre programado</span><strong>{{ fechaCorta(detalle.asignacion?.fecha_cierre_programada) }}</strong></article>
+        <article class="indicador avance"><v-icon>mdi-clipboard-check-outline</v-icon><span>Movimientos revisados</span><strong>{{ revisados }} <small>de {{ movimientos.length }}</small></strong></article>
       </section>
 
       <section class="bloque">
         <div class="cabecera"><h2>Revisión de movimientos</h2><strong>{{ revisados }} de {{ movimientos.length }} revisados</strong></div>
         <v-progress-linear :model-value="progreso" color="primary" height="9" rounded aria-label="Avance de revisión" />
         <p class="ayuda">Verifica el comprobante, el tipo de gasto y la cuenta de la partida antes de marcar el movimiento.</p>
-        <v-table v-if="movimientos.length" density="comfortable">
-          <thead><tr><th scope="col">Revisión</th><th scope="col">Movimiento</th><th scope="col">Importe</th><th scope="col">Documentos y partida</th><th scope="col">Acción</th></tr></thead>
-          <tbody>
-            <tr v-for="mov in movimientos" :key="mov.id">
-              <td>
-                <v-checkbox-btn :model-value="Boolean(mov.revisado_at)" :disabled="ocupado || !abierta"
-                  :aria-label="'Revisar partida ' + mov.partida" @update:model-value="revisar(mov, $event === true)" />
-                <small v-if="mov.revisado_at">{{ mov.revisado_por }}<br>{{ mov.revisado_at }}</small>
-              </td>
-              <td><strong>{{ tipos[mov.tipo] || mov.tipo }}</strong><br>{{ mov.fecha }}<br>
-                <span v-if="mov.detalle">{{ mov.detalle }}<br>{{ mov.tipo_gasto }} · {{ mov.cuenta_gasto }}<br>{{ mov.proveedor }}</span>
-                <span v-if="mov.observacion">{{ mov.observacion }}</span>
-                <v-chip v-if="mov.tipo === 'GASTO' && mov.estado_gasto === 'REVERTIDO'" color="warning" size="x-small">Revertido</v-chip>
-              </td>
-              <td>{{ moneda(mov.importe) }}</td>
-              <td>
-                <v-btn size="small" variant="text" color="primary" @click="verPartida(mov)">{{ mov.partida }}</v-btn>
-                <div v-if="mov.partida_original"><small>Original {{ mov.partida_original }}</small></div>
-                <v-btn v-if="mov.tiene_comprobante" size="small" variant="text" @click="verComprobante(mov)">Factura adjunta</v-btn>
-                <v-btn v-if="mov.tiene_recibo" size="small" variant="text" @click="verComprobante(mov, true)">Recibo de pago</v-btn>
-              </td>
-              <td><v-btn v-if="abierta && mov.tipo === 'GASTO' && mov.estado_gasto === 'REGISTRADO'" size="small" color="error" variant="tonal"
-                  :disabled="ocupado" @click="seleccionarReversion(mov)">Revertir gasto</v-btn></td>
-            </tr>
-          </tbody>
-        </v-table>
+        <div v-if="movimientos.length" class="movimientos-grid">
+          <article v-for="mov in movimientos" :key="mov.id" class="movimiento" :class="{ revisado: mov.revisado_at }">
+            <header class="movimiento-cabecera">
+              <span class="movimiento-icono" :data-tipo="mov.tipo"><v-icon>{{ iconos[mov.tipo] || 'mdi-swap-horizontal' }}</v-icon></span>
+              <div class="movimiento-identidad"><span>{{ tipos[mov.tipo] || mov.tipo }}</span><time :datetime="mov.fecha">{{ fechaCorta(mov.fecha) }}</time></div>
+              <strong class="movimiento-monto">{{ moneda(mov.importe) }}</strong>
+            </header>
+            <div class="movimiento-datos">
+              <h3>{{ mov.detalle || mov.observacion || tipos[mov.tipo] || mov.tipo }}</h3>
+              <span v-if="mov.proveedor" class="movimiento-proveedor">{{ mov.proveedor }}</span>
+              <div v-if="mov.tipo_gasto || mov.cuenta_gasto" class="cuenta-gasto">
+                <span v-if="mov.tipo_gasto">{{ mov.tipo_gasto }}</span>
+                <code v-if="mov.cuenta_gasto">{{ mov.cuenta_gasto }}</code>
+              </div>
+              <p v-if="mov.observacion && mov.detalle">{{ mov.observacion }}</p>
+              <p v-if="mov.partida_original" class="movimiento-proveedor">Partida original {{ mov.partida_original }}</p>
+            </div>
+            <div class="movimiento-documentos">
+              <v-btn size="small" variant="tonal" color="primary" prepend-icon="mdi-book-open-variant" @click="verPartida(mov)">{{ mov.partida }}</v-btn>
+              <v-btn v-if="mov.tiene_comprobante" size="small" variant="text" prepend-icon="mdi-file-document-outline" @click="verComprobante(mov)">Factura</v-btn>
+              <v-btn v-if="mov.tiene_recibo" size="small" variant="text" prepend-icon="mdi-receipt-text-outline" @click="verComprobante(mov, true)">Recibo</v-btn>
+            </div>
+            <footer class="movimiento-revision">
+              <div>
+                <v-checkbox :model-value="Boolean(mov.revisado_at)" :disabled="ocupado || !abierta" hide-details density="compact"
+                  :label="mov.revisado_at ? 'Revisado' : 'Marcar revisado'" :aria-label="'Revisar partida ' + mov.partida"
+                  @update:model-value="revisar(mov, $event === true)" />
+                <small v-if="mov.revisado_at" class="revisor">{{ mov.revisado_por }} · {{ fechaCorta(mov.revisado_at) }}</small>
+              </div>
+              <v-chip v-if="mov.tipo === 'GASTO' && mov.estado_gasto === 'REVERTIDO'" color="warning" size="small">Revertido</v-chip>
+              <v-btn v-else-if="abierta && mov.tipo === 'GASTO' && mov.estado_gasto === 'REGISTRADO'" size="small" color="error" variant="text"
+                :disabled="ocupado" @click="seleccionarReversion(mov)">Revertir gasto</v-btn>
+            </footer>
+          </article>
+        </div>
         <v-alert v-else type="info" variant="tonal">Esta caja no tiene una asignación TK2 para revisar.</v-alert>
       </section>
 
@@ -80,17 +90,44 @@
       </section>
     </template>
 
-    <v-dialog v-model="dialogoPartida" max-width="720">
-      <v-card v-if="partida" :title="'Partida ' + partida.mov.partida">
-        <v-card-text>
-          <p v-if="partida.mov.partida_original" class="mb-3">Partida original {{ partida.mov.partida_original }}</p>
-          <v-table><thead><tr><th>Cuenta</th><th>Debe</th><th>Haber</th></tr></thead>
-            <tbody><tr v-for="(linea, indice) in partida.lineas" :key="indice">
-              <td>{{ linea.codigo }} · {{ linea.nombre }}</td><td>{{ moneda(linea.debe) }}</td><td>{{ moneda(linea.haber) }}</td>
-            </tr></tbody>
+    <v-dialog v-model="dialogoPartida" max-width="980" scrollable>
+      <v-card v-if="partida" class="partida-documento">
+        <header class="partida-cabecera">
+          <div>
+            <p><v-icon size="18">mdi-book-open-page-variant-outline</v-icon> Libro diario</p>
+            <h2>Partida contable</h2>
+            <strong>{{ partida.documento.correlativo }}</strong>
+          </div>
+          <v-chip :color="partida.documento.estado === 'REVERTIDA' ? 'warning' : 'success'" variant="flat">
+            {{ partida.documento.estado === 'REVERTIDA' ? 'Revertida' : 'Contabilizada' }}
+          </v-chip>
+        </header>
+        <v-card-text class="partida-cuerpo">
+          <v-alert v-if="error" type="error" variant="tonal" class="mb-4">{{ error }}</v-alert>
+          <dl class="partida-meta">
+            <div><dt>Fecha contable</dt><dd>{{ fechaCorta(partida.documento.fecha) }}</dd></div>
+            <div><dt>Sucursal</dt><dd>{{ partida.documento.sucursal || 'General' }}</dd></div>
+            <div><dt>Registró</dt><dd>{{ partida.documento.usuario }}</dd></div>
+            <div><dt>Operación</dt><dd>{{ partida.documento.tipo_operacion.replaceAll('_', ' ') }}</dd></div>
+            <div v-if="partida.documento.original"><dt>Partida original</dt><dd>{{ partida.documento.original }}</dd></div>
+          </dl>
+          <div class="partida-concepto"><span>Concepto</span><p>{{ partida.documento.concepto }}</p></div>
+          <v-table class="libro-diario">
+            <thead><tr><th>Línea</th><th>Cuenta contable</th><th class="text-right">Debe</th><th class="text-right">Haber</th></tr></thead>
+            <tbody>
+              <tr v-for="linea in partida.documento.movimientos" :key="linea.linea">
+                <td>{{ linea.linea }}</td><td><code>{{ linea.codigo }}</code><strong>{{ linea.cuenta }}</strong><small v-if="linea.descripcion">{{ linea.descripcion }}</small></td>
+                <td class="text-right">{{ Number(linea.debe) ? moneda(linea.debe) : '—' }}</td>
+                <td class="text-right">{{ Number(linea.haber) ? moneda(linea.haber) : '—' }}</td>
+              </tr>
+            </tbody>
+            <tfoot><tr><th colspan="2" scope="row">Totales</th><td class="text-right">{{ moneda(partida.documento.total_debe) }}</td><td class="text-right">{{ moneda(partida.documento.total_haber) }}</td></tr></tfoot>
           </v-table>
         </v-card-text>
-        <v-card-actions><v-spacer /><v-btn @click="dialogoPartida = false">Cerrar</v-btn></v-card-actions>
+        <v-card-actions class="partida-acciones">
+          <v-btn @click="dialogoPartida = false">Cerrar</v-btn>
+          <v-btn color="primary" variant="flat" prepend-icon="mdi-file-pdf-box" :loading="ocupado" @click="verPdfPartida">Ver PDF de la partida</v-btn>
+        </v-card-actions>
       </v-card>
     </v-dialog>
     <v-dialog v-model="dialogoReversion" max-width="520">
@@ -124,7 +161,11 @@ type Detalle = {
   cierre?: { comentario: string; sobrante: string; destino: string; cerrado_por: string; partida?: string }
   hoy: string
 }
-type Linea = { codigo: string; nombre: string; debe: string; haber: string }
+type DocumentoPartida = {
+  correlativo: string; fecha: string; concepto: string; sucursal?: string; usuario: string; estado: string
+  tipo_operacion: string; original?: string; total_debe: string; total_haber: string
+  movimientos: { linea: number; codigo: string; cuenta: string; descripcion?: string; debe: string; haber: string }[]
+}
 
 import { useTabsStore } from '~/store/tabs.store'
 
@@ -143,10 +184,17 @@ const comentario = ref('')
 const confirmarCierre = ref(false)
 const dialogoPartida = ref(false)
 const dialogoReversion = ref(false)
-const partida = ref<{ mov: Movimiento; lineas: Linea[] }>()
+const partida = ref<{ mov: Movimiento; documento: DocumentoPartida }>()
 const reversion = ref<Movimiento>()
 const motivo = ref('')
 const tipos: Record<string, string> = { ASIGNACION_INICIAL: 'Asignación inicial', AUMENTO: 'Aumento', GASTO: 'Gasto', REVERSION: 'Reversión' }
+const iconos: Record<string, string> = { ASIGNACION_INICIAL: 'mdi-wallet-plus-outline', AUMENTO: 'mdi-cash-plus', GASTO: 'mdi-receipt-text-outline', REVERSION: 'mdi-cash-refund' }
+const formatoFecha = new Intl.DateTimeFormat('es-HN', { dateStyle: 'medium', timeZone: 'UTC' })
+function fechaCorta(valor?: string) {
+  if (!valor) return 'Sin programar'
+  const fecha = new Date(valor.slice(0, 10) + 'T00:00:00Z')
+  return Number.isNaN(fecha.getTime()) ? valor : formatoFecha.format(fecha)
+}
 const movimientos = computed(() => detalle.value?.movimientos ?? [])
 const revisados = computed(() => movimientos.value.filter(mov => mov.revisado_at).length)
 const progreso = computed(() => movimientos.value.length ? revisados.value * 100 / movimientos.value.length : 0)
@@ -209,27 +257,36 @@ function revisar(mov: Movimiento, revisado: boolean) {
 
 function verPartida(mov: Movimiento) {
   return ejecutar(async () => {
-    const { data } = await $api2.get<Linea[]>(rutaCaja.value + '/movimientos/' + mov.id + '/partida')
-    partida.value = { mov, lineas: data }
+    const { data } = await $api2.get<DocumentoPartida>(rutaCaja.value + '/movimientos/' + mov.id + '/documento-partida')
+    partida.value = { mov, documento: data }
     dialogoPartida.value = true
   })
 }
 
+function verPdfPartida() {
+  if (!partida.value) return
+  return abrirDocumento(partida.value.mov, '/partida/pdf')
+}
+
 function verComprobante(mov: Movimiento, recibo = false) {
+  return abrirDocumento(mov, recibo ? '/recibo' : '/comprobante')
+}
+
+function abrirDocumento(mov: Movimiento, documento: '/partida/pdf' | '/recibo' | '/comprobante') {
   if (ocupado.value) return
   const ventana = window.open('about:blank', '_blank')
-  if (!ventana) { error.value = 'Permite las ventanas emergentes para abrir la factura.'; return }
+  if (!ventana) { error.value = 'Permite las ventanas emergentes para abrir el documento.'; return }
   ventana.opener = null
   return ejecutar(async () => {
     try {
       const ruta = rutaCaja.value + '/movimientos/' + mov.id
-      if (recibo) {
-        const { data } = await $api2.get<Blob>(ruta + '/recibo', { responseType: 'blob' })
+      if (documento !== '/comprobante') {
+        const { data } = await $api2.get<Blob>(ruta + documento, { responseType: 'blob' })
         const url = URL.createObjectURL(data)
         ventana.location.replace(url)
         setTimeout(() => URL.revokeObjectURL(url), 60000)
       } else {
-        const { data } = await $api2.get<{ url: string }>(ruta + '/comprobante')
+        const { data } = await $api2.get<{ url: string }>(ruta + documento)
         ventana.location.replace(data.url)
       }
     } catch (causa) { ventana.close(); throw causa }
@@ -277,19 +334,60 @@ onMounted(() => props.params?.fondo ? abrir(props.params.fondo) : recargar())
 </script>
 
 <style scoped>
-.caja-auditoria { max-width: 1520px; margin: auto; padding: clamp(16px, 3vw, 40px); }
+.caja-auditoria { --tinta: rgb(var(--v-theme-on-surface)); --borde: rgba(var(--v-theme-on-surface), .13); --azul: #146379; max-width: 1680px; margin: auto; padding: clamp(14px, 3vw, 44px); }
 .cabecera { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
-.cabecera a { color: rgb(var(--v-theme-primary)); text-decoration: none; }
-h1 { margin-top: 8px; font-size: clamp(1.75rem, 4vw, 2.55rem); letter-spacing: -.035em; }
-h2 { font-size: 1.15rem; }
-.cajas-grid, .indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 16px; margin: 22px 0; }
-.fondo, .indicadores > div, .bloque { border: 1px solid rgba(var(--v-theme-on-surface), .13); border-radius: 18px; padding: clamp(16px, 2vw, 26px); }
+main > .cabecera { padding: clamp(18px, 3vw, 36px); background: linear-gradient(115deg, #123144, #13566c); color: #fff; border-radius: 24px; }
+.cabecera-titulo { min-width: 0; }
+.cabecera-titulo a { color: #b4eaf2; text-decoration: none; }
+.cabecera-titulo p { color: #d4eef2; margin-top: 6px; }
+h1 { margin-top: 6px; font-size: clamp(1.55rem, 3vw, 2.45rem); line-height: 1.15; letter-spacing: -.035em; overflow-wrap: anywhere; }
+h2 { font-size: 1.22rem; }
+.cajas-grid, .indicadores, .movimientos-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px; margin: 22px 0; }
+.fondo, .indicador, .bloque { border: 1px solid var(--borde); border-radius: 20px; padding: clamp(16px, 2vw, 26px); }
+.fondo { background: linear-gradient(145deg, rgba(var(--v-theme-primary), .08), transparent 65%), rgb(var(--v-theme-surface)); box-shadow: 0 8px 24px #122a3d0e; }
 .fondo-titulo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-.fondo p, .ayuda, .indicadores span { color: rgba(var(--v-theme-on-surface), .72); }
-.fondo strong, .indicadores strong { display: block; font-size: 1.4rem; margin-top: 8px; font-variant-numeric: tabular-nums; }
-.indicadores > div { background: rgba(var(--v-theme-primary), .06); }
+.fondo p, .ayuda, .movimiento-proveedor, .movimiento-identidad time { color: rgba(var(--v-theme-on-surface), .72); }
+.fondo strong, .indicador strong { display: block; font-size: clamp(1.2rem, 2vw, 1.55rem); margin-top: 5px; font-variant-numeric: tabular-nums; }
+.indicador { display: grid; gap: 5px; position: relative; overflow: hidden; background: rgb(var(--v-theme-surface)); box-shadow: 0 5px 20px #122a3d0d; }
+.indicador .v-icon { color: var(--azul); background: #dff4f7; border-radius: 12px; width: 38px; height: 38px; margin-bottom: 5px; }
+.indicador.saldo .v-icon { color: #17674d; background: #dbf7ec; }
+.indicador.fecha .v-icon { color: #8a5019; background: #fff0dc; }
+.indicador.avance .v-icon { color: #5652a1; background: #eceaff; }
+.indicador small { font-size: .72em; font-weight: 500; }
 .bloque { margin: 20px 0; overflow-wrap: anywhere; }
 .ayuda { margin: 14px 0; }
 .cierre-form { margin-top: 16px; max-width: 650px; }
-td { padding-block: 10px !important; }
+.movimientos-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); margin-bottom: 0; }
+.movimiento { display: flex; flex-direction: column; border: 1px solid var(--borde); border-radius: 17px; background: rgb(var(--v-theme-surface)); box-shadow: 0 4px 18px #11293b0a; min-width: 0; }
+.movimiento.revisado { border-color: #24836370; }
+.movimiento-cabecera { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 16px; border-bottom: 1px solid var(--borde); }
+.movimiento-identidad { display: flex; flex: 1; flex-direction: column; font-weight: 650; }
+.movimiento-identidad time, .movimiento-proveedor { font-size: .83rem; font-weight: 400; }
+.movimiento-icono { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #dff4f7; color: #146379; }
+.movimiento-icono[data-tipo="GASTO"] { background: #eeeafe; color: #573f91; }
+.movimiento-icono[data-tipo="REVERSION"] { background: #fff0dc; color: #8a5019; }
+.movimiento-monto { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.movimiento-datos { flex: 1; padding: 14px 16px 10px; }
+.movimiento-datos h3 { font-size: .98rem; line-height: 1.4; margin-bottom: 4px; }
+.cuenta-gasto { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 8px; margin-top: 8px; font-size: .83rem; }
+code { color: inherit; font-size: .87em; background: rgba(var(--v-theme-primary), .09); border-radius: 5px; padding: 2px 5px; }
+.movimiento-documentos, .movimiento-revision { display: flex; flex-wrap: wrap; gap: 5px; padding: 10px 16px; }
+.movimiento-revision { justify-content: space-between; align-items: center; border-top: 1px solid var(--borde); }
+.revisor { display: block; margin-left: 8px; }
+.partida-cabecera { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; background: #103446; color: white; padding: clamp(18px, 3vw, 32px); }
+.partida-cabecera p { color: #afe6ec; margin-bottom: 7px; }
+.partida-cabecera h2 { font-size: clamp(1.4rem, 4vw, 2rem); }
+.partida-cabecera strong { display: block; font-variant-numeric: tabular-nums; margin-top: 5px; }
+.partida-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 134px), 1fr)); gap: 14px; margin-bottom: 16px; }
+.partida-meta dt, .partida-concepto span { font-size: .8rem; color: rgba(var(--v-theme-on-surface), .72); }
+.partida-meta dd { font-weight: 700; overflow-wrap: anywhere; }
+.partida-concepto { padding: 12px 14px; margin-bottom: 16px; border-left: 3px solid #26869b; background: rgba(var(--v-theme-primary), .07); }
+.libro-diario { border: 1px solid rgba(var(--v-theme-on-surface), .14); border-radius: 12px; }
+.libro-diario :is(thead, tfoot) { background: rgba(var(--v-theme-primary), .10); }
+.libro-diario td { font-variant-numeric: tabular-nums; padding-block: 10px !important; }
+.libro-diario td :is(strong, small) { display: block; min-width: 120px; }
+.libro-diario tfoot { font-weight: 700; }
+.libro-diario .text-right { white-space: nowrap; }
+.partida-acciones { justify-content: flex-end; flex-wrap: wrap; padding: 10px 18px; }
+.caja-auditoria :deep(.v-btn), .partida-documento :deep(.v-btn) { text-transform: none; letter-spacing: normal; }
 </style>
