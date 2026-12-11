@@ -44,8 +44,8 @@
         <div class="cabecera"><h2>Revisión de movimientos</h2><strong>{{ revisados }} de {{ movimientos.length }} revisados</strong></div>
         <v-progress-linear :model-value="progreso" color="primary" height="9" rounded aria-label="Avance de revisión" />
         <p class="ayuda">Verifica el comprobante, el tipo de gasto y la cuenta de la partida antes de marcar el movimiento.</p>
-        <div v-if="movimientos.length" class="movimientos-grid">
-          <article v-for="mov in movimientos" :key="mov.id" class="movimiento" :class="{ revisado: mov.revisado_at }">
+        <v-list v-if="movimientos.length" class="movimientos-lista" aria-label="Movimientos de caja chica">
+          <v-list-item v-for="mov in movimientos" :key="mov.id" class="movimiento" :class="{ revisado: mov.revisado_at }">
             <header class="movimiento-cabecera">
               <span class="movimiento-icono" :data-tipo="mov.tipo"><v-icon>{{ iconos[mov.tipo] || 'mdi-swap-horizontal' }}</v-icon></span>
               <div class="movimiento-identidad"><span>{{ tipos[mov.tipo] || mov.tipo }}</span><time :datetime="mov.fecha">{{ fechaCorta(mov.fecha) }}</time></div>
@@ -77,8 +77,8 @@
               <v-btn v-else-if="abierta && mov.tipo === 'GASTO' && mov.estado_gasto === 'REGISTRADO'" size="small" color="error" variant="text"
                 :disabled="ocupado" @click="seleccionarReversion(mov)">Revertir gasto</v-btn>
             </footer>
-          </article>
-        </div>
+          </v-list-item>
+        </v-list>
         <v-alert v-else type="info" variant="tonal">Esta caja no tiene una asignación TK2 para revisar.</v-alert>
       </section>
 
@@ -386,7 +386,7 @@ main > .cabecera { padding: clamp(18px, 3vw, 36px); background: linear-gradient(
 .cabecera-titulo p { color: #d4eef2; margin-top: 6px; }
 h1 { margin-top: 6px; font-size: clamp(1.55rem, 3vw, 2.45rem); line-height: 1.15; letter-spacing: -.035em; overflow-wrap: anywhere; }
 h2 { font-size: 1.22rem; }
-.indicadores, .movimientos-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px; margin: 22px 0; }
+.indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px; margin: 22px 0; }
 .indicador, .bloque { border: 1px solid var(--borde); border-radius: 20px; padding: clamp(16px, 2vw, 26px); }
 .ayuda, .movimiento-proveedor, .movimiento-identidad time { color: rgba(var(--v-theme-on-surface), .72); }
 .indicador strong { display: block; font-size: clamp(1.2rem, 2vw, 1.55rem); margin-top: 5px; font-variant-numeric: tabular-nums; }
@@ -413,22 +413,32 @@ h2 { font-size: 1.22rem; }
 .bloque { margin: 20px 0; overflow-wrap: anywhere; }
 .ayuda { margin: 14px 0; }
 .cierre-form { margin-top: 16px; max-width: 650px; }
-.movimientos-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); margin-bottom: 0; }
-.movimiento { display: flex; flex-direction: column; border: 1px solid var(--borde); border-radius: 17px; background: rgb(var(--v-theme-surface)); box-shadow: 0 4px 18px #11293b0a; min-width: 0; }
+.movimientos-lista { display: grid; gap: 12px; padding: 0; background: transparent; }
+.movimiento { display: block; padding: 0; border: 1px solid var(--borde); border-radius: 17px; background: rgb(var(--v-theme-surface)); box-shadow: 0 4px 18px #11293b0a; min-width: 0; }
+.movimiento :deep(.v-list-item__content) { display: grid; grid-template-columns: minmax(145px, .75fr) minmax(0, 1.5fr) minmax(155px, .85fr); align-items: stretch; overflow: visible; }
+.movimiento-cabecera { grid-column: 1; grid-row: 1 / span 2; }
+.movimiento-datos { grid-column: 2; grid-row: 1; }
+.movimiento-documentos { grid-column: 2; grid-row: 2; }
+.movimiento-revision { grid-column: 3; grid-row: 1 / span 2; }
+@media (max-width: 780px) {
+  .movimiento :deep(.v-list-item__content) { grid-template-columns: minmax(0, 1fr); }
+  .movimiento-cabecera, .movimiento-datos, .movimiento-documentos, .movimiento-revision { grid-area: auto; }
+}
 .movimiento.revisado { border-color: #24836370; }
-.movimiento-cabecera { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 16px; border-bottom: 1px solid var(--borde); }
+.movimiento-cabecera { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 14px 16px; }
 .movimiento-identidad { display: flex; flex: 1; flex-direction: column; font-weight: 650; }
 .movimiento-identidad time, .movimiento-proveedor { font-size: .83rem; font-weight: 400; }
 .movimiento-icono { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #dff4f7; color: #146379; }
 .movimiento-icono[data-tipo="GASTO"] { background: #eeeafe; color: #573f91; }
 .movimiento-icono[data-tipo="REVERSION"] { background: #fff0dc; color: #8a5019; }
 .movimiento-monto { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
-.movimiento-datos { flex: 1; padding: 14px 16px 10px; }
+.movimiento-datos { min-width: 0; padding: 14px 16px 4px; }
 .movimiento-datos h3 { font-size: .98rem; line-height: 1.4; margin-bottom: 4px; }
 .cuenta-gasto { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 8px; margin-top: 8px; font-size: .83rem; }
 code { color: inherit; font-size: .87em; background: rgba(var(--v-theme-primary), .09); border-radius: 5px; padding: 2px 5px; }
 .movimiento-documentos, .movimiento-revision { display: flex; flex-wrap: wrap; gap: 5px; padding: 10px 16px; }
-.movimiento-revision { justify-content: space-between; align-items: center; border-top: 1px solid var(--borde); }
+.movimiento-revision { justify-content: space-between; align-items: center; border-inline-start: 1px solid var(--borde); }
+@media (max-width: 780px) { .movimiento-revision { border-inline-start: 0; border-top: 1px solid var(--borde); } }
 .revisor { display: block; margin-left: 8px; }
 .partida-cabecera { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; background: #103446; color: white; padding: clamp(18px, 3vw, 32px); }
 .partida-cabecera p { color: #afe6ec; margin-bottom: 7px; }
