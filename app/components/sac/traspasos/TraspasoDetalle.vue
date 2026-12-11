@@ -24,6 +24,41 @@
       </div>
     </div>
 
+    <section v-if="seguimiento" class="seguimiento-expediente" aria-label="Seguimiento del expediente">
+      <div class="seguimiento-cabecera">
+        <div>
+          <h2>Seguimiento del expediente</h2>
+          <p>{{ seguimiento.etiqueta }}</p>
+        </div>
+        <v-chip :color="seguimiento.detenido ? 'warning' : 'primary'" variant="tonal">
+          {{ seguimiento.detenido ? 'Pendiente de corrección' : seguimiento.restantes === 0 ? 'Finalizado' : seguimiento.restantes === null ? 'Por revisar' : seguimiento.restantes === 1 ? 'Falta 1 paso' : 'Faltan ' + seguimiento.restantes + ' pasos' }}
+        </v-chip>
+      </div>
+      <v-progress-linear v-if="seguimiento.indice >= 0" class="mb-4" rounded :height="8"
+        :model-value="100 * seguimiento.indice / (seguimiento.etapas.length - 1)"
+        :color="seguimiento.detenido ? 'warning' : 'primary'" aria-label="Avance del expediente" />
+      <ol class="seguimiento-etapas">
+        <li v-for="(etapa, i) in seguimiento.etapas" :key="etapa.valor"
+          :class="{ completada: i < seguimiento.indice, actual: i === seguimiento.indice }"
+          :aria-current="i === seguimiento.indice ? 'step' : undefined">
+          <v-icon size="18">{{ i < seguimiento.indice ? 'mdi-check-circle' : i === seguimiento.indice ? 'mdi-record-circle-outline' : 'mdi-circle-outline' }}</v-icon>
+          <span>{{ etapa.etiqueta }}</span>
+        </li>
+      </ol>
+      <details v-if="movimientos.length" class="movimientos-expediente">
+        <summary>Historial de movimientos ({{ movimientos.length }})</summary>
+        <ul>
+          <li v-for="movimiento in movimientos" :key="movimiento.id">
+            <strong>{{ movimiento.estado_nuevo }}</strong>
+            <span>{{ movimiento.ocurrido_at }}{{ movimiento.usuario ? ' · ' + movimiento.usuario : '' }}</span>
+            <p v-if="movimiento.motivo">{{ movimiento.motivo }}</p>
+          </li>
+        </ul>
+      </details>
+      <v-btn v-if="revisionEstados.length" class="mt-4" color="primary" prepend-icon="mdi-arrow-right"
+        @click="openRevisionModal">Cambiar etapa</v-btn>
+    </section>
+
     <v-row>
       <v-col cols="12" xl="8">
         <v-card class="detail-card" rounded="xl" elevation="0">
@@ -485,9 +520,9 @@
         <div class="modal-head">
           <div>
             <div class="modal-kicker">Revisión del traspaso</div>
-            <div class="modal-title">Aceptar / Rechazar caso</div>
+            <div class="modal-title">Cambiar etapa del expediente</div>
             <div class="modal-subtitle">
-              Seleccione el resultado de la revisión y agregue un comentario.
+              Selecciona el siguiente paso o registra un retorno. Si el expediente sigue retornado, cierra esta ventana para conservar su etapa.
             </div>
           </div>
 
@@ -526,7 +561,7 @@
                   prepend-inner-icon="mdi-comment-text-outline"
                   rows="4"
                   auto-grow
-                  :rules="[rules.required]"
+                  :rules="requiereMotivo ? [rules.required] : []"
                   hide-details="auto"
               />
             </v-col>
@@ -610,22 +645,21 @@ const revisionForm = reactive({
 })
 
 const esRevisionInicial = computed(() => ['CREADO', 'REENVIADO'].includes(String(Traspaso.value?.estado)))
-const pasos: Record<string, { label: string; value: string }[]> = {
-  'TRASPASO RECIBIDO': [{ label: 'Enviar expediente sin lote', value: 'CASO ENVIADO' }],
-  'CASO ENVIADO': [{ label: 'Registrar envío al notario', value: 'ENVIADO AL NOTARIO' },
-    { label: 'Rechazar por documentación', value: 'NO PROCEDE - FALTA DOCUMENTACION' }],
-  'ENVIADO AL NOTARIO': [{ label: 'Registrar envío directo al IP', value: 'CASO ENVIADO AL IP' },
-    { label: 'Registrar retorno del notario', value: 'CASO RETORNADO EXITOSAMENTE' },
-    { label: 'Rechazar por documentación', value: 'NO PROCEDE - FALTA DOCUMENTACION' }],
-  'CASO RETORNADO EXITOSAMENTE': [{ label: 'Registrar envío al IP', value: 'CASO ENVIADO AL IP' }],
-  'CASO ENVIADO AL IP': [{ label: 'Registrar retorno del IP', value: 'LISTO PARA ENTREGA' }],
-  'LISTO PARA ENTREGA': [{ label: 'Confirmar entrega', value: 'ENTREGADO' }],
+type AccionTraspaso = { label: string; value: string; requiereMotivo: boolean }
+type SeguimientoTraspaso = {
+  etiqueta: string
+  indice: number
+  restantes: number | null
+  detenido: boolean
+  etapas: { valor: string; etiqueta: string }[]
+  acciones: AccionTraspaso[]
 }
-const revisionEstados = computed(() => esRevisionInicial.value ? [
-  { label: 'Marcar como recibido', value: 'TRASPASO RECIBIDO' },
-  { label: 'No procede · Venta no cancelada', value: 'NO PROCEDE - VENTA NO CANCELADA' },
-  { label: 'No procede · Falta documentación', value: 'NO PROCEDE - FALTA DOCUMENTACION' },
-] : pasos[String(Traspaso.value?.estado)] ?? [])
+type MovimientoTraspaso = { id: string; estado_anterior: string; estado_nuevo: string; usuario?: string; motivo?: string; ocurrido_at: string }
+
+const seguimiento = computed(() => Traspaso.value?.seguimiento as SeguimientoTraspaso | undefined)
+const movimientos = computed(() => (Traspaso.value?.movimientos ?? []) as MovimientoTraspaso[])
+const revisionEstados = computed(() => seguimiento.value?.acciones ?? [])
+const requiereMotivo = computed(() => revisionEstados.value.some(accion => accion.value === revisionForm.estado && accion.requiereMotivo))
 
 const rules = {
   required: (v: any) => !!v || "Este campo es requerido"
@@ -1455,4 +1489,18 @@ const enviarDir = async ()=>{
     width: 100%;
   }
 }
+.seguimiento-expediente { margin-block: 1rem; padding: clamp(1rem, 2.5vw, 1.65rem); border: 1px solid rgba(var(--v-theme-primary), .18); border-radius: 18px; background: rgba(var(--v-theme-primary), .045); }
+.seguimiento-cabecera { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: .85rem; margin-bottom: 1rem; }
+.seguimiento-cabecera h2 { font-size: 1.17rem; }
+.seguimiento-cabecera p { margin-top: .25rem; font-weight: 600; }
+.seguimiento-etapas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: .5rem; list-style: none; padding: 0; }
+.seguimiento-etapas li { display: flex; align-items: center; gap: .6rem; padding: .6rem .75rem; border-radius: 9px; background: rgb(var(--v-theme-surface)); color: rgba(var(--v-theme-on-surface), .72); }
+.seguimiento-etapas .completada .v-icon { color: rgb(var(--v-theme-success)); }
+.seguimiento-etapas .actual { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: -2px; color: rgb(var(--v-theme-on-surface)); font-weight: 650; }
+.movimientos-expediente { margin-top: 1rem; }
+.movimientos-expediente summary { cursor: pointer; font-weight: 650; }
+.movimientos-expediente ul { list-style: none; padding: 0; }
+.movimientos-expediente li { padding: .65rem 0; border-bottom: 1px solid rgba(var(--v-theme-on-surface), .13); }
+.movimientos-expediente span { display: block; font-size: .84rem; opacity: .8; }
+
 </style>

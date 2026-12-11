@@ -20,10 +20,6 @@
               :disabled="procesando" @click="abrirConfirmacion(siguientePaso)">
             {{ siguientePaso.label }}
           </v-btn>
-          <v-btn v-if="siguientePaso?.estado === 'CASO RETORNADO EXITOSAMENTE'" color="primary" variant="tonal"
-              :disabled="procesando" @click="abrirConfirmacion({ label: 'Registrar envío directo al IP', estado: 'CASO ENVIADO AL IP' })">
-            Enviar directo al IP
-          </v-btn>
           <v-btn
               color="primary"
               prepend-icon="mdi-file-pdf-box"
@@ -64,7 +60,11 @@
           </div>
 
           <div>
-            <span>Fecha retornado bufete</span>
+            <span>Fecha enviado al notario</span>
+            <b>{{ formatFecha(lote.fecha_enviado_notario) }}</b>
+          </div>
+          <div>
+            <span>Fecha de regreso al Bufete</span>
             <b>{{ formatFecha(lote.fecha_retornado_bufete) }}</b>
           </div>
 
@@ -277,10 +277,11 @@ const procesando = ref(false)
 const siguientePaso = computed(() => {
   const datos = lote.value
   if (!datos || datos.fecha_recibida || !datos.cuerpos?.some((cuerpo: { estado: string }) => cuerpo.estado !== 'RECHAZADA')) return null
-  if (!datos.fecha_enviado_bufete) return { label: 'Registrar envío al notario', estado: 'ENVIADO AL NOTARIO' }
-  if (!datos.fecha_retornado_bufete && !datos.fecha_enviado_ip && !datos.fecha_inscrita_ip) return { label: 'Registrar retorno del notario', estado: 'CASO RETORNADO EXITOSAMENTE' }
-  if (!datos.fecha_enviado_ip && !datos.fecha_inscrita_ip) return { label: 'Registrar envío al IP', estado: 'CASO ENVIADO AL IP' }
-  return { label: 'Registrar retorno del IP', estado: 'LISTO PARA ENTREGA' }
+  if (!datos.fecha_enviado_bufete) return { label: 'Registrar envío al Bufete Lainez', estado: 'ENVIADO AL BUFETE LAINEZ' }
+  if (datos.fecha_enviado_ip || datos.fecha_inscrita_ip) return { label: 'Registrar documentos completados en el Bufete', estado: 'DOCUMENTOS COMPLETADOS - BUFETE LAINEZ' }
+  if (datos.fecha_retornado_bufete) return { label: 'Registrar envío a inscripción', estado: 'ENVIADO A INSCRIPCION' }
+  if (datos.fecha_enviado_notario) return { label: 'Registrar revisión del notario completada', estado: 'BUFETE LAINEZ - EN ESPERA DE INSCRIPCION' }
+  return { label: 'Registrar envío al notario', estado: 'ENVIADO AL NOTARIO' }
 })
 
 const PDF_TEMPLATE = '/pdfs/TRASPASOV2.pdf'

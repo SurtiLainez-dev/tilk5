@@ -5,16 +5,35 @@ import { TraspasosService } from '~/services/sac/traspasos/traspasos.service'
 import TraspasoDetalle from '~/components/sac/traspasos/TraspasoDetalle.vue'
 import TraspasoLoteDetalle from '~/components/sac/traspasos/TraspasoLoteDetalle.vue'
 
-type Caso = ProcesoTraspasoType & { created_at?: string }
+type Caso = ProcesoTraspasoType & { created_at?: string; updated_at?: string }
 type Lote = { id: string | number; cod?: string; nombre?: string; cantidad?: number; estado_lote?: string; fecha_enviado_bufete?: string; created_at?: string; cuerpos?: { estado?: string; proceso_traspaso_id?: number; traspaso?: Caso }[] }
 const etapas = [
-  { id: 'entrada', titulo: 'Creados / reenviados', icono: 'mdi-inbox-arrow-down-outline', color: '#5c6bc0', estados: ['CREADO', 'REENVIADO'] },
-  { id: 'listos', titulo: 'Listos para lote', icono: 'mdi-package-variant-plus', color: '#168475', estados: ['TRASPASO RECIBIDO'] },
-  { id: 'enviados', titulo: 'Enviados', icono: 'mdi-send-outline', color: '#1976a8', estados: ['CASO ENVIADO', 'ENVIADO AL NOTARIO'] },
-  { id: 'retornados', titulo: 'Retornados del notario', icono: 'mdi-inbox-arrow-down-outline', color: '#8057a8', estados: ['CASO RETORNADO EXITOSAMENTE'] },
-  { id: 'ip', titulo: 'En el IP', icono: 'mdi-bank-outline', color: '#a76a17', estados: ['CASO ENVIADO AL IP'] },
-  { id: 'entrega', titulo: 'Listos para entrega', icono: 'mdi-hand-extended-outline', color: '#2c8057', estados: ['LISTO PARA ENTREGA'] },
+  { id: 'entrada', titulo: 'Creados y reenviados', icono: 'mdi-inbox-outline', color: '#5367b1', estados: ['CREADO', 'REENVIADO'] },
+  { id: 'venta', titulo: 'No procede · Venta no cancelada', icono: 'mdi-alert-outline', color: '#aa4747', estados: ['NO PROCEDE - VENTA NO CANCELADA'] },
+  { id: 'faltantes', titulo: 'No procede · Falta documentación', icono: 'mdi-file-alert-outline', color: '#aa4747', estados: ['NO PROCEDE - FALTA DOCUMENTACION', 'RECHAZADO', 'RECHAZADA'] },
+  { id: 'listos', titulo: 'Revisados · Listos para envío', icono: 'mdi-package-variant-plus', color: '#168475', estados: ['TRASPASO RECIBIDO'] },
+  { id: 'bufete', titulo: 'Enviados al Bufete Lainez', icono: 'mdi-send-outline', color: '#1976a8', estados: ['ENVIADO AL BUFETE LAINEZ', 'CASO ENVIADO'] },
+  { id: 'retorno-bufete', titulo: 'Retornados del Bufete Lainez', icono: 'mdi-undo-variant', color: '#af5f26', estados: ['RETORNADO DEL BUFETE LAINEZ'] },
+  { id: 'notario', titulo: 'Enviados al notario', icono: 'mdi-file-sign', color: '#7056a0', estados: ['ENVIADO AL NOTARIO'] },
+  { id: 'retorno-notario', titulo: 'Retornados del notario', icono: 'mdi-undo-variant', color: '#af5f26', estados: ['RETORNADO DEL NOTARIO'] },
+  { id: 'espera', titulo: 'Bufete Lainez · En espera de inscripción', icono: 'mdi-clock-outline', color: '#7056a0', estados: ['BUFETE LAINEZ - EN ESPERA DE INSCRIPCION', 'CASO RETORNADO EXITOSAMENTE'] },
+  { id: 'inscripcion', titulo: 'Enviados a inscripción', icono: 'mdi-bank-outline', color: '#a76a17', estados: ['ENVIADO A INSCRIPCION', 'CASO ENVIADO AL IP'] },
+  { id: 'retorno-inscripcion', titulo: 'Retornados de inscripción', icono: 'mdi-undo-variant', color: '#af5f26', estados: ['RETORNADO DE INSCRIPCION'] },
+  { id: 'completados', titulo: 'Documentos completados · Bufete Lainez', icono: 'mdi-file-check-outline', color: '#25836b', estados: ['DOCUMENTOS COMPLETADOS - BUFETE LAINEZ'] },
+  { id: 'distribucion', titulo: 'En distribución al piso de venta', icono: 'mdi-truck-outline', color: '#1976a8', estados: ['EN DISTRIBUCION AL PISO DE VENTA'] },
+  { id: 'entrega', titulo: 'En piso de venta · Pendientes de entrega', icono: 'mdi-hand-extended-outline', color: '#2c8057', estados: ['LISTO PARA ENTREGA'] },
+  { id: 'entregados', titulo: 'Entregados', icono: 'mdi-check-circle-outline', color: '#2c8057', estados: ['ENTREGADO'] },
 ] as const
+
+const grupos = [
+  { id: 'recepcion', titulo: 'Recepción', icono: 'mdi-inbox-arrow-down-outline', columnas: ['entrada', 'listos'] },
+  { id: 'bufete', titulo: 'Bufete y notario', icono: 'mdi-file-sign', columnas: ['bufete', 'retorno-bufete', 'notario', 'retorno-notario'] },
+  { id: 'inscripcion', titulo: 'Inscripción', icono: 'mdi-bank-outline', columnas: ['espera', 'inscripcion', 'retorno-inscripcion', 'completados'] },
+  { id: 'entrega', titulo: 'Distribución y entrega', icono: 'mdi-truck-outline', columnas: ['distribucion', 'entrega', 'entregados'] },
+  { id: 'incidencias', titulo: 'No procede', icono: 'mdi-alert-circle-outline', columnas: ['venta', 'faltantes'] },
+] as const
+const grupoActivo = ref<(typeof grupos)[number]['id']>('recepcion')
+
 const estadosRechazados = new Set(['NO PROCEDE - VENTA NO CANCELADA', 'NO PROCEDE - FALTA DOCUMENTACION', 'RECHAZADO', 'RECHAZADA'])
 const api = TraspasosService()
 const casos = ref<Caso[]>([])
@@ -23,6 +42,8 @@ const lotesCargados = ref(false)
 const carga = ref(true)
 const error = ref('')
 const buscar = ref('')
+const piso = ref<string | null>(null)
+const pisos = computed(() => [...new Set(casos.value.map(caso => caso.venta?.sucursal?.nombre).filter(Boolean))].sort())
 const buscarRechazados = ref('')
 const mostrarRechazados = ref(false)
 const mostrarLotes = ref(false)
@@ -34,8 +55,6 @@ const comentario = ref('')
 const detalle = ref<{ tipo: 'caso' | 'lote'; id: string; titulo: string } | null>(null)
 const loteAnterior = ref<{ tipo: 'lote'; id: string; titulo: string } | null>(null)
 const drawer = ref(false)
-const tablero = ref<HTMLElement>()
-const etapaMovil = ref<string>('entrada')
 const limite = ref<Record<string, number>>({})
 const normalizar = (texto: unknown) => String(texto ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toUpperCase()
 const estado = (caso: Caso) => normalizar(caso.estado)
@@ -61,7 +80,6 @@ const loteDelDetalle = computed(() => {
   const caso = casos.value.find(caso => caso.uuid === detalle.value?.id)
   return caso ? etiquetaLote(caso) : undefined
 })
-const enviadoAlNotario = (caso: Caso) => estado(caso) === 'ENVIADO AL NOTARIO' || Boolean(lotesPorCaso.value.actuales.get(String(caso.id))?.fecha_enviado_bufete)
 const lotesVisibles = computed(() => lotes.value.filter(lote => {
   const cuerpos = lote.cuerpos ?? []
   return !cuerpos.length || (Number(lote.cantidad) > cuerpos.length)
@@ -88,11 +106,23 @@ const columnas = computed(() => {
   const q = normalizar(buscar.value)
   return etapas.map(etapa => {
     const items = casos.value.filter(caso => (etapa.estados as readonly string[]).includes(estado(caso))
-      && (etapa.id !== 'listos' || (lotesCargados.value && !lotesPorCaso.value.actuales.has(String(caso.id))))
+      && (!piso.value || caso.venta?.sucursal?.nombre === piso.value)
       && (!q || normalizar(textoCaso(caso).join(' ')).includes(q)))
     return { ...etapa, items, total: items.length }
   })
 })
+const columnasPorId = computed(() => new Map<string, (typeof columnas.value)[number]>(
+  columnas.value.map(columna => [columna.id, columna]),
+))
+const gruposConColumnas = computed(() => grupos.map(grupo => {
+  const columnas = grupo.columnas.flatMap(id => {
+    const columna = columnasPorId.value.get(id)
+    return columna ? [columna] : []
+  })
+  return { ...grupo, columnas, total: columnas.reduce((total, columna) => total + columna.total, 0) }
+}))
+const columnasVisibles = computed(() => gruposConColumnas.value.find(grupo => grupo.id === grupoActivo.value)?.columnas ?? [])
+
 const lotesFiltrados = computed(() => {
   const q = normalizar(buscarLotes.value)
   return lotesVisibles.value.filter(lote => !q || normalizar([
@@ -192,6 +222,7 @@ const fecha = (valor?: string) => valor?.match(/^(\d{4})-(\d{2})-(\d{2})/)?.slic
       <div>
         <h1>Traspasos</h1>
         <div class="board-summary">
+          <v-btn to="/surtilainez/microservicios/traspasos/nuevo" variant="flat" color="primary" prepend-icon="mdi-plus" size="small">Nuevo traspaso</v-btn>
           <p aria-live="polite">{{ totalActivos }} {{ totalActivos === 1 ? 'traspaso activo' : 'traspasos activos' }}</p>
           <v-btn variant="tonal" color="primary" prepend-icon="mdi-package-variant-closed" size="small"
             @click="mostrarLotes = true">Lotes creados ({{ lotesVisibles.length }})</v-btn>
@@ -202,23 +233,22 @@ const fecha = (valor?: string) => valor?.match(/^(\d{4})-(\d{2})-(\d{2})/)?.slic
       <div class="board-controls">
         <v-text-field v-model="buscar" label="Buscar casos o código de lote" prepend-inner-icon="mdi-magnify"
           variant="outlined" density="compact" hide-details clearable />
+        <v-select v-model="piso" :items="pisos" label="Piso de venta" variant="outlined" density="compact" hide-details clearable />
         <v-btn variant="tonal" color="primary" prepend-icon="mdi-refresh" :loading="carga" @click="cargar">Actualizar</v-btn>
-        <div class="board-arrows">
-          <v-btn icon="mdi-chevron-left" variant="text" density="compact" aria-label="Desplazar columnas a la izquierda"
-            @click="tablero?.scrollBy({ left: -510, behavior: 'smooth' })" />
-          <v-btn icon="mdi-chevron-right" variant="text" density="compact" aria-label="Desplazar columnas a la derecha"
-            @click="tablero?.scrollBy({ left: 510, behavior: 'smooth' })" />
-        </div>
       </div>
     </header>
     <v-alert v-if="error" type="warning" variant="tonal" class="mb-3">{{ error }}</v-alert>
     <v-progress-linear v-if="carga" indeterminate color="primary" aria-label="Actualizando tablero" />
-    <v-select v-model="etapaMovil" :items="etapas" item-title="titulo" item-value="id" label="Etapa"
-      class="etapa-movil" variant="outlined" density="comfortable" hide-details />
+    <v-tabs v-model="grupoActivo" class="board-tabs" color="primary" aria-label="Grupos del flujo de traspasos">
+      <v-tab v-for="grupo in gruposConColumnas" :key="grupo.id" :value="grupo.id" :prepend-icon="grupo.icono">
+        {{ grupo.titulo }}
+        <span class="tab-cuenta">{{ grupo.total }}</span>
+      </v-tab>
+    </v-tabs>
 
-    <div ref="tablero" class="board-columns">
-      <section v-for="columna in columnas" :id="'etapa-' + columna.id" :key="columna.id"
-          class="board-column" :class="{ 'columna-movil-activa': etapaMovil === columna.id }"
+    <div class="board-columns">
+      <section v-for="columna in columnasVisibles" :id="'etapa-' + columna.id" :key="columna.id"
+          class="board-column"
           :style="{ '--etapa-color': columna.color }">
         <header class="column-heading">
           <v-icon :icon="columna.icono" size="19" />
@@ -239,11 +269,10 @@ const fecha = (valor?: string) => valor?.match(/^(\d{4})-(\d{2})-(\d{2})/)?.slic
               <span class="card-code">{{ caso.cod }}</span>
               <strong>{{ caso.nombre_solicitante }}</strong>
               <span>{{ [caso.motocicleta?.remision_articulo?.articulo?.modelo, caso.motocicleta?.placa].filter(Boolean).join(' · ') }}</span>
-              <span v-if="columna.id === 'enviados'" class="card-date">{{ enviadoAlNotario(caso) ? 'Enviado al notario' : 'Pendiente de envío al notario' }}</span>
               <span v-if="etiquetaLote(caso)" class="card-lote">{{ etiquetaLote(caso) }}</span>
-              <span v-if="fecha(caso.created_at)" class="card-date">{{ fecha(caso.created_at) }}</span>
+              <span v-if="fecha(caso.updated_at ?? caso.created_at)" class="card-date">{{ fecha(caso.updated_at ?? caso.created_at) }}</span>
             </button>
-            <v-checkbox v-if="columna.id === 'listos'" class="card-selection"
+            <v-checkbox v-if="columna.id === 'listos' && lotesCargados && elegibles.has(String(caso.id))" class="card-selection"
               :model-value="seleccion.includes(String(caso.id))" label="Selecciona"
               :aria-label="'Selecciona ' + caso.cod + ' para el lote'" color="primary" density="compact" hide-details
               @update:model-value="elegir(caso, $event)" />
@@ -348,10 +377,12 @@ const fecha = (valor?: string) => valor?.match(/^(\d{4})-(\d{2})-(\d{2})/)?.slic
 .board-header h1 { font-size: clamp(1.5rem, 3vw, 2.1rem); line-height: 1.15; }
 .board-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
 .board-summary p { font-weight: 650; color: rgba(var(--v-theme-on-surface), .8); }
-.board-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; width: min(100%, 520px); }
-.board-arrows { display: flex; }
-.board-columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(242px, 1fr); grid-template-columns: repeat(6, minmax(242px, 1fr)); gap: 12px; overflow-x: auto; align-items: start; padding: 5px 0 12px; }
-.board-column { background: rgba(var(--v-theme-on-surface), .04); border: 1px solid var(--borde); border-top: 3px solid var(--etapa-color); border-radius: 12px; padding: 10px; min-height: 145px; min-width: 0; max-height: max(320px, calc(100dvh - 190px)); overflow-y: auto; }
+.board-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, .7fr) auto; gap: 8px; align-items: center; width: min(100%, 740px); }
+.board-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 14px; align-items: start; padding-top: 14px; }
+.board-tabs { border-bottom: 1px solid var(--borde); }
+.board-tabs :deep(.v-tab) { text-transform: none; letter-spacing: 0; padding-inline: 16px; }
+.tab-cuenta { margin-inline-start: 8px; padding-inline: 8px; border-radius: 999px; background: rgba(var(--v-theme-primary), .1); font-size: .75rem; font-weight: 650; }
+.board-column { background: rgba(var(--v-theme-on-surface), .027); border: 1px solid var(--borde); border-top: 3px solid var(--etapa-color); border-radius: 12px; padding: 10px; min-height: 145px; min-width: 0; max-height: max(320px, calc(100dvh - 190px)); overflow-y: auto; }
 .column-heading { display: flex; align-items: center; gap: 7px; margin-bottom: 12px; }
 .column-heading h2 { font-size: .91rem; flex: 1; }
 .column-heading :deep(.v-icon) { color: var(--etapa-color); }
@@ -367,18 +398,15 @@ const fecha = (valor?: string) => valor?.match(/^(\d{4})-(\d{2})-(\d{2})/)?.slic
 .card-date, .sin-casos, .lote-draft p { color: rgba(var(--v-theme-on-surface), .68); font-size: .75rem; }
 .sin-casos { border: 1px dashed var(--borde); border-radius: 8px; padding: 12px; text-align: center; }
 .lote-draft { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 9px; margin-bottom: 9px; border: 1px dashed var(--borde); border-radius: 8px; font-size: .83rem; }
-.etapa-movil { display: none; }
 .drawer-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; white-space: normal; overflow-wrap: anywhere; }
 .drawer-body { padding: 10px !important; }
 :global(.v-dialog > .v-overlay__content.sac-traspasos-drawer) { right: 0; top: 0; bottom: 0; max-width: 100%; max-height: 100%; margin: 0; }
 :global(.v-dialog > .v-overlay__content.sac-traspasos-drawer > .v-card) { height: 100%; max-height: 100%; }
 @media (max-width: 650px) {
   .board-header { align-items: start; }
-  .board-controls { grid-template-columns: minmax(0, 1fr) auto; }
-  .board-arrows { display: none; }
-  .board-columns { display: block; overflow: visible; }
-  .board-column { max-height: none; overflow: visible; }
-  .board-column:not(.columna-movil-activa) { display: none; }
-  .etapa-movil { display: block; margin: 12px 0 6px; }
+  .board-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .board-controls > :first-child { grid-column: 1 / -1; }
+  .board-columns { grid-template-columns: 1fr; }
+  .board-column { max-height: none; }
 }
 </style>
