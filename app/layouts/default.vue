@@ -138,6 +138,7 @@ import ColeccionAdminApp from "@/pages/apps/coleccion_admin.vue";
 import CicloCobrosTab from "@/components/cobros/CicloCobrosTab.vue";
 
 import AuditoriaApp from "~/pages/apps/auditoria";
+import AuditoriaCajaChica from "~/pages/apps/auditoria/cajas/chicas.vue";
 import AdminApp from "~/pages/apps/admin";
 import AdminSide from "@app/components/layouts/Sides/AdminSide.vue";
 
@@ -174,6 +175,7 @@ const resolverComponent = (appKey: string) => {
     case "logistica_admin": return Logistica_admin;
     case "logistica": return LogisticaApp;
     case "auditoria": return AuditoriaApp;
+    case "auditoria_caja_chica": return AuditoriaCajaChica;
     case "admin": return AdminApp;
     default: return WelcomeApp;
   }

@@ -65,9 +65,9 @@
                 <v-icon>mdi-clipboard-text-clock-outline</v-icon>
                 <span>Cierres revisados</span>
               </button>
-              <button type="button" disabled class="text-medium-emphasis">
+              <button type="button" @click="goTo('/apps/auditoria/cajas/chicas')">
                 <v-icon>mdi-cash-multiple</v-icon>
-                <span>Revisión de cierres de caja chica <small class="d-block">Próximamente</small></span>
+                <span>Revisión de cierres de caja chica</span>
               </button>
             </div>
           </v-expand-transition>

@@ -12,6 +12,8 @@ export type AppKey =
     | "coleccion"
     | "coleccion_admin"
     | "coleccion_ciclo"
+    | "auditoria"
+    | "auditoria_caja_chica"
     | "direcciones"
     | "tk"
     | "notificaciones"
@@ -85,11 +87,11 @@ export const useTabsStore = defineStore("tabs", {
         openTab(payload: Omit<Tab, "id"> & { id?: string }, opts?: { focus?: boolean }) {
             const focus = opts?.focus ?? true;
 
-            if (payload.appKey === "coleccion_ciclo" && payload.id && this.tabs.some(t => t.id === payload.id)) {
+            if ((payload.appKey === "coleccion_ciclo" || payload.appKey === "auditoria_caja_chica") && payload.id && this.tabs.some(t => t.id === payload.id)) {
                 if (focus) this.activeId = payload.id;
                 return payload.id;
             }
-            if (payload.appKey !== "tilk" && payload.appKey !== "coleccion_ciclo") {
+            if (payload.appKey !== "tilk" && payload.appKey !== "coleccion_ciclo" && payload.appKey !== "auditoria_caja_chica") {
                 const found = this.tabs.find(t => t.appKey === payload.appKey);
 
                 if (found) {
