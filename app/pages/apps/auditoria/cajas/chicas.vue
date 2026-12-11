@@ -10,14 +10,25 @@
       <v-tab v-if="caja" value="revision">{{ caja.nombre }}</v-tab>
     </v-tabs>
 
-    <section v-if="tab === 'listado'" class="cajas-grid">
-      <v-card v-for="fondo in fondos" :key="fondo.slug" class="fondo" variant="outlined">
-        <div class="fondo-titulo"><v-icon color="primary">mdi-cash-multiple</v-icon><v-chip size="small" :color="fondo.fecha_finalizacion ? 'success' : 'primary'">{{ estado(fondo) }}</v-chip></div>
-        <h2>{{ fondo.nombre }}</h2>
-        <p>{{ fondo.sucursal }}</p>
-        <strong>{{ moneda(fondo.total_actual) }}</strong>
-        <v-btn block class="mt-4" color="primary" variant="tonal" :disabled="ocupado" @click="abrirPestana(fondo)">Abrir revisión</v-btn>
-      </v-card>
+    <section v-if="tab === 'listado'" class="cajas-listado">
+      <v-list v-if="fondos.length" lines="two" class="lista-cajas" aria-label="Cajas chicas por fecha de cierre">
+        <v-list-item v-for="fondo in fondos" :key="fondo.slug" :disabled="ocupado" class="fila-caja"
+          @click="abrirPestana(fondo)">
+          <template #prepend><v-icon color="primary">mdi-cash-multiple</v-icon></template>
+          <v-list-item-title>{{ fondo.nombre }}</v-list-item-title>
+          <v-list-item-subtitle>{{ fondo.sucursal }}</v-list-item-subtitle>
+          <div class="fila-estado">
+            <v-chip :color="estado(fondo).color" size="small" label>{{ estado(fondo).texto }}</v-chip>
+            <span v-if="fondo.fecha_cierre_programada && Number(fondo.total_inicial)" class="fila-fecha">
+              Cierre {{ fechaCorta(fondo.fecha_cierre_programada) }}
+            </span>
+          </div>
+          <template #append>
+            <div class="fila-saldo"><small>Saldo actual</small><strong>{{ moneda(fondo.total_actual) }}</strong></div>
+            <v-icon class="ml-2" aria-hidden="true">mdi-chevron-right</v-icon>
+          </template>
+        </v-list-item>
+      </v-list>
       <v-alert v-if="!fondos.length && !ocupado && !error" type="info" variant="tonal">No hay cajas chicas en tu empresa.</v-alert>
     </section>
 
@@ -151,7 +162,7 @@
 </template>
 
 <script setup lang="ts">
-type Fondo = { slug: string; nombre: string; sucursal: string; total_actual: string; total_inicial: string; fecha_asignacion: string | null; fecha_finalizacion: string | null }
+type Fondo = { slug: string; nombre: string; sucursal: string; total_actual: string; total_inicial: string; fecha_asignacion: string | null; fecha_finalizacion: string | null; fecha_cierre_programada?: string }
 type Movimiento = { id: string; tipo: string; fecha: string; importe: string; detalle?: string; tipo_gasto?: string; cuenta_gasto?: string; proveedor?: string; observacion?: string; estado_gasto?: string; partida: string; partida_original?: string; tiene_comprobante: boolean; tiene_recibo: boolean; revisado_at?: string; revisado_por?: string }
 type Detalle = {
   fondo: Fondo
@@ -206,7 +217,16 @@ const puedeCerrar = computed(() => {
 const rutaCaja = computed(() => base + '/' + encodeURIComponent(caja.value?.slug ?? ''))
 const formato = new Intl.NumberFormat('es-HN', { style: 'currency', currency: 'HNL' })
 const moneda = (valor?: string) => formato.format(Number(valor ?? 0))
-const estado = (fondo: Fondo) => fondo.fecha_finalizacion ? 'Cerrada' : fondo.fecha_asignacion ? 'Asignada' : 'Sin asignar'
+const formatoHoy = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Tegucigalpa', year: 'numeric', month: '2-digit', day: '2-digit' })
+function estado(fondo: Fondo) {
+  if (!Number(fondo.total_inicial)) return { texto: 'Sin uso', color: 'secondary' }
+  if (fondo.fecha_finalizacion) return { texto: 'Cerrada', color: 'success' }
+  const hoy = formatoHoy.format(new Date())
+  if (fondo.fecha_cierre_programada && fondo.fecha_cierre_programada < hoy) return { texto: 'Cierre vencido', color: 'error' }
+  if (fondo.fecha_cierre_programada === hoy) return { texto: 'Cierra hoy', color: 'warning' }
+  if (fondo.fecha_cierre_programada) return { texto: 'Cierre programado', color: 'primary' }
+  return { texto: 'Sin fecha de cierre', color: 'secondary' }
+}
 
 async function ejecutar(accion: () => Promise<void>) {
   if (ocupado.value) return
@@ -334,7 +354,7 @@ onMounted(() => props.params?.fondo ? abrir(props.params.fondo) : recargar())
 </script>
 
 <style scoped>
-.caja-auditoria { --tinta: rgb(var(--v-theme-on-surface)); --borde: rgba(var(--v-theme-on-surface), .13); --azul: #146379; max-width: 1680px; margin: auto; padding: clamp(14px, 3vw, 44px); }
+.caja-auditoria { --tinta: rgb(var(--v-theme-on-surface)); --borde: rgba(var(--v-theme-on-surface), .13); --azul: #146379; width: 100%; min-width: 0; max-width: 1200px; box-sizing: border-box; margin: auto; padding: clamp(14px, 3vw, 44px); }
 .cabecera { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
 main > .cabecera { padding: clamp(18px, 3vw, 36px); background: linear-gradient(115deg, #123144, #13566c); color: #fff; border-radius: 24px; }
 .cabecera-titulo { min-width: 0; }
@@ -342,12 +362,24 @@ main > .cabecera { padding: clamp(18px, 3vw, 36px); background: linear-gradient(
 .cabecera-titulo p { color: #d4eef2; margin-top: 6px; }
 h1 { margin-top: 6px; font-size: clamp(1.55rem, 3vw, 2.45rem); line-height: 1.15; letter-spacing: -.035em; overflow-wrap: anywhere; }
 h2 { font-size: 1.22rem; }
-.cajas-grid, .indicadores, .movimientos-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px; margin: 22px 0; }
-.fondo, .indicador, .bloque { border: 1px solid var(--borde); border-radius: 20px; padding: clamp(16px, 2vw, 26px); }
-.fondo { background: linear-gradient(145deg, rgba(var(--v-theme-primary), .08), transparent 65%), rgb(var(--v-theme-surface)); box-shadow: 0 8px 24px #122a3d0e; }
-.fondo-titulo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-.fondo p, .ayuda, .movimiento-proveedor, .movimiento-identidad time { color: rgba(var(--v-theme-on-surface), .72); }
-.fondo strong, .indicador strong { display: block; font-size: clamp(1.2rem, 2vw, 1.55rem); margin-top: 5px; font-variant-numeric: tabular-nums; }
+.indicadores, .movimientos-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px; margin: 22px 0; }
+.indicador, .bloque { border: 1px solid var(--borde); border-radius: 20px; padding: clamp(16px, 2vw, 26px); }
+.ayuda, .movimiento-proveedor, .movimiento-identidad time { color: rgba(var(--v-theme-on-surface), .72); }
+.indicador strong { display: block; font-size: clamp(1.2rem, 2vw, 1.55rem); margin-top: 5px; font-variant-numeric: tabular-nums; }
+.cajas-listado { margin-top: 20px; }
+.lista-cajas { border: 1px solid var(--borde); border-radius: 16px; padding-block: 0; }
+.fila-caja { min-height: 100px; padding: 12px clamp(10px, 2vw, 22px); }
+.fila-caja + .fila-caja { border-top: 1px solid var(--borde); }
+.fila-caja :deep(.v-list-item-title) { white-space: normal; overflow-wrap: anywhere; font-weight: 650; }
+.fila-caja :deep(.v-list-item-subtitle) { white-space: normal; }
+.fila-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; margin-top: 6px; }
+.fila-fecha, .fila-saldo small { color: rgba(var(--v-theme-on-surface), .72); font-size: .8rem; }
+.fila-saldo { display: grid; text-align: right; white-space: nowrap; padding-left: 8px; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) {
+  .fila-caja { grid-template-areas: "prepend content" "prepend append"; grid-template-columns: auto minmax(0, 1fr); }
+  .fila-caja :deep(.v-list-item__append) { justify-self: stretch; justify-content: space-between; }
+  .fila-saldo { display: flex; align-items: baseline; gap: 8px; padding-left: 0; }
+}
 .indicador { display: grid; gap: 5px; position: relative; overflow: hidden; background: rgb(var(--v-theme-surface)); box-shadow: 0 5px 20px #122a3d0d; }
 .indicador .v-icon { color: var(--azul); background: #dff4f7; border-radius: 12px; width: 38px; height: 38px; margin-bottom: 5px; }
 .indicador.saldo .v-icon { color: #17674d; background: #dbf7ec; }

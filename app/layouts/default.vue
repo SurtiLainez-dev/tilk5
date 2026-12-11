@@ -15,7 +15,7 @@
         v-if="activeTab?.appKey === 'contabilidad'"
         :tab-id="activeTab.id"
     />
-    <AuditoriaSide v-if="activeTab?.appKey === 'auditoria'" />
+    <AuditoriaSide v-if="activeTab?.appKey === 'auditoria' || activeTab?.appKey === 'auditoria_caja_chica'" />
     <DireccionesSide
         v-if="activeTab?.appKey === 'direcciones'"
         :tab-id="activeTab.id"
@@ -138,7 +138,7 @@ import ColeccionAdminApp from "@/pages/apps/coleccion_admin.vue";
 import CicloCobrosTab from "@/components/cobros/CicloCobrosTab.vue";
 
 import AuditoriaApp from "~/pages/apps/auditoria";
-import AuditoriaCajaChica from "~/pages/apps/auditoria/cajas/chicas.vue";
+import AuditoriaCajaChica from "~/components/layouts/Shellls/AuditoriaCajaChicaTab.vue";
 import AdminApp from "~/pages/apps/admin";
 import AdminSide from "@app/components/layouts/Sides/AdminSide.vue";
 
