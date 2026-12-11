@@ -65,7 +65,7 @@
                 <v-icon>mdi-clipboard-text-clock-outline</v-icon>
                 <span>Cierres revisados</span>
               </button>
-              <button type="button" @click="goTo('/apps/auditoria/cajas/chicas')">
+              <button type="button" @click="abrirCajasChicas">
                 <v-icon>mdi-cash-multiple</v-icon>
                 <span>Revisión de cierres de caja chica</span>
               </button>
@@ -78,7 +78,21 @@
 </template>
 
 <script setup lang="ts">
+import { useTabsStore } from '~/store/tabs.store'
+
 const router = useRouter()
+const tabs = useTabsStore()
+
+function abrirCajasChicas() {
+  const origen = tabs.activeId
+  tabs.openTab({
+    id: 'auditoria-caja-chica-lista',
+    appKey: 'auditoria_caja_chica',
+    title: 'Cajas chicas',
+    icon: 'mdi-cash-multiple',
+    params: { origen, path: '/apps/auditoria' },
+  })
+}
 
 const openMenu = ref<string | null>(null)
 

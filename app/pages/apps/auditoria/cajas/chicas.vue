@@ -1,7 +1,7 @@
 <template>
   <main class="caja-auditoria">
     <header class="cabecera">
-      <div class="cabecera-titulo"><NuxtLink to="/apps/auditoria">← Auditoría</NuxtLink><h1>{{ tab === 'revision' && caja ? caja.nombre : 'Cierre de cajas chicas' }}</h1><p v-if="tab === 'revision' && caja">{{ caja.sucursal }}</p></div>
+      <div class="cabecera-titulo"><button type="button" class="volver-auditoria" @click="volver">← {{ props.params?.fondo ? 'Cajas chicas' : 'Auditoría' }}</button><h1>{{ tab === 'revision' && caja ? caja.nombre : 'Cierre de cajas chicas' }}</h1><p v-if="tab === 'revision' && caja">{{ caja.sucursal }}</p></div>
       <v-btn variant="tonal" prepend-icon="mdi-refresh" :loading="ocupado" @click="recargar">Actualizar</v-btn>
     </header>
     <v-alert v-if="error" type="error" variant="tonal" class="mb-4" closable @click:close="error = ''">{{ error }}</v-alert>
@@ -180,7 +180,7 @@ type DocumentoPartida = {
 
 import { useTabsStore } from '~/store/tabs.store'
 
-const props = defineProps<{ tabId?: string; params?: { fondo?: Fondo } }>()
+const props = defineProps<{ tabId?: string; params?: { fondo?: Fondo; origen?: string } }>()
 const tabs = useTabsStore()
 const { $api2 } = useNuxtApp()
 const base = '/auditoria/cajas/chicas'
@@ -340,13 +340,37 @@ function cerrar() {
   })
 }
 
+function volver() {
+  const origen = props.params?.origen
+  if (origen && tabs.tabs.some(pestana => pestana.id === origen)) {
+    tabs.setActive(origen)
+    return
+  }
+  if (props.params?.fondo) {
+    tabs.openTab({
+      id: 'auditoria-caja-chica-lista',
+      appKey: 'auditoria_caja_chica',
+      title: 'Cajas chicas',
+      icon: 'mdi-cash-multiple',
+      params: { path: '/apps/auditoria' },
+    })
+    return
+  }
+  tabs.openTab({
+    appKey: 'auditoria',
+    title: 'Auditoría',
+    icon: 'mdi-clipboard-check-outline',
+    params: { path: '/apps/auditoria' },
+  })
+}
+
 function abrirPestana(fondo: Fondo) {
   tabs.openTab({
     id: 'auditoria-caja-chica-' + fondo.slug,
     appKey: 'auditoria_caja_chica',
     title: 'Caja chica · ' + fondo.nombre,
     icon: 'mdi-cash-multiple',
-    params: { fondo, path: '/apps/auditoria/cajas/chicas' },
+    params: { fondo, origen: tabs.activeId, path: '/apps/auditoria' },
   })
 }
 
@@ -358,7 +382,7 @@ onMounted(() => props.params?.fondo ? abrir(props.params.fondo) : recargar())
 .cabecera { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
 main > .cabecera { padding: clamp(18px, 3vw, 36px); background: linear-gradient(115deg, #123144, #13566c); color: #fff; border-radius: 24px; }
 .cabecera-titulo { min-width: 0; }
-.cabecera-titulo a { color: #b4eaf2; text-decoration: none; }
+.volver-auditoria { color: #b4eaf2; text-align: left; }
 .cabecera-titulo p { color: #d4eef2; margin-top: 6px; }
 h1 { margin-top: 6px; font-size: clamp(1.55rem, 3vw, 2.45rem); line-height: 1.15; letter-spacing: -.035em; overflow-wrap: anywhere; }
 h2 { font-size: 1.22rem; }
