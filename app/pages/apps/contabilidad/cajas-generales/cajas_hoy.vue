@@ -8,6 +8,7 @@ interface Caja {
   slug: string
   codigo: string
   sucursal: string | null
+  activa: number | null
   saldo_actual: number
   ingresos: number
   egresos: number
@@ -22,11 +23,15 @@ interface Movimiento {
   efecto: string
   total: number
   forma_pago: string
+  forma_pago_id: string
+  editable: boolean
   pdf: string | null
 }
 interface Detalle {
   resumen: { total_ingresos: number; total_egresos: number; cantidad_movimientos: number }
   historial: Movimiento[]
+  formas: { id: string; nombre: string }[]
+  totales_por_forma: { id: string; nombre: string; total_ingresos: number; total_egresos: number }[]
 }
 
 const { $api2 } = useNuxtApp()
@@ -43,6 +48,12 @@ const cargandoDetalle = ref(false)
 const errorDetalle = ref('')
 const pdfActivo = ref('')
 const errorPdf = ref('')
+const editando = ref<Movimiento>()
+const formaNueva = ref<string>()
+const guardandoForma = ref(false)
+const errorForma = ref('')
+const mensajeForma = ref('')
+const opcionesForma = computed(() => detalle.value?.formas?.filter(forma => forma.id !== editando.value?.forma_pago_id) ?? [])
 let consultaDetalle = 0
 
 const moneda = new Intl.NumberFormat('es-HN', { style: 'currency', currency: 'HNL' })
@@ -52,7 +63,11 @@ const fechaLocal = computed(() => fecha.value
   : '')
 const filtradas = computed(() => {
   const texto = buscar.value.trim().toLocaleLowerCase()
-  return cajas.value.filter(caja => [caja.codigo, caja.sucursal].some(valor => valor?.toLocaleLowerCase().includes(texto)))
+  const alFinal = (caja: Caja) => Number(caja.activa) !== 1 || caja.saldo_actual === 0
+  return cajas.value
+    .filter(caja => [caja.codigo, caja.sucursal].some(valor => valor?.toLocaleLowerCase().includes(texto)))
+    .sort((a, b) => Number(alFinal(a)) - Number(alFinal(b)) ||
+      b.saldo_actual - a.saldo_actual || a.codigo.localeCompare(b.codigo, 'es'))
 })
 const totales = computed(() => cajas.value.reduce((suma, caja) => ({
   ingresos: suma.ingresos + caja.ingresos,
@@ -128,6 +143,36 @@ async function imprimir(movimiento: Movimiento) {
   }
 }
 
+function abrirCambio(movimiento: Movimiento) {
+  editando.value = movimiento
+  formaNueva.value = undefined
+  errorForma.value = ''
+  mensajeForma.value = ''
+}
+
+async function guardarForma() {
+  const caja = seleccion.value
+  const movimiento = editando.value
+  const destino = formaNueva.value
+  if (!caja || !movimiento || !destino || guardandoForma.value) return
+  guardandoForma.value = true
+  errorForma.value = ''
+  try {
+    await $api2.patch(ruta + '/' + encodeURIComponent(caja.slug) + '/movimientos/' + encodeURIComponent(movimiento.id) + '/forma-pago', {
+      anterior: movimiento.forma_pago_id,
+      destino,
+      fecha: fecha.value,
+    })
+    editando.value = undefined
+    mensajeForma.value = 'Forma de pago actualizada.'
+    await Promise.all([cargar(), abrir(caja)])
+  } catch (causa) {
+    errorForma.value = mensajeError(causa, 'No se pudo cambiar la forma de pago.')
+  } finally {
+    guardandoForma.value = false
+  }
+}
+
 onMounted(cargar)
 </script>
 
@@ -166,23 +211,28 @@ onMounted(cargar)
       <v-text-field v-model="buscar" label="Buscar por caja o sucursal" prepend-inner-icon="mdi-magnify"
         density="compact" variant="outlined" hide-details class="busqueda-caja mb-4" />
       <v-alert v-if="!filtradas.length" type="info" variant="tonal">No hay cajas que coincidan con la búsqueda.</v-alert>
-      <div v-else class="lista-cajas">
-        <v-card v-for="caja in filtradas" :key="caja.slug" variant="outlined" class="h-100" @click="abrir(caja)">
-          <v-card-title class="d-flex align-center justify-space-between ga-2">
-            <span>{{ caja.codigo }}</span><v-icon icon="mdi-chevron-right" size="small" />
-          </v-card-title>
-          <v-card-subtitle class="text-wrap">{{ caja.sucursal || 'Sin sucursal' }}</v-card-subtitle>
-          <v-card-text>
+      <v-list v-else class="lista-cajas" aria-label="Cajas ordenadas por saldo actual">
+        <v-list-item v-for="caja in filtradas" :key="caja.slug" class="fila-caja" rounded="lg" @click="mensajeForma = ''; abrir(caja)">
+          <div class="contenido-caja">
+            <div class="identidad-caja">
+              <v-icon icon="mdi-cash-register" class="icono-caja" />
+              <div>
+                <h2 class="text-subtitle-1 font-weight-bold">{{ caja.codigo }}</h2>
+                <p class="text-body-2 text-medium-emphasis">{{ caja.sucursal || 'Sin sucursal' }}</p>
+                <p class="text-caption text-medium-emphasis">{{ caja.movimientos }} movimientos</p>
+                <v-chip v-if="Number(caja.activa) !== 1" size="x-small" variant="tonal">Desactivada</v-chip>
+              </div>
+            </div>
             <dl class="montos-caja">
               <div><dt>Ingresos</dt><dd class="text-success">{{ moneda.format(caja.ingresos) }}</dd></div>
               <div><dt>Egresos</dt><dd class="text-error">{{ moneda.format(caja.egresos) }}</dd></div>
               <div><dt>Neto del día</dt><dd>{{ moneda.format(caja.neto) }}</dd></div>
-              <div><dt>Saldo actual</dt><dd>{{ moneda.format(caja.saldo_actual) }}</dd></div>
+              <div><dt>Saldo actual</dt><dd class="saldo-caja">{{ moneda.format(caja.saldo_actual) }}</dd></div>
             </dl>
-            <p class="mt-3 text-body-2 text-medium-emphasis">{{ caja.movimientos }} movimientos</p>
-          </v-card-text>
-        </v-card>
-      </div>
+          </div>
+          <template #append><v-icon icon="mdi-chevron-right" size="small" aria-hidden="true" /></template>
+        </v-list-item>
+      </v-list>
     </template>
     <v-alert v-else-if="!error" type="info" variant="tonal">No hay cajas registradas.</v-alert>
 
@@ -206,6 +256,14 @@ onMounted(cargar)
               Ingresos {{ moneda.format(detalle.resumen.total_ingresos) }} ·
               Egresos {{ moneda.format(detalle.resumen.total_egresos) }}
             </p>
+            <div v-if="detalle.totales_por_forma?.length" class="formas-resumen mb-4">
+              <div v-for="forma in detalle.totales_por_forma" :key="forma.id">
+                <strong>{{ forma.nombre }}</strong>
+                <span>Ingresos {{ moneda.format(forma.total_ingresos) }}</span>
+                <span v-if="forma.total_egresos">Egresos {{ moneda.format(forma.total_egresos) }}</span>
+              </div>
+            </div>
+            <v-alert v-if="mensajeForma" type="success" variant="tonal" class="mb-3">{{ mensajeForma }}</v-alert>
             <v-alert v-if="errorPdf" type="error" variant="tonal" class="mb-3">{{ errorPdf }}</v-alert>
             <v-alert v-if="!detalle.historial.length" type="info" variant="tonal">Esta caja no tiene movimientos hoy.</v-alert>
             <v-list v-else aria-label="Movimientos de caja" class="pa-0">
@@ -222,6 +280,9 @@ onMounted(cargar)
                     <span class="font-weight-medium" :class="{ 'text-success': mov.efecto === 'INGRESO', 'text-error': mov.efecto === 'EGRESO' }">
                       {{ moneda.format(mov.total) }}
                     </span>
+                    <v-btn v-if="mov.editable" icon="mdi-swap-horizontal" variant="text" size="small"
+                      :aria-label="'Cambiar forma de pago de ' + (mov.referencia || mov.descripcion_tipo)"
+                      title="Cambiar forma de pago" @click="abrirCambio(mov)" />
                     <v-btn v-if="mov.pdf" icon="mdi-printer-outline" variant="text" size="small"
                       :aria-label="'Abrir PDF de ' + (mov.referencia || mov.descripcion_tipo)"
                       title="Abrir PDF para imprimir" :loading="pdfActivo === mov.id" :disabled="!!pdfActivo"
@@ -234,17 +295,43 @@ onMounted(cargar)
         </v-card-text>
       </v-card>
     </v-dialog>
+    <v-dialog :model-value="Boolean(editando)" :persistent="guardandoForma" max-width="460"
+      @update:model-value="abierto => { if (!abierto) editando = undefined }">
+      <v-card title="Cambiar forma de pago">
+        <v-card-text>
+          <p v-if="editando" class="mb-4">{{ editando.referencia || editando.descripcion_tipo }} · {{ moneda.format(editando.total) }} · {{ editando.forma_pago }}</p>
+          <v-alert v-if="errorForma" type="error" variant="tonal" class="mb-3">{{ errorForma }}</v-alert>
+          <v-select v-model="formaNueva" :items="opcionesForma" item-title="nombre" item-value="id"
+            label="Nueva forma de pago" variant="outlined" :disabled="guardandoForma" hide-details />
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn :disabled="guardandoForma" @click="editando = undefined">Cancelar</v-btn>
+          <v-btn color="primary" variant="flat" :loading="guardandoForma" :disabled="!formaNueva" @click="guardarForma">Guardar cambio</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </section>
 </template>
 
 <style scoped>
-.resumen-cajas, .lista-cajas {
+.resumen-cajas {
   display: grid;
   gap: 1rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
 }
 .busqueda-caja { max-width: 420px; }
-.montos-caja { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.lista-cajas { display: grid; gap: .65rem; padding: 0; background: transparent; }
+.fila-caja { border: 1px solid rgba(var(--v-theme-on-surface), .13); background: rgb(var(--v-theme-surface)); padding: 14px 16px; }
+.contenido-caja { display: grid; grid-template-columns: minmax(180px, .9fr) minmax(0, 1.6fr); align-items: center; gap: 14px; }
+.identidad-caja { display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere; }
+.icono-caja { background: rgba(var(--v-theme-primary), .12); color: rgb(var(--v-theme-primary)); border-radius: 10px; width: 36px; height: 36px; flex: none; }
+.montos-caja { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; }
+.saldo-caja { color: rgb(var(--v-theme-primary)); }
+.formas-resumen { display: flex; flex-wrap: wrap; gap: .5rem; }
+.formas-resumen > div { display: grid; padding: .45rem .65rem; border-radius: 8px; font-size: .8rem; background: rgba(var(--v-theme-primary), .08); }
+@media (max-width: 820px) { .contenido-caja { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 490px) { .montos-caja { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .montos-caja dt { opacity: .72; font-size: .8125rem; }
 .montos-caja dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .movimiento-texto { min-width: 0; overflow-wrap: anywhere; }
