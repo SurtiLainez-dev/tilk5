@@ -74,7 +74,7 @@
                 <small v-if="mov.revisado_at" class="revisor">{{ mov.revisado_por }} · {{ fechaCorta(mov.revisado_at) }}</small>
               </div>
               <v-chip v-if="mov.tipo === 'GASTO' && mov.estado_gasto === 'REVERTIDO'" color="warning" size="small">Revertido</v-chip>
-              <v-btn v-else-if="abierta && mov.tipo === 'GASTO' && mov.estado_gasto === 'REGISTRADO'" size="small" color="error" variant="text"
+              <v-btn v-else-if="abierta && mov.tipo === 'GASTO' && mov.estado_gasto === 'REGISTRADO' && !mov.revisado_at" size="small" color="error" variant="text"
                 :disabled="ocupado" @click="seleccionarReversion(mov)">Revertir gasto</v-btn>
             </footer>
           </v-list-item>
