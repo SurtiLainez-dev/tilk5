@@ -78,9 +78,11 @@ export interface NotaCreditoDetalle extends NotaCreditoListado {
     anticipo: { slug: string } | null
     recibo: { codigo: string } | null
     anulacion: NotaCreditoAnulacion | null
+    rechazo: NotaCreditoAnulacion | null
     aplicaciones: NotaCreditoAplicacion[]
     total_aplicaciones: number
     permite_anular: boolean
+    permite_rechazar: boolean
 }
 
 export interface NotaCreditoPaginacion {

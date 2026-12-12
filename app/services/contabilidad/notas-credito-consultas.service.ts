@@ -57,6 +57,14 @@ export function NotasCreditoConsultasService() {
         return data
     }
 
+    async function rechazar(slug: string, motivo: string) {
+        const { data } = await $api2.patch<{ success: boolean; message: string }>(
+            `${base}/${encodeURIComponent(slug)}/rechazar`, { motivo },
+        )
+        if (!data?.success) throw new Error(data?.message || 'No se pudo rechazar la nota.')
+        return data
+    }
+
     function obtenerMensajeError(error: unknown): string {
         const err = error as {
             message?: string
@@ -82,5 +90,5 @@ export function NotasCreditoConsultasService() {
         return err?.message || 'Ocurrió un error inesperado.'
     }
 
-    return { index, detalle, obtenerArchivo, anular, obtenerMensajeError }
+    return { index, detalle, obtenerArchivo, anular, rechazar, obtenerMensajeError }
 }

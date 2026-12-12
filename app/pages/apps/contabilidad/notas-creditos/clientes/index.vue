@@ -13,7 +13,7 @@ const { mobile } = useDisplay()
 const {
   registros, buscar, pagina, cargando, errorListado, paginacion,
   desde, hasta, busquedaValida, drawerAbierto, detalle, slugSeleccionado,
-  cargandoDetalle, errorDetalle, documentoCargando, dialogoAnular,
+  cargandoDetalle, errorDetalle, documentoCargando, dialogoAnular, esRechazo,
   anulando, notaParaAnular, errorAnulacion, notificacion,
   cargar, cambiarPagina, recargar, buscarAhora, abrirDetalle,
   cerrarDetalle, recargarDetalle, visualizarDocumento, solicitarAnulacion,
@@ -171,6 +171,7 @@ onMounted(() => {
         @recargar="recargarDetalle"
         @documento="visualizarDocumento"
         @anular="solicitarAnulacion"
+        @rechazar="solicitarAnulacion(true)"
     />
 
     <!-- Confirmación de anulación -->
@@ -179,6 +180,7 @@ onMounted(() => {
         :nota="notaParaAnular"
         :cargando="anulando"
         :error="errorAnulacion"
+        :rechazo="esRechazo"
         @update:model-value="actualizarDialogoAnular"
         @confirmar="confirmarAnulacion"
     />

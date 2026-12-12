@@ -32,6 +32,7 @@ export function useNotasCreditoClientes() {
     const documentoCargando = ref<NotaCreditoTipoDocumento | null>(null)
 
     const dialogoAnular = ref(false)
+    const esRechazo = ref(false)
     const anulando = ref(false)
     const notaParaAnular = ref<NotaCreditoDetalle | null>(null)
     const errorAnulacion = ref('')
@@ -220,12 +221,13 @@ export function useNotasCreditoClientes() {
         }
     }
 
-    function solicitarAnulacion() {
-        if (!detalle.value?.permite_anular || !detalle.value.slug) {
-            notificar('Esta nota de crédito no está disponible para anulación.', 'warning')
+    function solicitarAnulacion(rechazo = false) {
+        if (!detalle.value?.slug || !(rechazo ? detalle.value.permite_rechazar : detalle.value.permite_anular)) {
+            notificar('Esta nota de crédito ya no admite esta acción.', 'warning')
             return
         }
 
+        esRechazo.value = rechazo
         notaParaAnular.value = detalle.value
         errorAnulacion.value = ''
         dialogoAnular.value = true
@@ -253,22 +255,25 @@ export function useNotasCreditoClientes() {
         errorAnulacion.value = ''
 
         try {
-            const response = await service.anular(slug, texto)
+            const response = esRechazo.value ? await service.rechazar(slug, texto) : await service.anular(slug, texto)
 
             dialogoAnular.value = false
             notaParaAnular.value = null
 
             // Actualizar inmediatamente el estado local.
+            const estado = 'data' in response ? response.data : {
+                estado: 2, estado_nombre: 'LIQUIDADA', saldo_disponible: 0, permite_rechazar: false,
+            }
             registros.value = registros.value.map(registro => registro.slug === slug
-                ? { ...registro, ...response.data }
+                ? { ...registro, ...estado }
                 : registro,
             )
 
             if (detalle.value?.slug === slug) {
-                detalle.value = { ...detalle.value, ...response.data }
+                detalle.value = { ...detalle.value, ...estado }
             }
 
-            notificar(response.message || 'Nota de crédito anulada correctamente.')
+            notificar(response.message)
 
             // Consultar nuevamente para recuperar la información oficial.
             await Promise.all([
@@ -294,7 +299,7 @@ export function useNotasCreditoClientes() {
         registros, buscar, pagina, cargando, errorListado, paginacion,
         desde, hasta, busquedaValida, drawerAbierto, detalle,
         slugSeleccionado, cargandoDetalle, errorDetalle, documentoCargando,
-        dialogoAnular, anulando, notaParaAnular, errorAnulacion, notificacion,
+        dialogoAnular, esRechazo, anulando, notaParaAnular, errorAnulacion, notificacion,
         cargar, cambiarPagina, recargar, buscarAhora, abrirDetalle,
         cerrarDetalle, recargarDetalle, visualizarDocumento, solicitarAnulacion,
         cerrarAnulacion, confirmarAnulacion,

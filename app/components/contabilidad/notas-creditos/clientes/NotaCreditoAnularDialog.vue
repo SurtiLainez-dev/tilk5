@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useNotaCreditoFormato } from '@app/composables/contabilidad/useNotaCreditoFormato'
-import type { NotaCreditoDetalle } from '@apptypes/response/contabilidad/nota-credito-consulta.types'
+import type { NotaCreditoDetalle } from '@apptypes/response/contabilidad/nota-credito-consulta'
 
 const props = defineProps<{
   modelValue: boolean
   nota: NotaCreditoDetalle | null
   cargando: boolean
   error: string
+  rechazo?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -21,7 +22,8 @@ const confirmado = ref(false)
 
 const puedeConfirmar = computed(() => {
   const longitud = motivo.value.trim().length
-  return confirmado.value && longitud >= 5 && longitud <= 400 && !props.cargando && Boolean(props.nota?.permite_anular)
+  const permitida = props.rechazo ? props.nota?.permite_rechazar : props.nota?.permite_anular
+  return confirmado.value && longitud >= 5 && longitud <= 400 && !props.cargando && Boolean(permitida)
 })
 
 watch(() => props.modelValue, valor => {
@@ -53,7 +55,7 @@ function confirmar() {
           <v-icon icon="mdi-cancel" size="25" />
         </v-avatar>
         <div class="flex-grow-1">
-          <div class="text-h6 font-weight-bold">Anular nota de crédito</div>
+          <div class="text-h6 font-weight-bold">{{ rechazo ? 'Rechazar nota de crédito' : 'Anular nota de crédito' }}</div>
           <div class="text-caption text-medium-emphasis">{{ nota?.codigo || 'Nota de crédito' }}</div>
         </div>
         <v-btn icon="mdi-close" variant="text" size="small" :disabled="cargando" @click="cerrar" />
@@ -63,7 +65,8 @@ function confirmar() {
 
       <v-card-text class="pa-4">
         <v-alert type="warning" variant="tonal" density="compact" class="mb-4">
-          La nota dejará de estar disponible para su utilización. Esta operación no podrá revertirse desde este módulo.
+          <template v-if="rechazo">La nota quedará liquidada por rechazo y el saldo disponible será cero. El motivo quedará en el detalle.</template>
+          <template v-else>La nota dejará de estar disponible para su utilización. Esta operación no podrá revertirse desde este módulo.</template>
         </v-alert>
 
         <div class="nc-monto-card mb-4">
@@ -73,7 +76,7 @@ function confirmar() {
           <v-divider class="my-3" />
 
           <div class="d-flex justify-space-between align-center">
-            <span class="text-body-2">Saldo que será anulado</span>
+            <span class="text-body-2">{{ rechazo ? 'Saldo que dejará de estar disponible' : 'Saldo que será anulado' }}</span>
             <span class="text-h6 font-weight-bold text-error">{{ formatoMoneda(nota?.saldo_disponible) }}</span>
           </div>
         </div>
@@ -82,8 +85,7 @@ function confirmar() {
 
         <v-textarea
             v-model="motivo"
-            label="Motivo de anulación"
-            placeholder="Explica por qué se anula esta nota..."
+            :label="rechazo ? 'Motivo de rechazo' : 'Motivo de anulación'"
             variant="outlined"
             density="compact"
             rows="3"
@@ -102,7 +104,7 @@ function confirmar() {
             :disabled="cargando"
         >
           <template #label>
-            <span class="text-body-2">Confirmo que deseo anular esta nota de crédito.</span>
+            <span class="text-body-2">Confirmo que deseo {{ rechazo ? 'rechazar' : 'anular' }} esta nota de crédito.</span>
           </template>
         </v-checkbox>
       </v-card-text>
@@ -120,7 +122,7 @@ function confirmar() {
             :loading="cargando"
             @click="confirmar"
         >
-          Confirmar anulación
+          {{ rechazo ? 'Confirmar rechazo' : 'Confirmar anulación' }}
         </v-btn>
       </v-card-actions>
     </v-card>

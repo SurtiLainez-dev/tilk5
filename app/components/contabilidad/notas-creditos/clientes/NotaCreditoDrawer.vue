@@ -3,7 +3,7 @@ import AplicarNotaCuenta from '~/components/contabilidad/notas-creditos/clientes
 import { computed } from 'vue'
 import { useDisplay } from 'vuetify'
 import { useNotaCreditoFormato } from '@app/composables/contabilidad/useNotaCreditoFormato'
-import type { NotaCreditoDetalle, NotaCreditoTipoDocumento } from '@apptypes/response/contabilidad/nota-credito-consulta.types'
+import type { NotaCreditoDetalle, NotaCreditoTipoDocumento } from '@apptypes/response/contabilidad/nota-credito-consulta'
 
 const props = defineProps<{
   modelValue: boolean
@@ -19,6 +19,7 @@ const emit = defineEmits<{
   recargar: []
   documento: [tipo: NotaCreditoTipoDocumento]
   anular: []
+  rechazar: []
 }>()
 
 const { mobile } = useDisplay()
@@ -349,6 +350,13 @@ function visualizar(tipo: NotaCreditoTipoDocumento) {
             </div>
           </section>
 
+          <v-alert v-if="detalle.rechazo" type="warning" variant="tonal" class="my-4" title="Liquidada por rechazo">
+            <div>{{ detalle.rechazo.motivo }}</div>
+            <div class="text-caption">
+              {{ detalle.rechazo.nombre || detalle.rechazo.usuario }} · {{ formatoFecha(detalle.rechazo.fecha, true) }}
+            </div>
+          </v-alert>
+
           <!-- Información de anulación -->
           <section v-if="detalle.anulacion" class="nc-detalle-seccion">
             <div class="nc-seccion-titulo text-error">
@@ -391,8 +399,12 @@ function visualizar(tipo: NotaCreditoTipoDocumento) {
         >
           Anular nota de crédito
         </v-btn>
+        <v-btn v-else-if="detalle.permite_rechazar" block variant="outlined" color="error"
+            prepend-icon="mdi-cancel" :disabled="anulando" @click="emit('rechazar')">
+          Rechazar nota de crédito
+        </v-btn>
 
-        <div v-else class="nc-mensaje-neutro justify-center">
+        <div v-else-if="!detalle.rechazo" class="nc-mensaje-neutro justify-center">
           <v-icon icon="mdi-lock-outline" size="17" />
           {{ detalle.estado === 3 ? 'Esta nota ya fue anulada.' : 'Esta nota no permite anulación directa.' }}
         </div>
