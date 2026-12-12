@@ -24,13 +24,13 @@ export type TaskReminderPayload = {
 }
 
 export const useTaskReminderService = () => {
-    const { $api } = useNuxtApp()
+    const { $api2 } = useNuxtApp()
     const useUi    = useUiStore();
     const {setVistaInbox} = useTKStore()
     const saveReminder = async (payload: TaskReminderPayload) => {
         useUi.setLoadGlobal(true)
         try {
-            const res = await $api.post(TKRoutes.task_reminder, payload)
+            const res = await $api2.post(TKRoutes.task_reminder, payload)
             useUi.notify('Recordatorio agregado exitosamente','success');
             setVistaInbox(VistaTaskInboxEnum.index)
             return res.data

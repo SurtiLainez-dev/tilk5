@@ -2,7 +2,8 @@
   <v-card class="task-inbox-shell" elevation="2">
     <div class="task-inbox-grid">
       <TaskInboxSidebar
-          v-show="!isMobileContentOpen"
+          v-show="!isMobile || !isMobileContentOpen"
+          class="tk-navigation"
           :active-id="activeConversationId"
           @select="selectConversation"
           @go-index="openIndex"
@@ -10,7 +11,6 @@
 
       <div
           v-show="!isMobile || isMobileContentOpen"
-          :style="vista === 'index' ? 'background: #f4efe8' : 'background: #ffffff'"
           class="task-chat-panel"
       >
         <div v-if="isMobile" class="mobile-back-bar">
@@ -23,13 +23,21 @@
         </div>
 
         <div v-if="vista === 'index'">
-          <div v-if="vistaInbox === VistaTaskInboxEnum.index">
+          <section v-if="apertura" class="pa-5" aria-live="polite">
+            <v-progress-linear v-if="loading" indeterminate />
+            <p v-if="loading" class="mt-3">Abriendo tarea…</p>
+            <v-alert v-else type="error" variant="tonal">{{ errorApertura }}</v-alert>
+            <v-btn variant="text" @click="openIndex">Volver a la bandeja</v-btn>
+            <v-btn v-if="!loading" color="primary" @click="reintentar">Reintentar</v-btn>
+          </section>
+          <div v-else-if="vistaInbox === VistaTaskInboxEnum.index">
             <IndexTask
-                :is-mobile="isMobile"
+                :is-mobile="isMobile" :es-admin="esAdmin" :es-equipo="esEquipo"
                 @open-sidebar="openSidebar"
+                @open-task="id => selectConversation({ id, type: VistaTaskInboxEnum.task })"
             />
           </div>
-          <div v-if="vistaInbox === VistaTaskInboxEnum.project && Project && !loading">
+          <div v-else-if="vistaInbox === VistaTaskInboxEnum.project && Project && !loading">
 <!--            projects-->
             <TaskInboxHeader />
             <TaskInboxMessages />
@@ -61,16 +69,16 @@
           </div>
         </div>
 
-        <div v-else-if="vista === 'admin'">
-          <NewTaskType v-show="vistaEspacio === 'new_type'" />
-          <TaskCategory v-show="vistaEspacio === 'task_category'" />
-          <TaskStatus v-show="vistaEspacio === 'task_statuses'" />
-          <TaskPriority v-show="vistaEspacio === 'task_priority'" />
-          <TaskTag v-show="vistaEspacio === 'tags'" />
-          <TaksGrupos v-show="vistaEspacio === 'groups'" />
-          <TaskProject v-show="vistaEspacio === 'projects'" />
-          <TaksIndex v-show="vistaEspacio === 'index'" />
-          <NewProject v-show="vistaEspacio === 'newproject'" />
+        <div v-else-if="vista === 'admin' && esAdmin">
+          <NewTaskType v-if="vistaEspacio === 'new_type'" />
+          <TaskCategory v-if="vistaEspacio === 'task_category'" />
+          <TaskStatus v-if="vistaEspacio === 'task_statuses'" />
+          <TaskPriority v-if="vistaEspacio === 'task_priority'" />
+          <TaskTag v-if="vistaEspacio === 'tags'" />
+          <TaksGrupos v-if="vistaEspacio === 'groups'" />
+          <TaskProject v-if="vistaEspacio === 'projects'" />
+          <TaksIndex v-if="vistaEspacio === 'index'" />
+          <NewProject v-if="vistaEspacio === 'newproject'" />
         </div>
       </div>
     </div>
@@ -78,9 +86,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useTKStore, VistaTaskInboxEnum } from '~/store/tk/tk.store'
+import { useTKStore, VistaTaskInboxEnum, VistaPrincipalesTaskEnum } from '~/store/tk/tk.store'
 import { useUsuarioStore } from '~/store/usuario.store'
 
 import TaskInboxSidebar from '~/components/tasks/chat/TaskInboxSidebar.vue'
@@ -106,6 +114,10 @@ import IndexTask from "~/components/tasks/indexTask.vue";
 import GrupoInboxHeader from '~/components/tasks/grupo/GrupoInboxHeader.vue'
 import GrupoIndex from '~/components/tasks/grupo/GrupoIndex.vue'
 
+const ruta = useRoute()
+const { $api2 } = useNuxtApp()
+const esAdmin = ref(false)
+const esEquipo = ref(false)
 const tkStore = useTKStore()
 const usuarioStore = useUsuarioStore()
 
@@ -128,6 +140,8 @@ const {
 
 const activeConversationId = ref(1)
 const loading = ref(false)
+const apertura = ref<{ id: number; type: VistaTaskInboxEnum } | null>(null)
+const errorApertura = ref('')
 const isMobile = ref(false)
 const isMobileContentOpen = ref(false)
 let seleccion = 0
@@ -139,6 +153,7 @@ const checkMobile = () => {
 
 const openIndex = () => {
   seleccion++
+  apertura.value = null
   loading.value = false
   setVistaInbox(VistaTaskInboxEnum.index)
 
@@ -157,9 +172,19 @@ const openSidebar = () => {
 
 onMounted(async () => {
   checkMobile()
+  isMobileContentOpen.value = true
   window.addEventListener('resize', checkMobile)
 
+  void $api2.get<{ es_admin: boolean; es_equipo: boolean }>('tk/permisos').then(({ data }) => {
+    esAdmin.value = data.es_admin === true
+    esEquipo.value = data.es_equipo === true
+    if (!esAdmin.value && vista.value === 'admin') tkStore.setVistaPrincipal(VistaPrincipalesTaskEnum.index)
+  }).catch(() => {
+    esAdmin.value = false
+    if (vista.value === 'admin') tkStore.setVistaPrincipal(VistaPrincipalesTaskEnum.index)
+  })
   await getInbox()
+  await abrirRecordatorio()
   await usuarioStore.fetchUsuarios()
 })
 
@@ -172,7 +197,11 @@ const volverSidebar = () => {
 }
 
 const selectConversation = async (payload: { id: number; type: VistaTaskInboxEnum }) => {
+  if (loading.value && apertura.value?.id === payload.id && apertura.value.type === payload.type) return
   const solicitud = ++seleccion
+  errorApertura.value = ''
+  apertura.value = payload.type === VistaTaskInboxEnum.task ? payload : null
+  if (apertura.value && isMobile.value) isMobileContentOpen.value = true
   activeConversationId.value = payload.id
   loading.value = true
 
@@ -184,7 +213,9 @@ const selectConversation = async (payload: { id: number; type: VistaTaskInboxEnu
     }
 
     if (payload.type === VistaTaskInboxEnum.task) {
-      await fetchTask(payload.id)
+      const resultado = await fetchTask(payload.id)
+      if (solicitud !== seleccion) return
+      if (!resultado?.task || Number(resultado.task.id) !== payload.id) throw new Error('La tarea no está disponible.')
     }
 
     if (payload.type === VistaTaskInboxEnum.grupo) {
@@ -194,17 +225,36 @@ const selectConversation = async (payload: { id: number; type: VistaTaskInboxEnu
     }
     if (solicitud !== seleccion) return
     setVistaInbox(payload.type)
+    apertura.value = null
 
     if (isMobile.value) {
       isMobileContentOpen.value = true
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
-  } catch {
-    // El store ya muestra el error. Se conserva la conversación abierta.
+  } catch (error: unknown) {
+    if (solicitud !== seleccion || !apertura.value) return
+    const respuesta = error as { response?: { status?: number }; code?: string }
+    errorApertura.value = respuesta.response?.status === 403 || respuesta.response?.status === 404
+      ? 'La tarea ya no está disponible o tu usuario no tiene acceso.'
+      : respuesta.code === 'ECONNABORTED'
+        ? 'El servidor tardó demasiado en responder.'
+        : 'No se pudo cargar la ficha completa de la tarea.'
   } finally {
     if (solicitud === seleccion) loading.value = false
   }
 }
+
+function reintentar() {
+  if (apertura.value) void selectConversation(apertura.value)
+}
+
+async function abrirRecordatorio() {
+  const id = Number(ruta.query.tarea)
+  if (!Number.isSafeInteger(id) || id < 1 || !tkStore.Tasks.some(tarea => Number(tarea.id) === id)) return
+  await selectConversation({ id, type: VistaTaskInboxEnum.task })
+}
+
+watch(() => ruta.query.tarea, abrirRecordatorio)
 </script>
 
 <style scoped>
@@ -218,12 +268,16 @@ const selectConversation = async (payload: { id: number; type: VistaTaskInboxEnu
 
 .task-inbox-grid {
   display: grid;
-  grid-template-columns: 380px minmax(0, 1fr);
+  grid-template-columns: clamp(230px, 23vw, 320px) minmax(0, 1fr);
+  grid-template-areas: "nav principal";
   height: 100vh;
   overflow: hidden;
 }
 
+.tk-navigation { grid-area: nav; min-width: 0; }
 .task-chat-panel {
+  grid-area: principal;
+  background: rgb(var(--v-theme-background));
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -243,17 +297,15 @@ const selectConversation = async (payload: { id: number; type: VistaTaskInboxEnu
   color: #263238;
 }
 
-@media (max-width: 1200px) {
-  .task-inbox-grid {
-    grid-template-columns: 350px minmax(0, 1fr);
-  }
-}
+
 
 @media (max-width: 960px) {
   .task-inbox-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "principal";
   }
 
+  .tk-navigation { grid-area: principal; }
   .task-inbox-shell {
     height: 100vh;
   }

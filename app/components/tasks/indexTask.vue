@@ -12,12 +12,7 @@
 
         <div class="hero-layout">
           <div>
-            <div class="text-overline hero-kicker">SISTEMA TK</div>
-            <h1 class="hero-title">Bienvenido al Área de Trabajo TK</h1>
-            <p class="hero-subtitle">
-              Hola <strong>{{ nombreUsuario }}</strong>, administra tus tareas,
-              proyectos, grupos, auditorías y seguimiento de actividades.
-            </p>
+            <h1 class="hero-title">Mi trabajo</h1>
           </div>
 
           <div class="hero-actions">
@@ -36,44 +31,33 @@
             <v-btn icon="mdi-refresh" variant="tonal" @click="getInbox()" />
 
             <v-btn
-                v-if="admin === 1"
+                v-if="props.esAdmin"
                 icon="mdi-cog-outline"
                 variant="tonal"
-                @click="setVistaPrincipal('admin')"
+                @click="setVistaPrincipal(VistaPrincipalesTaskEnum.admin)"
             />
           </div>
         </div>
       </v-card-text>
     </v-card>
 
+    <section class="tk-resumen mt-4" aria-label="Resumen de tareas">
+      <button v-for="item in resumen" :key="item.tab" type="button" class="tk-indicador"
+          :class="{ 'tk-indicador-activo': activeTab === item.tab }" @click="setActiveTab(item.tab)">
+        <v-icon :icon="item.icon" size="20" />
+        <strong>{{ item.total }}</strong>
+        <span>{{ item.label }}</span>
+      </button>
+    </section>
     <v-card rounded="xl" elevation="0" class="main-card mt-4">
       <v-card-text class="pa-4 pa-md-5">
         <div class="top-line">
           <div>
-            <h2>Inbox de trabajo</h2>
-            <p>Selecciona una tarea para agregarla al nav izquierdo.</p>
+            <h2>Bandeja de trabajo</h2>
+
           </div>
 
           <div class="top-actions">
-            <v-btn-toggle
-                v-if="!props.isMobile && showTaskList"
-                v-model="viewMode"
-                mandatory
-                rounded="xl"
-                density="comfortable"
-                class="view-toggle"
-            >
-              <v-btn value="cards" size="small">
-                <v-icon start>mdi-view-grid-outline</v-icon>
-                Cards
-              </v-btn>
-
-              <v-btn value="table" size="small">
-                <v-icon start>mdi-table</v-icon>
-                Tabla
-              </v-btn>
-            </v-btn-toggle>
-
             <v-text-field
                 v-model="search"
                 placeholder="Buscar por título, código, estado..."
@@ -88,6 +72,11 @@
         </div>
 
         <div class="chips-row mt-5">
+          <v-chip :variant="activeTab === 'resumen' ? 'flat' : 'tonal'" @click="setActiveTab('resumen')">Inicio</v-chip>
+          <v-chip prepend-icon="mdi-ticket-confirmation-outline"
+              :variant="activeTab === 'tickets' ? 'flat' : 'tonal'" @click="setActiveTab('tickets')">Tickets</v-chip>
+          <v-chip v-if="props.esEquipo" prepend-icon="mdi-forum-outline" @click="setActiveTab('foro')">Foro</v-chip>
+          <v-chip v-if="props.esEquipo" prepend-icon="mdi-book-open-page-variant-outline" @click="setActiveTab('manuales')">Manuales</v-chip>
           <v-chip
               v-for="tab in tabsVisibles"
               :key="tab.value"
@@ -104,113 +93,28 @@
 
         <v-divider class="my-5" />
 
-        <template v-if="showTaskList">
-          <div v-if="viewMode === 'cards' || props.isMobile" class="items-grid">
-            <button
-                v-for="task in currentTasks"
-                :key="'task-' + task.id"
-                type="button"
-                class="work-card"
-                @click="agregarTareaAlNav(task, getTaskOrigin(task).tipo, getTaskOrigin(task).nombre)"
-            >
-              <div class="work-avatar task">
-                {{ initials(task.titulo || task.nombre || 'TK') }}
-              </div>
-
-              <div class="work-info">
-                <div class="work-title">
-                  {{ task.titulo || task.nombre || 'Tarea sin título' }}
-                </div>
-
-                <div class="work-date">
-                  <v-icon size="14">mdi-calendar-plus</v-icon>
-                  {{ formatFecha(getCreatedAt(task)) }}
-                  <span class="dot-sep">•</span>
-                  {{ tiempoAbierto(task) }}
-                </div>
-
-                <TaskChips
-                    :task="task"
-                    :origen-tipo="getTaskOrigin(task).tipo"
-                    :origen-nombre="getTaskOrigin(task).nombre"
-                />
-
-
-              </div>
-            </button>
-
-            <div v-if="currentTasks.length === 0" class="empty">
-              No hay tareas para mostrar.
+        <TkContenido v-if="activeTab === 'foro' || activeTab === 'manuales'" :key="activeTab"
+            :tipo="activeTab === 'foro' ? 'FORO' : 'MANUAL'" :es-admin="props.esAdmin" />
+        <TkTicketsBandeja v-else-if="activeTab === 'tickets'" />
+        <div v-else-if="activeTab === 'resumen'" class="empty">Selecciona un indicador o una bandeja para ver sus tareas.</div>
+        <template v-else-if="showTaskList">
+          <div v-if="!currentTasks.length" class="empty">No hay tareas en esta bandeja.</div>
+          <div v-else class="tk-correo">
+            <div class="tk-correo-encabezado" aria-hidden="true">
+              <span>Asunto</span><span>Creada por</span><span>Colaborador responsable</span><span>Fecha</span>
             </div>
-          </div>
-
-          <div v-else class="table-wrap">
-            <v-table class="task-table">
-              <thead>
-              <tr>
-                <th>Tarea</th>
-                <th>Creada / Tiempo</th>
-                <th>Estado</th>
-                <th>Rol</th>
-                <th>Prioridad</th>
-                <th>Origen</th>
-                <th>Acción</th>
-              </tr>
-              </thead>
-
-              <tbody>
-              <tr v-for="task in currentTasks" :key="'table-task-' + task.id">
-                <td>
-                  <div class="table-title">
-                    {{ task.titulo || task.nombre || 'Tarea sin título' }}
-                  </div>
-                  <div class="table-sub">
-                    {{ task.cod || task.uuid || 'Sin código' }}
-                  </div>
-                </td>
-
-                <td>
-                  <div class="table-title small">
-                    {{ formatFecha(getCreatedAt(task)) }}
-                  </div>
-                  <div class="table-sub">
-                    {{ tiempoAbierto(task) }}
-                  </div>
-                </td>
-
-                <td>
-                  <TaskChips :task="task" only-status />
-                </td>
-
-                <td>
-                    <span class="table-pill role">
-                      {{ task.rol || 'SIN ROL' }}
-                    </span>
-                </td>
-
-                <td>
-                    <span class="table-pill priority">
-                      {{ task.prioridad || 'Sin prioridad' }}
-                    </span>
-                </td>
-
-                <td>
-                  <v-btn
-                      size="small"
-                      variant="tonal"
-                      color="primary"
-                      prepend-icon="mdi-pin-outline"
-                      @click="agregarTareaAlNav(task, getTaskOrigin(task).tipo, getTaskOrigin(task).nombre)"
-                  >
-                    Nav
-                  </v-btn>
-                </td>
-              </tr>
-              </tbody>
-            </v-table>
+            <button v-for="task in currentTasks" :key="task.id" type="button" class="tk-correo-fila"
+                @click="abrirFila(task)">
+              <span class="tk-correo-asunto">
+                <strong>{{ task.titulo || task.nombre || 'Tarea sin título' }}</strong>
+                <small>{{ getStatusName(task) || 'Sin estado' }}</small>
+              </span>
+              <span class="tk-correo-persona"><small>Creada por</small>{{ nombrePersona(task, 'creador') }}</span>
+              <span class="tk-correo-persona"><small>Responsable</small>{{ nombrePersona(task, 'responsable') }}</span>
+              <time>{{ formatFecha(getCreatedAt(task)) }}</time>
+            </button>
           </div>
         </template>
-
         <div v-if="activeTab === 'projects'" class="items-grid">
           <v-card
               v-for="project in filteredProjects"
@@ -386,20 +290,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h, ref } from 'vue'
+import { computed, defineComponent, h, ref, watch } from 'vue'
+import TkContenido from './TkContenido.vue'
+import TkTicketsBandeja from './TkTicketsBandeja.vue'
 import { storeToRefs } from 'pinia'
 import { useUsuarioStore } from '~/store/usuario.store'
-import { useTKStore, VistaTaskInboxEnum } from '~/store/tk/tk.store'
+import { useTKStore, VistaTaskInboxEnum, VistaPrincipalesTaskEnum } from '~/store/tk/tk.store'
 
 const usuarioStore = useUsuarioStore()
 const tkStore = useTKStore()
 
 const props = defineProps<{
   isMobile?: boolean
+  esAdmin?: boolean
+  esEquipo?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'open-sidebar'): void
+  (e: 'open-task', id: number): void
 }>()
 
 const { Projects, Tasks, Grupos } = storeToRefs(tkStore)
@@ -410,9 +319,14 @@ const {
   getInbox,
 } = tkStore
 
-const admin = process.client ? Number(localStorage.getItem('admin')) : 0
 
 type ActiveTabType =
+    | 'foro'
+    | 'manuales'
+    | 'tickets'
+    | 'resumen'
+    | 'sin_abrir'
+    | 'abiertas'
     | 'index'
     | 'pending'
     | 'auditor'
@@ -424,8 +338,12 @@ type ActiveTabType =
     | 'completed'
 
 const search = ref('')
-const activeTab = ref<ActiveTabType>('index')
-const viewMode = ref<'cards' | 'table'>('cards')
+const rutaTk = useRoute()
+const activeTab = ref<ActiveTabType>('resumen')
+watch(() => rutaTk.query.contenido, tipo => {
+  if (tipo === 'FORO' || tipo === 'MANUAL') activeTab.value = tipo === 'FORO' ? 'foro' : 'manuales'
+}, { immediate: true })
+
 
 const groupSearch = ref<Record<number, string>>({})
 const groupModal = ref(false)
@@ -544,6 +462,7 @@ const allTasks = computed(() => {
   ;(Projects.value || []).forEach((project: any) => {
     ;(project.tasks || []).forEach((task: any) => {
       map.set(Number(task.id), {
+        ...map.get(Number(task.id)),
         ...task,
         _origen_tipo: 'Proyecto',
         _origen_nombre: project.nombre,
@@ -554,6 +473,7 @@ const allTasks = computed(() => {
   ;(Grupos.value || []).forEach((grupo: any) => {
     ;(grupo.tasks || []).forEach((task: any) => {
       map.set(Number(task.id), {
+        ...map.get(Number(task.id)),
         ...task,
         _origen_tipo: 'Grupo',
         _origen_nombre: grupo.nombre,
@@ -633,7 +553,7 @@ const completedTasks = computed(() => {
 
 const tabsVisibles = computed(() => [
   {
-    label: 'Index',
+    label: 'En atención',
     value: 'index',
     icon: 'mdi-view-dashboard-outline',
     count: indexTasks.value.length,
@@ -700,6 +620,8 @@ const tabsVisibles = computed(() => [
 
 const showTaskList = computed(() => {
   return [
+    'sin_abrir',
+    'abiertas',
     'index',
     'pending',
     'auditor',
@@ -796,7 +718,27 @@ const applySearch = (items: any[]) => {
   return data.sort((a: any, b: any) => getTaskTimeMs(b) - getTaskTimeMs(a))
 }
 
+const sinAbrir = computed(() => allTasks.value.filter(t => isStatus(t, 'RECIBIDO', 1)))
+const abiertas = computed(() => allTasks.value.filter(t => !isClosed(t) && !isClosedByUserStatus(t) && !isPendingStatus(t)))
+const resumen = computed(() => [
+  { tab: 'sin_abrir', icon: 'mdi-email-outline', label: 'Sin abrir', total: sinAbrir.value.length },
+  { tab: 'abiertas', icon: 'mdi-clipboard-text-outline', label: 'Abiertas', total: abiertas.value.length },
+  { tab: 'ready_to_audit', icon: 'mdi-clipboard-check-outline', label: 'Por auditar', total: readyToAuditTasks.value.length },
+  { tab: 'completed', icon: 'mdi-check-circle-outline', label: 'Completadas', total: completedTasks.value.length },
+])
+
+function nombrePersona(task: any, rol: 'creador' | 'responsable') {
+  const persona = rol === 'creador' ? task.creator : task.assigned_to ?? task.assignedTo
+  return task[rol + '_nombre'] || persona?.colaborador?.nombre_completo || persona?.usuario || (rol === 'creador' ? 'Sin identificar' : 'Sin asignar')
+}
+
+watch(search, value => {
+  if (value?.trim() && activeTab.value === 'resumen') activeTab.value = 'tasks'
+})
+
 const currentTasks = computed(() => {
+  if (activeTab.value === 'sin_abrir') return applySearch(sinAbrir.value)
+  if (activeTab.value === 'abiertas') return applySearch(abiertas.value)
   if (activeTab.value === 'index') return applySearch(indexTasks.value)
   if (activeTab.value === 'pending') return applySearch(pendingTasks.value)
   if (activeTab.value === 'auditor') return applySearch(auditorTasks.value)
@@ -979,6 +921,14 @@ const agregarTareaAlNav = (
   window.dispatchEvent(new CustomEvent('tk:add-sidebar-task', {
     detail: payload,
   }))
+}
+
+function abrirFila(task: any) {
+  const id = Number(task.id)
+  if (!Number.isSafeInteger(id) || id < 1) return
+  const origen = getTaskOrigin(task)
+  agregarTareaAlNav(task, origen.tipo, origen.nombre)
+  emit('open-task', id)
 }
 
 const initials = (text: string) => {
@@ -1939,4 +1889,29 @@ const TaskChips = defineComponent({
     font-size: 10px;
   }
 }
+.hero-card { background: rgb(var(--v-theme-surface)); color: rgb(var(--v-theme-on-surface)); border: 1px solid rgba(var(--v-theme-on-surface), .1); }
+.hero-title { color: inherit; font-size: clamp(1.5rem, 3vw, 2rem); }
+.tk-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: .75rem; }
+.tk-indicador { text-align: left; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .4rem .65rem; padding: 1rem; border: 1px solid rgba(var(--v-theme-on-surface), .13); border-radius: 12px; background: rgb(var(--v-theme-surface)); color: rgb(var(--v-theme-on-surface)); }
+.tk-indicador strong { font-size: 1.35rem; }
+.tk-indicador span { grid-column: 1 / -1; }
+.tk-indicador:hover, .tk-indicador-activo { border-color: rgb(var(--v-theme-primary)); }
+.tk-correo-fila, .tk-correo-encabezado { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(6rem, .75fr); gap: 1rem; align-items: center; padding: .85rem 1rem; width: 100%; text-align: left; border-bottom: 1px solid rgba(var(--v-theme-on-surface), .12); }
+.tk-correo-encabezado { font-size: .8rem; font-weight: 700; }
+.tk-correo-fila:hover, .tk-correo-fila:focus-visible { background: rgba(var(--v-theme-primary), .07); }
+.tk-correo-fila > span { min-width: 0; overflow-wrap: anywhere; }
+.tk-correo-asunto, .tk-correo-persona { display: grid; gap: .15rem; }
+.tk-correo-asunto small, .tk-correo-persona small, .tk-correo-fila time { font-size: .8rem; opacity: .75; }
+.tk-correo-persona small { display: none; }
+@media (max-width: 800px) {
+  .tk-correo-encabezado { display: none; }
+  .tk-correo-fila { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .5rem 1rem; }
+  .tk-correo-asunto { grid-column: 1 / -1; }
+  .tk-correo-persona small { display: block; }
+}
+.hero-layout, .top-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.hero-actions, .top-actions { min-width: 0; max-width: 100%; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.top-actions { flex: 1 1 17rem; max-width: 30rem; }
+.top-actions .search { min-width: 0; width: 100%; }
+.chips-row { display: flex; flex-wrap: wrap; overflow: visible; gap: .4rem; }
 </style>

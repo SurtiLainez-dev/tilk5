@@ -60,8 +60,7 @@ export default defineNuxtPlugin((nuxtApp) => {
                         callback(new Error('Sesión de Tilk finalizada'), null)
                         return
                     }
-                    const base = String(nuxtApp.$api.defaults.baseURL || '').replace(/\/+$/, '').replace(/\/api$/, '')
-                    void nuxtApp.$api.post(base + '/broadcasting/auth', {
+                    void nuxtApp.$api2.post('tk/broadcasting/auth', {
                         socket_id: socketId,
                         channel_name: channelName,
                     }).then(({ data }) => {

@@ -195,8 +195,6 @@ export const useTKStore = defineStore('tk', () => {
         const sesion = sesionVersion
         if (!silencioso) {
             abriendoTarea = true
-            cleanIDs()
-            useUi.setLoadGlobal(true)
         }
         try {
             const { data } = await $api.get(TKRoutes.task_id(id))
@@ -206,6 +204,7 @@ export const useTKStore = defineStore('tk', () => {
                 tareaPendiente = id
                 return
             }
+            if (!data?.task || Number(data.task.id) !== Number(id)) throw new Error('Respuesta de tarea inválida')
             Task.value = data.task
             setIDs(data.task)
             return data
@@ -217,7 +216,6 @@ export const useTKStore = defineStore('tk', () => {
         } finally {
             if (!silencioso && solicitud === solicitudTarea) {
                 abriendoTarea = false
-                useUi.setLoadGlobal(false)
             }
         }
     }

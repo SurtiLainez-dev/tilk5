@@ -31,7 +31,7 @@ export default defineNuxtConfig({
       tilkBrowserEnrollment: false,
       tilkBrowserAccessRequired: false,
       apiBase: process.env.NUXT_PUBLIC_API_BASE || '',
-      api2Base: process.env.NUXT_PUBLIC_API2_BASE || '',
+      api2Base: process.env.NUXT_PUBLIC_API2_BASE || (process.env.NODE_ENV === 'development' ? 'http://localhost:3001/api/' : ''),
 
       direccionesTilesUrl: process.env.NUXT_PUBLIC_DIRECCIONES_TILES_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       direccionesTilesAttribution: process.env.NUXT_PUBLIC_DIRECCIONES_TILES_ATTRIBUTION ||

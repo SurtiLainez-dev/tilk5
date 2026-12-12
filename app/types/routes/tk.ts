@@ -3,7 +3,7 @@ export const TKRoutes = {
     type: 'tk/type',
     categroy: 'tk/category',
     status: 'tk/status',
-    status_edit_orden: (id:number) =>{return `tk/status/${id}`},
+    status_edit_orden: (id:number) =>{return `tk/status/${id}/order`},
     priority: 'tk/priority',
     priority_edit: (id:number)=>{return `tk/priority/${id}`},
     tag: 'tk/tag',

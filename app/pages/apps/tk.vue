@@ -13,7 +13,7 @@ definePageMeta({
   layout: 'tk'
 })
 defineProps<{
-  tabId: string;
+  tabId?: string;
   params?: Record<string, any>;
 }>();
 </script>

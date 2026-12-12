@@ -1,5 +1,8 @@
 <template>
   <div v-if="mostrarBoton" class="notif-floating-wrapper">
+    <div class="acciones-flotantes">
+      <v-btn v-if="acciones" icon="mdi-ticket-confirmation-outline" color="primary"
+          aria-label="Crear ticket" title="Crear ticket" @click="ticket = true" />
     <v-menu
         v-model="menu"
         location="top end"
@@ -7,6 +10,8 @@
     >
       <template #activator="{ props }">
         <v-btn
+            v-show="acciones || menu"
+            aria-label="Notificaciones"
             v-bind="props"
             icon
             size="large"
@@ -100,6 +105,10 @@
         </div>
       </v-card>
     </v-menu>
+      <v-btn icon="mdi-cog-outline" size="large" color="cyan-darken-1"
+          aria-label="Acciones de Tilk" :aria-expanded="acciones" @click="acciones = !acciones" />
+    </div>
+    <TicketGlobalDialog v-model="ticket" />
 
     <NotificacionModal
         v-model="modal"
@@ -111,6 +120,7 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
 import { useNotificacion, type NotificacionType } from '~/store/notificacion.store'
+import TicketGlobalDialog from '~/components/tasks/TicketGlobalDialog.vue'
 import NotificacionModal from '~/components/notificaciones/NotificacionModal.vue'
 
 const router = useRouter()
@@ -133,6 +143,17 @@ const {
 } = store
 
 const menu = ref(false)
+const acciones = ref(false)
+const ticket = ref(false)
+let aviso: ReturnType<typeof setTimeout> | undefined
+watch(cantNotificacionesPendientes, (nuevo, anterior) => {
+  if (nuevo <= anterior || acciones.value || ticket.value) return
+  acciones.value = true
+  clearTimeout(aviso)
+  aviso = setTimeout(() => {
+    if (!menu.value && !ticket.value) acciones.value = false
+  }, 6500)
+})
 const modal = ref(false)
 const notificacionSeleccionada = ref<NotificacionType | null>(null)
 
@@ -168,6 +189,7 @@ const formatFecha = (fecha?: string) => {
   })
 }
 
+let refrescoRecordatorios: ReturnType<typeof setInterval> | undefined
 const syncNotificaciones = async () => {
   await getNotificaciones()
 }
@@ -189,12 +211,14 @@ onMounted(() => {
 
   getNotificaciones()
 
+  refrescoRecordatorios = setInterval(onVisibilityChange, 30_000)
   window.addEventListener('focus', syncNotificaciones)
   document.addEventListener('visibilitychange', onVisibilityChange)
   window.addEventListener('storage', onStorageSync)
 })
 
 onBeforeUnmount(() => {
+  clearTimeout(aviso)
   window.removeEventListener('focus', syncNotificaciones)
   document.removeEventListener('visibilitychange', onVisibilityChange)
   window.removeEventListener('storage', onStorageSync)
@@ -347,9 +371,5 @@ onBeforeUnmount(() => {
     max-height: 65vh;
   }
 }
-@media (max-width: 960px) {
-  .notif-floating-wrapper {
-    display: none !important;
-  }
-}
+.acciones-flotantes { display: flex; align-items: center; gap: 8px; }
 </style>

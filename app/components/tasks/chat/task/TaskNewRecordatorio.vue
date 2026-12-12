@@ -176,13 +176,7 @@
 
             <!-- OPCIONES -->
             <div class="option-grid mt-4">
-              <v-switch
-                  v-model="form.cerrar_automatica"
-                  color="primary"
-                  label="Cerrar automática"
-                  hide-details
-                  inset
-              />
+
 
               <v-switch
                   v-model="form.generar_nueva_instancia"
@@ -470,8 +464,15 @@ const emitSave = async () => {
     fecha_fin: form.fecha_fin,
 
     hora_generacion: form.hora_generacion,
+    hora_vencimiento: form.hora_vencimiento,
+    activo: form.activo,
 
     es_recurrente: form.es_recurrente,
+    frecuencia: form.frecuencia,
+    intervalo: form.intervalo,
+    dias_semana: form.dias_semana,
+    dia_mes: form.dia_mes,
+    generar_nueva_instancia: form.generar_nueva_instancia,
   }
 
   await saveReminder(payload)
