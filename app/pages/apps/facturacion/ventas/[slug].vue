@@ -2,6 +2,8 @@
   <div class="facturacion-page">
 
     <template v-if="venta">
+      <CalendarioPagosDrawer v-if="Number(venta.tipo_venta) === 2" v-model="calendarioPagosAbierto"
+          :slug="slug" :codigo="venta.cod" />
 
       <!-- ============================================================
            HERO
@@ -27,6 +29,10 @@
                   @click="volverCola"
               >
                 Volver a colas
+              </v-btn>
+              <v-btn v-if="Number(venta.tipo_venta) === 2" variant="tonal" color="primary"
+                  prepend-icon="mdi-calendar-clock" @click="calendarioPagosAbierto = true">
+                Calendario de pagos
               </v-btn>
             </div>
 
@@ -1495,6 +1501,9 @@
 </template>
 
 <script setup lang="ts">
+import CalendarioPagosDrawer from '~/components/tilk/facturacion/CalendarioPagosDrawer.vue'
+
+const calendarioPagosAbierto = ref(false)
 
 import {
   computed,
