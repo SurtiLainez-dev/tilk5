@@ -250,7 +250,7 @@ function reintentar() {
 
 async function abrirRecordatorio() {
   const id = Number(ruta.query.tarea)
-  if (!Number.isSafeInteger(id) || id < 1 || !tkStore.Tasks.some(tarea => Number(tarea.id) === id)) return
+  if (!Number.isSafeInteger(id) || id < 1) return
   await selectConversation({ id, type: VistaTaskInboxEnum.task })
 }
 

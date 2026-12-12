@@ -65,7 +65,7 @@
               <v-col cols="12" md="4">
                 <v-text-field
                     v-model="form.hora_generacion"
-                    label="Hora"
+                    label="Hora de Honduras"
                     type="time"
                     variant="underlined"
                     density="comfortable"

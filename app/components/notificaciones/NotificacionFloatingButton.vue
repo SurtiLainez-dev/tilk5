@@ -10,13 +10,12 @@
     >
       <template #activator="{ props }">
         <v-btn
-            v-show="acciones || menu"
             aria-label="Notificaciones"
             v-bind="props"
             icon
             size="large"
             class="notif-btn"
-            :class="{ shake: cantNotificacionesPendientes > 0 }"
+            :class="{ shake: avisoNuevo }"
             color="cyan-darken-1"
         >
           <v-badge
@@ -146,13 +145,34 @@ const menu = ref(false)
 const acciones = ref(false)
 const ticket = ref(false)
 let aviso: ReturnType<typeof setTimeout> | undefined
-watch(cantNotificacionesPendientes, (nuevo, anterior) => {
-  if (nuevo <= anterior || acciones.value || ticket.value) return
-  acciones.value = true
+const avisoNuevo = ref(false)
+let audio: AudioContext | undefined
+
+function habilitarSonido() {
+  if (!mostrarBoton.value || !window.AudioContext) return
+  audio ??= new AudioContext()
+  if (audio.state === 'suspended') void audio.resume().catch(() => {})
+}
+
+let bandejaCargada = false
+watch(notificacionesOrdenadas, (nuevas, anteriores) => {
+  if (!bandejaCargada || !mostrarBoton.value || document.hidden) return
+  const conocidas = new Set(anteriores.map(item => item.id))
+  if (!nuevas.some(item => !Number(item.abierta) && !conocidas.has(item.id))) return
+  avisoNuevo.value = true
   clearTimeout(aviso)
-  aviso = setTimeout(() => {
-    if (!menu.value && !ticket.value) acciones.value = false
-  }, 6500)
+  aviso = setTimeout(() => { avisoNuevo.value = false }, 6500)
+  if (audio?.state !== 'running') return
+  const tono = audio.createOscillator()
+  const volumen = audio.createGain()
+  const inicio = audio.currentTime
+  tono.frequency.setValueAtTime(660, inicio)
+  tono.frequency.setValueAtTime(880, inicio + 0.13)
+  volumen.gain.setValueAtTime(0.09, inicio)
+  volumen.gain.exponentialRampToValueAtTime(0.001, inicio + 0.34)
+  tono.connect(volumen).connect(audio.destination)
+  tono.start(inicio)
+  tono.stop(inicio + 0.35)
 })
 const modal = ref(false)
 const notificacionSeleccionada = ref<NotificacionType | null>(null)
@@ -182,6 +202,7 @@ const formatFecha = (fecha?: string) => {
   if (!fecha) return ''
 
   return new Date(fecha).toLocaleString('es-HN', {
+    timeZone: 'America/Tegucigalpa',
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
@@ -191,7 +212,13 @@ const formatFecha = (fecha?: string) => {
 
 let refrescoRecordatorios: ReturnType<typeof setInterval> | undefined
 const syncNotificaciones = async () => {
-  await getNotificaciones()
+  if (!mostrarBoton.value) return
+  try {
+    await getNotificaciones()
+    bandejaCargada = true
+  } catch {
+    // El siguiente refresco reintenta la consulta.
+  }
 }
 
 const onVisibilityChange = () => {
@@ -207,9 +234,9 @@ const onStorageSync = (event: StorageEvent) => {
 }
 
 onMounted(() => {
-  if (!mostrarBoton.value) return
-
-  getNotificaciones()
+  window.addEventListener('pointerdown', habilitarSonido)
+  window.addEventListener('keydown', habilitarSonido)
+  void syncNotificaciones()
 
   refrescoRecordatorios = setInterval(onVisibilityChange, 30_000)
   window.addEventListener('focus', syncNotificaciones)
@@ -218,6 +245,10 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  clearInterval(refrescoRecordatorios)
+  window.removeEventListener('pointerdown', habilitarSonido)
+  window.removeEventListener('keydown', habilitarSonido)
+  if (audio) void audio.close().catch(() => {})
   clearTimeout(aviso)
   window.removeEventListener('focus', syncNotificaciones)
   document.removeEventListener('visibilitychange', onVisibilityChange)

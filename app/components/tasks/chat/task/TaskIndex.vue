@@ -1,5 +1,31 @@
 <template>
   <div class="task-index-wrap">
+    <v-dialog v-if="puedeProgramar" v-model="dialogoRecurrencia" max-width="520">
+      <template #activator="{ props: activador }">
+        <v-btn v-bind="activador" class="mb-4" variant="tonal" prepend-icon="mdi-calendar-refresh">
+          Programar recurrencia
+        </v-btn>
+      </template>
+      <v-card title="Tarea recurrente">
+        <v-form @submit.prevent="programarRecurrencia">
+          <v-card-text>
+            <v-alert v-if="errorRecurrencia" type="error" variant="tonal" class="mb-4">{{ errorRecurrencia }}</v-alert>
+            <v-text-field v-model.number="recurrencia.intervalo" type="number" min="1" max="365" step="1"
+                label="Repetir cada cuántos días" required />
+            <v-text-field v-model="recurrencia.fecha_inicio" type="date" label="Fecha de inicio" required />
+            <v-text-field v-model="recurrencia.fecha_fin" type="date" label="Fecha de fin (opcional)" />
+            <v-text-field v-model="recurrencia.hora_generacion" type="time" label="Hora de Honduras" required />
+            <p>Cada copia comienza lista para trabajar, con su propio avance y auditoría.</p>
+          </v-card-text>
+          <v-card-actions>
+            <v-btn @click="dialogoRecurrencia = false">Cancelar</v-btn>
+            <v-spacer />
+            <v-btn type="submit" color="primary" :loading="guardandoRecurrencia">Guardar programación</v-btn>
+          </v-card-actions>
+        </v-form>
+      </v-card>
+    </v-dialog>
+    <v-alert v-if="recurrenciaGuardada" type="success" variant="tonal" class="mb-4">Programación guardada.</v-alert>
     <div class="stats-grid">
       <v-card class="stat-card" elevation="0">
         <div class="stat-label">Avance</div>
@@ -235,6 +261,34 @@ import type { TKTaskType } from "@apptypes/tk/TKType"
 const props = defineProps<{
   task: TKTaskType | null
 }>()
+
+const { $api2 } = useNuxtApp()
+const dialogoRecurrencia = ref(false)
+const guardandoRecurrencia = ref(false)
+const recurrenciaGuardada = ref(false)
+const errorRecurrencia = ref('')
+const recurrencia = reactive({ intervalo: 1, fecha_inicio: '', fecha_fin: '', hora_generacion: '' })
+const puedeProgramar = computed(() => {
+  const tarea = props.task
+  if (!import.meta.client || !tarea?.uuid || Number(tarea.created_by_user_id) !== Number(localStorage.getItem('idUser'))) return false
+  return Boolean(tarea.assigned_to_user_id) && !Number(tarea.es_recordatorio) && !Number(tarea.es_ticket)
+    && !Number(tarea.es_instancia_recurrente) && tarea.relacion_id == null
+})
+
+async function programarRecurrencia() {
+  if (guardandoRecurrencia.value || !props.task?.uuid) return
+  guardandoRecurrencia.value = true
+  errorRecurrencia.value = ''
+  try {
+    await $api2.put('tk/task/' + encodeURIComponent(props.task.uuid) + '/recurrence', recurrencia)
+    dialogoRecurrencia.value = false
+    recurrenciaGuardada.value = true
+  } catch (error: any) {
+    errorRecurrencia.value = error?.response?.data?.message || 'No se pudo guardar la programación.'
+  } finally {
+    guardandoRecurrencia.value = false
+  }
+}
 
 const taskStatusName = computed(() => {
   return (

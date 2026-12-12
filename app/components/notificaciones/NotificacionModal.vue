@@ -53,9 +53,8 @@
         </v-btn>
 
         <v-btn
-            v-if="notificacion?.ruta"
+            v-if="rutaTarea"
             color="cyan-darken-1"
-            disabled
             class="text-white"
             @click="irRuta"
         >
@@ -91,6 +90,7 @@ const fecha = computed(() => {
   if (!props.notificacion?.created_at) return ''
 
   return new Date(props.notificacion.created_at).toLocaleString('es-HN', {
+    timeZone: 'America/Tegucigalpa',
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -99,8 +99,10 @@ const fecha = computed(() => {
   })
 })
 
+const rutaTarea = computed(() => /^\/apps\/tk\?tarea=[1-9]\d*$/.test(props.notificacion?.ruta || ''))
+
 const irRuta = () => {
-  if (!props.notificacion?.ruta) return
+  if (!rutaTarea.value || !props.notificacion?.ruta) return
 
   const ruta = props.notificacion.parametro
       ? `${props.notificacion.ruta}/${props.notificacion.parametro}`

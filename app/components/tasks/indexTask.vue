@@ -28,6 +28,14 @@
               Grupo
             </v-btn>
 
+            <template v-if="props.esAdmin">
+              <v-btn variant="tonal" prepend-icon="mdi-book-plus-outline" @click="crearContenido('manuales')">
+                Nuevo manual
+              </v-btn>
+              <v-btn variant="tonal" prepend-icon="mdi-forum-plus-outline" @click="crearContenido('foro')">
+                Nuevo comunicado
+              </v-btn>
+            </template>
             <v-btn icon="mdi-refresh" variant="tonal" @click="getInbox()" />
 
             <v-btn
@@ -75,8 +83,8 @@
           <v-chip :variant="activeTab === 'resumen' ? 'flat' : 'tonal'" @click="setActiveTab('resumen')">Inicio</v-chip>
           <v-chip prepend-icon="mdi-ticket-confirmation-outline"
               :variant="activeTab === 'tickets' ? 'flat' : 'tonal'" @click="setActiveTab('tickets')">Tickets</v-chip>
-          <v-chip v-if="props.esEquipo" prepend-icon="mdi-forum-outline" @click="setActiveTab('foro')">Foro</v-chip>
-          <v-chip v-if="props.esEquipo" prepend-icon="mdi-book-open-page-variant-outline" @click="setActiveTab('manuales')">Manuales</v-chip>
+          <v-chip v-if="props.esEquipo || props.esAdmin" prepend-icon="mdi-forum-outline" @click="setActiveTab('foro')">Foro</v-chip>
+          <v-chip v-if="props.esEquipo || props.esAdmin" prepend-icon="mdi-book-open-page-variant-outline" @click="setActiveTab('manuales')">Manuales</v-chip>
           <v-chip
               v-for="tab in tabsVisibles"
               :key="tab.value"
@@ -94,7 +102,7 @@
         <v-divider class="my-5" />
 
         <TkContenido v-if="activeTab === 'foro' || activeTab === 'manuales'" :key="activeTab"
-            :tipo="activeTab === 'foro' ? 'FORO' : 'MANUAL'" :es-admin="props.esAdmin" />
+            :tipo="activeTab === 'foro' ? 'FORO' : 'MANUAL'" :es-admin="props.esAdmin" :solicitud-creacion="solicitudCreacion" @creacion-abierta="solicitudCreacion = 0" />
         <TkTicketsBandeja v-else-if="activeTab === 'tickets'" />
         <div v-else-if="activeTab === 'resumen'" class="empty">Selecciona un indicador o una bandeja para ver sus tareas.</div>
         <template v-else-if="showTaskList">
@@ -339,6 +347,11 @@ type ActiveTabType =
 
 const search = ref('')
 const rutaTk = useRoute()
+const solicitudCreacion = ref(0)
+function crearContenido(tab: 'foro' | 'manuales') {
+  setActiveTab(tab)
+  solicitudCreacion.value++
+}
 const activeTab = ref<ActiveTabType>('resumen')
 watch(() => rutaTk.query.contenido, tipo => {
   if (tipo === 'FORO' || tipo === 'MANUAL') activeTab.value = tipo === 'FORO' ? 'foro' : 'manuales'

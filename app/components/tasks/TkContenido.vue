@@ -121,7 +121,7 @@ interface Respuesta { id: string; autor: string | null; mensaje: string; archivo
 interface Detalle extends Entrada { contenido: string; paginas: Pagina[]; respuestas: Respuesta[]; puede_ampliar?: boolean }
 interface Borrador { clave: number; titulo: string; cuerpo: string; diapositiva: boolean; archivos: Archivo[] }
 
-const props = defineProps<{ tipo: 'FORO' | 'MANUAL'; esAdmin?: boolean }>()
+const props = defineProps<{ tipo: 'FORO' | 'MANUAL'; esAdmin?: boolean; solicitudCreacion?: number }>()
 const { $api2 } = useNuxtApp()
 const actual = useRoute()
 const esForo = computed(() => props.tipo === 'FORO')
@@ -367,6 +367,12 @@ watch(() => actual.query.publicacion, id => {
   if (actual.query.contenido === props.tipo && typeof id === 'string') void abrir(id)
 })
 onBeforeUnmount(() => { version++ })
+const emit = defineEmits<{ (event: "creacion-abierta"): void }>()
+watch(() => props.solicitudCreacion, (solicitud) => {
+  if (!solicitud || !props.esAdmin) return
+  iniciarPublicacion()
+  emit("creacion-abierta")
+}, { flush: 'post', immediate: true })
 </script>
 
 <style scoped>
