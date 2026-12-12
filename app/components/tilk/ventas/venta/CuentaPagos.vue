@@ -8,6 +8,10 @@
         </div>
 
         <div class="view-actions">
+          <v-btn v-if="enlaceCalendario" :to="enlaceCalendario" variant="tonal" color="primary"
+              prepend-icon="mdi-calendar-clock">
+            Ajustar fechas o dividir pagos
+          </v-btn>
           <v-btn
               icon
               rounded="lg"
@@ -212,6 +216,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useModulosStore } from '~/store/modulos.store'
 
 const props = defineProps<{
   venta: any;
@@ -220,6 +225,13 @@ const props = defineProps<{
 const vista = ref<"lista" | "tabla" | "canva">("lista");
 
 const pagos = computed(() => props.venta?.pagos_contratos ?? []);
+const modulos = useModulosStore()
+const enlaceCalendario = computed(() => {
+  const slug = props.venta?.slug
+  if (!slug || Number(props.venta?.tipo_venta) === 1 ||
+      !modulos.activos.some(modulo => modulo.params?.path?.replace(/^\/+|\/+$/g, '') === 'apps/facturacion')) return undefined
+  return { path: '/apps/facturacion/ventas/' + encodeURIComponent(slug), query: { calendario: '1' } }
+})
 
 const pagosMora = computed(() =>
     pagos.value.filter((p: any) => Number(p.estado) === 2)

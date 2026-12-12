@@ -2,7 +2,7 @@
   <div class="facturacion-page">
 
     <template v-if="venta">
-      <CalendarioPagosDrawer v-if="Number(venta.tipo_venta) === 2" v-model="calendarioPagosAbierto"
+      <CalendarioPagosDrawer v-if="calendarioDisponible" v-model="calendarioPagosAbierto"
           :slug="slug" :codigo="venta.cod" />
 
       <!-- ============================================================
@@ -30,9 +30,9 @@
               >
                 Volver a colas
               </v-btn>
-              <v-btn v-if="Number(venta.tipo_venta) === 2" variant="tonal" color="primary"
+              <v-btn v-if="calendarioDisponible" variant="tonal" color="primary"
                   prepend-icon="mdi-calendar-clock" @click="calendarioPagosAbierto = true">
-                Calendario de pagos
+                Ajustar fechas o dividir pagos
               </v-btn>
             </div>
 
@@ -1555,6 +1555,21 @@ const slug =
         route.params.slug ||
         ""
     )
+
+const { $api2: apiCalendario } = useNuxtApp()
+const calendarioDisponible = ref(false)
+onMounted(async () => {
+  if (!slug) return
+  try {
+    const respuesta = await apiCalendario.get('facturacion/ventas/' + encodeURIComponent(slug) + '/calendario-pagos', {
+      validateStatus: (estado: number) => [200, 403, 404].includes(estado),
+    })
+    calendarioDisponible.value = respuesta.status === 200
+    calendarioPagosAbierto.value = calendarioDisponible.value && route.query.calendario === '1'
+  } catch {
+    // El servidor determina si es una venta a crédito accesible para Facturación.
+  }
+})
 
 
 /* ================================================================
