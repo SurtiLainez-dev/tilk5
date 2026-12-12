@@ -55,7 +55,8 @@ export default defineNuxtConfig({
   },
 
   app: {
-    baseURL: "/"
+    baseURL: "/",
+    head: { link: [{ rel: "manifest", href: "/tilk.webmanifest" }] }
   },
 
   nitro: {
