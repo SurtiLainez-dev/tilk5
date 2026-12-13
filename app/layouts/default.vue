@@ -48,6 +48,7 @@
               :include="keepAliveNames"
           >
             <component
+                v-if="rutaLogisticaLista"
                 :is="TabRenderer"
                 :key="activeTab.id"
                 :tab="activeTab"
@@ -157,6 +158,19 @@ const {
 const cerrandoSesion = ref(false);
 
 const side = computed(() => ui.side);
+
+// Laravel valida X-Frontend-Path. Abrir la pestaña precede a la navegación
+// asíncrona y las entregas se consultan al montar el panel.
+const rutasLogistica: Partial<Record<import("~/store/tabs.store").AppKey, string>> = {
+  logistica_admin: "/apps/logistica/admin",
+  logistica: "/apps/logistica_user",
+  logistica_driver: "/apps/logistica_driver",
+};
+const rutaLogisticaLista = computed(() => {
+  const tab = activeTab.value;
+  const ruta = tab && rutasLogistica[tab.appKey];
+  return !ruta || router.currentRoute.value.path.replace(/\/$/, "") === ruta;
+});
 
 const resolverComponent = (appKey: string) => {
   switch (appKey) {
@@ -300,7 +314,10 @@ watch(
       const t = activeTab.value;
       if (!t) return;
 
-      if (!t.params?.path) {
+      const rutaLogistica = rutasLogistica[t.appKey];
+      if (rutaLogistica && t.params?.path?.split(/[?#]/)[0] !== rutaLogistica) {
+        tabsStore.setTabPath(t.id, rutaLogistica);
+      } else if (!t.params?.path) {
         const init =
             t.appKey === "tilk" ? "/apps/tilk/ventas" :
                 t.appKey === "reportes" ? "/apps/reportes" :
@@ -314,9 +331,6 @@ watch(
                                         t.appKey === "notificaciones" ? "/apps/notificaciones" :
                                             t.appKey === "facturacion" ? "/apps/facturacion" :
                                                 t.appKey === "blog" ? "/apps/online_surtilainez" :
-                                                    t.appKey === "logistica_admin" ? "/apps/logistica_admin" :
-                                                        t.appKey === "logistica" ? "/apps/logistica_user" :
-                                                            t.appKey === "logistica_driver" ? "/apps/logistica_driver" :
                                                                 t.appKey === "auditoria" ? "/apps/auditoria" :
                                                                     t.appKey === "admin" ? "/apps/admin":
                                                                     "/inicio";
@@ -339,7 +353,7 @@ watch(
       const t = activeTab.value;
       if (!t) return;
 
-      tabsStore.setTabPath(t.id, fullPath);
+      if (rutaLogisticaLista.value) tabsStore.setTabPath(t.id, fullPath);
     },
     { immediate: true }
 );

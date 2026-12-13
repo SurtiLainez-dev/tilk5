@@ -17,6 +17,9 @@ export type AppKey =
     | "direcciones"
     | "tk"
     | "notificaciones"
+    | "logistica_admin"
+    | "logistica"
+    | "logistica_driver"
     | "settings";
 
 export type Tab = {
