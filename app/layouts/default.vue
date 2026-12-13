@@ -33,7 +33,7 @@
         :tab-id="activeTab.id"
     />
     <LogisticaSide
-        v-if="activeTab?.appKey === 'logistica_admin'"
+        v-if="activeTab?.appKey === 'logistica_admin' || activeTab?.appKey === 'traslado_nuevo'"
         :tab-id="activeTab.id"
     />
     <AdminSide v-if="activeTab?.appKey === 'admin'" :tab-id="activeTab.id"/>

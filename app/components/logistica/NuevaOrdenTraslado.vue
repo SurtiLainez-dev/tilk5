@@ -153,18 +153,28 @@ onMounted(() => {
   iniciar();
   if (d.origen) cargar();
 });
-function cambiarOrigen(event: Event) {
-  const el = event.target as HTMLSelectElement;
+const opcionesSucursal = computed(() =>
+  sucursales.value.map((s) => ({ title: s.nombre, value: String(s.id) })),
+);
+const destinos = computed(() =>
+  opcionesSucursal.value.filter((s) => s.value !== d.origen),
+);
+const buscarSucursal = (nombre: string, consulta: string) =>
+  normal(nombre).includes(normal(consulta));
+const revisionOrigen = ref(0);
+function cambiarOrigen(valor: string | null) {
+  const origen = valor ?? "";
+  if (origen === d.origen) return;
   if (
     d.lineas.length &&
     !window.confirm(
       "Al cambiar el origen se quitarán los artículos seleccionados. ¿Continuar?",
     )
   ) {
-    el.value = d.origen;
+    revisionOrigen.value++;
     return;
   }
-  d.origen = el.value;
+  d.origen = origen;
   d.lineas = [];
   filtro.value = "";
   estado.value = 0;
@@ -338,27 +348,39 @@ async function guardar() {
     </div>
     <fieldset :disabled="d.guardando" :inert="d.guardando">
       <section class="ruta">
-        <label
-          >Sucursal de origen<select :value="d.origen" @change="cambiarOrigen">
-            <option value="">Selecciona el origen</option>
-            <option v-for="s in sucursales" :key="s.id" :value="String(s.id)">
-              {{ s.nombre }}
-            </option>
-          </select></label
-        >
-        <label
-          >Sucursal de destino<select v-model="d.destino">
-            <option value="">Selecciona el destino</option>
-            <option
-              v-for="s in sucursales"
-              :key="s.id"
-              :disabled="String(s.id) === d.origen"
-              :value="String(s.id)"
-            >
-              {{ s.nombre }}
-            </option>
-          </select></label
-        >
+        <div class="sucursal">
+          <label :for="'origen-' + tabId">Sucursal de origen</label>
+          <v-autocomplete
+            :id="'origen-' + tabId"
+            :key="revisionOrigen"
+            :model-value="d.origen || null"
+            @update:model-value="cambiarOrigen"
+            :items="opcionesSucursal"
+            :custom-filter="buscarSucursal"
+            placeholder="Selecciona el origen"
+            no-data-text="Sin coincidencias"
+            variant="outlined"
+            density="comfortable"
+            hide-details
+            clearable
+          />
+        </div>
+        <div class="sucursal">
+          <label :for="'destino-' + tabId">Sucursal de destino</label>
+          <v-autocomplete
+            :id="'destino-' + tabId"
+            :model-value="d.destino || null"
+            @update:model-value="d.destino = $event ?? ''"
+            :items="destinos"
+            :custom-filter="buscarSucursal"
+            placeholder="Selecciona el destino"
+            no-data-text="Sin coincidencias"
+            variant="outlined"
+            density="comfortable"
+            hide-details
+            clearable
+          />
+        </div>
         <label
           >Motivo del traslado<input
             v-model="d.motivo"
@@ -647,7 +669,23 @@ input {
 select {
   appearance: auto;
 }
-label select,
+.sucursal {
+  min-width: 0;
+}
+.sucursal label {
+  display: block;
+  margin-bottom: 6px;
+}
+.sucursal :deep(.v-field) {
+  border-radius: 9px;
+  font-size: 14px;
+  --v-input-control-height: 44px;
+}
+.sucursal :deep(.v-autocomplete__selection-text) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 label input,
 .selector input {
   margin-top: 6px;
