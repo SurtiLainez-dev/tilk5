@@ -45,7 +45,7 @@ type Linea = {
 type Borrador = {
   origen: string;
   destino: string;
-  motivo: string;
+  motivo_traslado_id: string | null;
   lineas: Linea[];
   guardando?: boolean;
   error?: string;
@@ -60,6 +60,9 @@ const api = useNuxtApp().$api2 as AxiosInstance;
 const base = "logistica/traslados";
 const estados = ["Todos", "Nuevo", "Consignado", "Reingreso"];
 const sucursales = ref<{ id: string; nombre: string }[]>([]);
+const motivos = ref<{ title: string; value: string }[]>([]);
+const cargandoCatalogos = ref(false);
+const errorCatalogos = ref("");
 const catalogo = ref<Grupo[]>([]);
 const filtro = ref(""),
   estado = ref(0),
@@ -141,12 +144,23 @@ async function cargar() {
   }
 }
 async function iniciar() {
+  cargandoCatalogos.value = true;
+  errorCatalogos.value = "";
   try {
-    sucursales.value = (
-      await api.get(base, { params: { panel: "logistica_admin" } })
-    ).data.sucursales;
+    const { data } = await api.get(base + "/catalogos");
+    sucursales.value = data.sucursales;
+    motivos.value = data.motivos.map((m: { id: string; motivo: string }) => ({
+      value: String(m.id),
+      title: m.motivo,
+    }));
+    if (!motivos.value.length)
+      errorCatalogos.value = "No hay motivos de traslado registrados.";
+    if (!motivos.value.some((m) => m.value === d.motivo_traslado_id))
+      d.motivo_traslado_id = null;
   } catch (e) {
-    d.error = mensaje(e);
+    errorCatalogos.value = mensaje(e);
+  } finally {
+    cargandoCatalogos.value = false;
   }
 }
 onMounted(() => {
@@ -276,19 +290,21 @@ function valida(l: Linea) {
       g.stock
   );
 }
-const listo = computed(
-  () =>
-    !!(
-      d.origen &&
-      d.destino &&
-      d.destino !== d.origen &&
-      d.motivo.trim() &&
-      d.lineas.length &&
-      d.lineas.every(valida) &&
-      !cargando.value &&
-      !d.guardando
-    ),
-);
+const pendiente = computed(() => {
+  if (cargandoCatalogos.value) return "Cargando sucursales y motivos…";
+  if (errorCatalogos.value) return "Revisa el catálogo de motivos.";
+  if (!d.origen) return "Selecciona la sucursal de origen.";
+  if (!d.destino || d.destino === d.origen)
+    return "Selecciona otra sucursal como destino.";
+  if (!motivos.value.some((m) => m.value === d.motivo_traslado_id))
+    return "Selecciona el motivo del traslado.";
+  if (cargando.value) return "Verificando inventario…";
+  if (!d.lineas.length) return "Agrega al menos un artículo.";
+  if (!d.lineas.every(valida))
+    return "Revisa las cantidades y las remisiones seleccionadas.";
+  return "";
+});
+const listo = computed(() => !pendiente.value && !d.guardando);
 function volver() {
   const admin = tabs.tabs.find((t) => t.appKey === "logistica_admin");
   if (admin) {
@@ -310,7 +326,7 @@ async function guardar() {
     const { data } = await api.post(base, {
       origen: d.origen,
       destino: d.destino,
-      motivo: d.motivo.trim(),
+      motivo_traslado_id: d.motivo_traslado_id,
       lineas: d.lineas.map(({ articulo, estado, remision, cantidad }) => ({
         articulo,
         estado,
@@ -381,19 +397,30 @@ async function guardar() {
             clearable
           />
         </div>
-        <label
-          >Motivo del traslado<input
-            v-model="d.motivo"
-            maxlength="500"
-            placeholder="Ej. Reposición de inventario"
-        /></label>
+        <div class="sucursal">
+          <label :for="'motivo-' + tabId">Motivo del traslado *</label>
+          <v-autocomplete
+            :id="'motivo-' + tabId"
+            v-model="d.motivo_traslado_id"
+            :items="motivos"
+            :custom-filter="buscarSucursal"
+            :loading="cargandoCatalogos"
+            placeholder="Selecciona un motivo"
+            no-data-text="Sin motivos coincidentes"
+            variant="outlined"
+            density="comfortable"
+            hide-details
+            clearable
+            required
+          />
+        </div>
       </section>
+      <v-alert v-if="errorCatalogos" type="error" variant="tonal" class="mb-3">
+        {{ errorCatalogos }} <button @click="iniciar">Reintentar</button>
+      </v-alert>
       <v-alert v-if="d.error" type="error" variant="tonal" class="mb-3"
         >{{ d.error }}
-        <button v-if="!sucursales.length" @click="iniciar">
-          Reintentar
-        </button></v-alert
-      >
+      </v-alert>
       <div class="paneles">
         <section>
           <header class="fila">
@@ -523,7 +550,9 @@ async function guardar() {
               :loading="d.guardando"
               @click="guardar"
               >Guardar en espera</v-btn
-            ><small>La guía y la fecha de salida se asignan después.</small>
+            ><small role="status">{{
+              pendiente || "La guía y la fecha de salida se asignan después."
+            }}</small>
           </footer>
         </section>
       </div>

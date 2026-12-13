@@ -23,7 +23,12 @@ function nuevaOrden() {
     params: {
       numero,
       path: "/apps/logistica/admin",
-      borrador: { origen: "", destino: "", motivo: "", lineas: [] },
+      borrador: {
+        origen: "",
+        destino: "",
+        motivo_traslado_id: null,
+        lineas: [],
+      },
     },
   });
 }
