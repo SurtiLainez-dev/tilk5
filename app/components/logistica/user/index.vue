@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TrasladosInternos from "~/components/logistica/TrasladosInternos.vue"
 import {
   ref,
   onMounted
@@ -557,111 +558,7 @@ onMounted(async () => {
            TRASLADOS
       ======================================================== -->
 
-      <v-window-item value="traslados">
-
-        <div
-            class="
-              columns-grid
-              traslados-grid
-            "
-        >
-
-          <!-- ===================================================
-               PENDIENTES
-          ==================================================== -->
-
-          <div class="logistica-column">
-
-            <div class="column-header">
-
-              <div>
-
-                <div class="column-title">
-                  Traslados pendientes
-                </div>
-
-                <div class="column-subtitle">
-                  Pendientes de salida
-                </div>
-
-              </div>
-
-              <div class="column-count">
-                0
-              </div>
-
-            </div>
-
-            <div class="column-content">
-            </div>
-
-          </div>
-
-          <!-- ===================================================
-               EN PROCESO
-          ==================================================== -->
-
-          <div class="logistica-column">
-
-            <div class="column-header">
-
-              <div>
-
-                <div class="column-title">
-                  Traslados en proceso
-                </div>
-
-                <div class="column-subtitle">
-                  Mercancía en tránsito
-                </div>
-
-              </div>
-
-              <div class="column-count">
-                0
-              </div>
-
-            </div>
-
-            <div class="column-content">
-            </div>
-
-          </div>
-
-          <!-- ===================================================
-               TERMINADOS
-          ==================================================== -->
-
-          <div class="logistica-column">
-
-            <div class="column-header">
-
-              <div>
-
-                <div class="column-title">
-                  Traslados terminados
-                </div>
-
-                <div class="column-subtitle">
-                  Traslados recibidos
-                </div>
-
-              </div>
-
-              <div class="column-count">
-                0
-              </div>
-
-            </div>
-
-            <div class="column-content">
-            </div>
-
-          </div>
-
-        </div>
-
-      </v-window-item>
+      <v-window-item value="traslados"><TrasladosInternos panel="logistica"/></v-window-item>
 
     </v-window>
 
@@ -873,4 +770,25 @@ onMounted(async () => {
   }
 }
 
+
+.page-header{background:radial-gradient(circle at 80% -35%,#20bfa833 0 22%,transparent 22.3%),linear-gradient(118deg,#102f4a,#106875);padding:24px;border-radius:21px;align-items:center;box-shadow:0 8px 24px #0b43511c;margin-bottom:16px}
+.page-title,.page-header .v-btn{color:white}
+.page-title{font-size:25px}
+.page-eyebrow{color:#94eddf;font-size:11px;letter-spacing:2px}
+.page-subtitle{color:#daf5f3}
+.main-tabs{border:0;background:#819db51c;border-radius:16px;padding:4px}
+.main-tabs :deep(.v-tab){flex:1;min-width:0;text-transform:none;letter-spacing:0;border-radius:12px!important}
+.main-tabs :deep(.v-tab--selected){background:#0b6473;color:white!important}
+.main-tabs :deep(.v-tab__slider){display:none}
+@media(max-width:800px){
+.logistica-user-page{padding:12px;min-width:0}
+.page-header{gap:10px;padding:16px;flex-direction:row}
+.page-header .v-btn{font-size:12px;letter-spacing:0;padding:8px}
+.page-title{font-size:18px}
+.page-subtitle{font-size:13px}
+.main-tabs :deep(.v-tab){padding:0 6px}
+.columns-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+.logistica-column{min-height:0}
+.column-header{min-height:72px}
+}
 </style>

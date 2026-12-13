@@ -132,7 +132,8 @@ import SideOnline from "~/components/layouts/Sides/SideOnline.vue";
 
 import LogisticaSide from "~/components/layouts/Sides/LogisticaSide.vue";
 import Logistica_admin from "~/pages/apps/logistica_admin.vue";
-import LogisticaApp from "~/pages/apps/logistica_user";
+import LogisticaApp from "~/pages/apps/logistica_user.vue";
+import LogisticaDriver from "~/pages/apps/logistica_driver.vue";
 import ColeccionApp from "@/pages/apps/coleccion.vue";
 import ColeccionAdminApp from "@/pages/apps/coleccion_admin.vue";
 import CicloCobrosTab from "@/components/cobros/CicloCobrosTab.vue";
@@ -174,6 +175,7 @@ const resolverComponent = (appKey: string) => {
     case "blog": return OnlineSurtilainez;
     case "logistica_admin": return Logistica_admin;
     case "logistica": return LogisticaApp;
+    case "logistica_driver": return LogisticaDriver;
     case "auditoria": return AuditoriaApp;
     case "auditoria_caja_chica": return AuditoriaCajaChica;
     case "admin": return AdminApp;

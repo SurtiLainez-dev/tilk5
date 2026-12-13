@@ -5,11 +5,11 @@
          HEADER
     ========================================================== -->
 
-    <div class="page-header">
+    <div class="page-header"><div class="marca"><v-icon icon="mdi-map-marker-path" size="28"/></div>
 
       <div>
         <h2 class="page-title">
-          Logística Driver
+          Mis rutas
         </h2>
 
         <div class="page-subtitle">
@@ -86,16 +86,6 @@
           />
 
           Traslados
-
-          <v-chip
-              v-if="traslados.length > 0"
-              size="x-small"
-              color="purple"
-              class="ml-2"
-          >
-            {{ traslados.length }}
-          </v-chip>
-
         </v-btn>
 
       </v-btn-toggle>
@@ -107,164 +97,15 @@
          DESKTOP
     ========================================================== -->
 
-    <div class="desktop-columns">
-
-      <!-- =====================================================
-           ÓRDENES DE ENTREGA
-      ====================================================== -->
-
-      <section class="driver-column">
-
-        <div class="column-header">
-
-          <div class="column-icon delivery-icon">
-
-            <v-icon
-                icon="mdi-truck-delivery-outline"
-                size="21"
-            />
-
-          </div>
-
-          <div class="column-title">
-
-            <div class="text-body-2 font-weight-bold">
-              Órdenes de entrega
-            </div>
-
-            <div class="text-caption text-medium-emphasis">
-
-              {{ ordenes.length }}
-
-              {{
-                ordenes.length === 1
-                    ? 'pendiente'
-                    : 'pendientes'
-              }}
-
-            </div>
-
-          </div>
-
-        </div>
-
-
-        <div class="column-body">
-
-          <OrdenesEntregaLista
-              :ordenes="ordenes"
-              :cargando="cargando"
-              @abrir="abrirOrden"
-          />
-
-        </div>
-
-      </section>
-
-
-      <!-- =====================================================
-           TRASLADOS
-      ====================================================== -->
-
-      <section class="driver-column">
-
-        <div class="column-header">
-
-          <div class="column-icon transfer-icon">
-
-            <v-icon
-                icon="mdi-swap-horizontal"
-                size="21"
-            />
-
-          </div>
-
-          <div class="column-title">
-
-            <div class="text-body-2 font-weight-bold">
-              Traslados
-            </div>
-
-            <div class="text-caption text-medium-emphasis">
-              Pendientes
-            </div>
-
-          </div>
-
-        </div>
-
-
-        <div class="column-body">
-
-          <div class="empty-state">
-
-            <v-icon
-                icon="mdi-swap-horizontal"
-                size="48"
-                color="grey-lighten-1"
-            />
-
-            <div class="text-body-2 font-weight-medium mt-3">
-              Traslados
-            </div>
-
-            <div class="text-caption text-medium-emphasis mt-1">
-              Los traslados asignados aparecerán aquí.
-            </div>
-
-          </div>
-
-        </div>
-
-      </section>
-
-    </div>
-
-
+    <TrasladosInternos v-if="seccionMovil === 'traslados'" panel="logistica_driver"/>
     <!-- =========================================================
          MOBILE
     ========================================================== -->
 
-    <div class="mobile-content">
-
-      <!-- ENTREGAS -->
-
-      <div
-          v-if="seccionMovil === 'entregas'"
-      >
-
-        <OrdenesEntregaLista
-            :ordenes="ordenes"
-            :cargando="cargando"
-            @abrir="abrirOrden"
-        />
-
-      </div>
-
-
-      <!-- TRASLADOS -->
-
-      <div
-          v-else
-          class="empty-state mobile-empty"
-      >
-
-        <v-icon
-            icon="mdi-swap-horizontal"
-            size="48"
-            color="grey-lighten-1"
-        />
-
-        <div class="text-body-2 font-weight-medium mt-3">
-          Traslados
-        </div>
-
-        <div class="text-caption text-medium-emphasis mt-1">
-          Los traslados asignados aparecerán aquí.
-        </div>
-
-      </div>
-
+    <div v-show="seccionMovil === 'entregas'" class="driver-column">
+      <div class="column-header"><div class="column-icon delivery-icon"><v-icon icon="mdi-truck-delivery-outline"/></div>
+      <strong>Órdenes de entrega</strong><v-chip size="small">{{ordenes.length}} pendientes</v-chip></div>
+      <OrdenesEntregaLista :ordenes="ordenes" :cargando="cargando" @abrir="abrirOrden"/>
     </div>
 
 
@@ -283,6 +124,7 @@
 
 
 <script setup lang="ts">
+import TrasladosInternos from "~/components/logistica/TrasladosInternos.vue"
 
 import {
   onMounted,
@@ -319,20 +161,6 @@ const {
   cargarOrdenes,
   refrescarOrden
 } = useLogisticaDriver()
-
-
-/*
-|--------------------------------------------------------------------------
-| TRASLADOS
-|--------------------------------------------------------------------------
-|
-| Esto queda preparado.
-| Después hacemos el composable de traslados.
-|
-*/
-
-const traslados =
-    ref<any[]>([])
 
 
 /*
@@ -649,9 +477,8 @@ onMounted(async () => {
 |--------------------------------------------------------------------------
 */
 
-.mobile-navigation,
-.mobile-content {
-  display: none;
+.mobile-navigation {
+  margin-bottom: 14px;
 }
 
 .mobile-toggle {
@@ -712,4 +539,22 @@ onMounted(async () => {
 
 }
 
+
+.driver-page{max-width:1550px;margin:auto}
+.page-header{background:radial-gradient(circle at 84% 110%,#14b8a644 0 19%,transparent 19.5%),linear-gradient(118deg,#102f4a,#106875);padding:22px;border-radius:21px;color:white;box-shadow:0 8px 24px #0b43511c}
+.page-header>div:nth-child(2){flex:1}
+.page-header .page-subtitle{color:#d1f3f2}
+.page-header :deep(.v-btn){color:white!important}
+.marca{background:#ffffff1c;padding:12px;border-radius:16px}
+.mobile-toggle{background:#819db51c;padding:4px;border-radius:16px!important;height:54px!important}
+.mobile-toggle :deep(.v-btn){height:46px!important;min-width:0;letter-spacing:0;text-transform:none;border:0!important;border-radius:12px!important}
+.mobile-toggle :deep(.v-btn--active){color:white;background:#0b6473}
+.driver-column{margin-top:14px}
+@media(max-width:700px){
+.page-header{gap:10px;padding:16px}
+.marca{display:none}
+.mobile-toggle :deep(.v-btn){padding:0 4px;font-size:13px}
+.driver-column{border:none}
+.column-header{display:none}
+}
 </style>

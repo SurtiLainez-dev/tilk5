@@ -27,7 +27,7 @@
       <v-btn
           variant="outlined"
           prepend-icon="mdi-refresh"
-          :loading="loading"
+          v-if="vista==='entregas'" :loading="loading"
           @click="actualizarTodo"
       >
         Actualizar
@@ -40,7 +40,9 @@
     <!-- BOARD -->
     <!-- ===================================================== -->
 
-    <v-row class="board-row">
+    <v-tabs v-model="vista" class="mb-4"><v-tab value="entregas">Entregas</v-tab><v-tab value="traslados">Traslados internos</v-tab></v-tabs>
+    <TrasladosInternos v-if="vista==='traslados'" panel="logistica_admin"/>
+    <v-row v-else class="board-row">
 
       <!-- =================================================== -->
       <!-- COLUMNA 1: PENDIENTES DE ASIGNACIÓN -->
@@ -49,7 +51,7 @@
       <v-col
           cols="12"
           md="6"
-          xl="4"
+          xl="6"
       >
 
         <OrdenesPendientesColumn
@@ -69,7 +71,7 @@
       <v-col
           cols="12"
           md="6"
-          xl="4"
+          xl="6"
       >
 
         <OrdenesPendientesEntregarColumn
@@ -83,104 +85,6 @@
 
 
       <!-- =================================================== -->
-      <!-- COLUMNA 3: TRASLADOS -->
-      <!-- =================================================== -->
-
-      <v-col
-          cols="12"
-          md="6"
-          xl="4"
-      >
-
-        <div class="board-column">
-
-          <div class="column-header">
-
-            <div class="column-header-left">
-
-              <div class="column-icon">
-
-                <v-icon size="20">
-                  mdi-swap-horizontal
-                </v-icon>
-
-              </div>
-
-              <div>
-
-                <div class="column-title">
-                  Traslados
-                </div>
-
-                <div class="column-subtitle">
-                  Pendientes de salida
-                </div>
-
-              </div>
-
-            </div>
-
-
-            <div class="column-actions">
-
-              <div class="counter">
-                0
-              </div>
-
-              <v-btn
-                  icon
-                  variant="text"
-                  size="small"
-              >
-
-                <v-icon size="19">
-                  mdi-refresh
-                </v-icon>
-
-                <v-tooltip
-                    activator="parent"
-                    location="top"
-                >
-                  Actualizar
-                </v-tooltip>
-
-              </v-btn>
-
-            </div>
-
-          </div>
-
-
-          <!-- CONTENIDO -->
-
-          <div class="column-content">
-
-            <div class="empty-state">
-
-              <v-icon
-                  size="34"
-                  color="grey-lighten-1"
-              >
-                mdi-swap-horizontal
-              </v-icon>
-
-              <div class="empty-title">
-                Sin traslados
-              </div>
-
-              <div class="empty-description">
-                No hay traslados pendientes.
-              </div>
-
-            </div>
-
-          </div>
-
-        </div>
-
-      </v-col>
-
-
     </v-row>
 
   </div>
@@ -188,8 +92,10 @@
 
 
 <script setup lang="ts">
+import TrasladosInternos from "~/components/logistica/TrasladosInternos.vue"
 
-import { onMounted } from 'vue'
+const vista = ref('entregas')
+import { ref, onMounted } from 'vue'
 
 import { LogisticaAdminService }
   from '~/services/logistica/logistica_admin.service'

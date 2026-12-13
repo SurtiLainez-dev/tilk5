@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TrasladosInternos from "~/components/logistica/TrasladosInternos.vue"
 
 definePageMeta({
   layout: 'logistica-user'
@@ -201,67 +202,7 @@ onMounted(async () => {
 
       </v-window-item>
 
-      <v-window-item value="traslados">
-
-        <div class="columns-grid traslados-grid">
-
-          <div class="logistica-column">
-            <div class="column-header">
-              <div>
-                <div class="column-title">
-                  Traslados pendientes
-                </div>
-
-                <div class="column-subtitle">
-                  Pendientes de salida
-                </div>
-              </div>
-
-              <div class="column-count">
-                0
-              </div>
-            </div>
-          </div>
-
-          <div class="logistica-column">
-            <div class="column-header">
-              <div>
-                <div class="column-title">
-                  Traslados en proceso
-                </div>
-
-                <div class="column-subtitle">
-                  Mercancía en tránsito
-                </div>
-              </div>
-
-              <div class="column-count">
-                0
-              </div>
-            </div>
-          </div>
-
-          <div class="logistica-column">
-            <div class="column-header">
-              <div>
-                <div class="column-title">
-                  Traslados terminados
-                </div>
-
-                <div class="column-subtitle">
-                  Traslados recibidos
-                </div>
-              </div>
-
-              <div class="column-count">
-                0
-              </div>
-            </div>
-          </div>
-
-        </div>
-
-      </v-window-item>
+      <v-window-item value="traslados"><TrasladosInternos panel="logistica"/></v-window-item>
 
     </v-window>
 
