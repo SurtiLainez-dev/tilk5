@@ -59,22 +59,32 @@
       </section>
     </template>
     <template v-else>
+      <form v-if="!esForo" class="tk-busqueda" @submit.prevent="buscarManuales">
+        <v-text-field v-model="busqueda" label="Buscar manual por título" maxlength="160"
+            density="comfortable" variant="outlined" hide-details />
+        <v-btn type="submit" :disabled="cargando" variant="tonal" prepend-icon="mdi-magnify">Buscar</v-btn>
+      </form>
       <v-list v-if="entradas.length">
         <v-list-item v-for="entrada in entradas" :key="entrada.id" :title="entrada.titulo" :subtitle="entrada.autor"
             :prepend-icon="esForo ? 'mdi-bullhorn-outline' : 'mdi-book-open-page-variant-outline'" @click="abrir(entrada.id)" />
       </v-list>
-      <p v-else-if="!cargando && !error" class="my-4">{{ esForo ? 'Aún no hay comunicados para ti.' : 'Aún no hay manuales para ti.' }}</p>
+      <p v-else-if="!cargando && !error" class="my-4">{{ esForo ? 'Aún no hay comunicados para ti.' : filtro ? 'No se encontraron manuales.' : 'Aún no hay manuales para ti.' }}</p>
       <v-btn v-if="hayEntradas" variant="text" :loading="cargando" @click="cargar(true)">Ver más</v-btn>
     </template>
 
     <input ref="selector" type="file" :accept="modoArchivo === 'imagen' ? 'image/png,image/jpeg,image/webp' : aceptados"
         hidden @change="subirArchivo" />
-    <v-dialog v-model="editando" max-width="920" :persistent="guardando || subiendo" scrollable>
-      <v-card :title="ampliando ? 'Añadir páginas' : esForo ? 'Nuevo comunicado' : 'Nuevo manual'">
+    <v-dialog v-model="editando" :fullscreen="!esForo" :max-width="esForo ? 920 : undefined"
+        :persistent="guardando || subiendo" scrollable>
+      <v-card :class="{ 'tk-manual-editor': !esForo }"
+          :title="ampliando ? 'Añadir páginas' : esForo ? 'Nuevo comunicado' : 'Nuevo manual'">
         <v-card-text>
           <v-alert v-if="error" type="error" variant="tonal" class="mb-3">{{ error }}</v-alert>
           <v-text-field v-if="!ampliando" v-model="titulo" maxlength="160" label="Título de la publicación" />
-          <TkSelectorAudiencia v-if="!ampliando" v-model="usuarios" label="Usuarios con acceso" />
+          <v-select v-if="!ampliando && !esForo" v-model="visibilidad" :items="opcionesVisibilidad"
+              label="Visibilidad" persistent-hint
+              :hint="visibilidad === 'PUBLICO' ? 'Cualquier usuario con acceso a TK puede buscar y abrir este manual.' : 'Selecciona quién puede abrir este manual.'" />
+          <TkSelectorAudiencia v-if="!ampliando && (esForo || visibilidad === 'PRIVADO')" v-model="usuarios" label="Usuarios con acceso" />
           <TkSelectorAudiencia v-if="esForo" v-model="grupos" label="Grupos con acceso" grupos />
           <div v-for="(pagina, indice) in borrador" :key="pagina.clave" class="tk-pagina">
             <div v-if="!esForo" class="tk-barra mb-2">
@@ -130,6 +140,13 @@ const entradas = ref<Entrada[]>([])
 const detalle = ref<Detalle | null>(null)
 const error = ref('')
 const titulo = ref('')
+const busqueda = ref('')
+const filtro = ref('')
+const visibilidad = ref<'PUBLICO' | 'PRIVADO'>('PRIVADO')
+const opcionesVisibilidad = [
+  { title: 'Privado', value: 'PRIVADO' },
+  { title: 'Público', value: 'PUBLICO' },
+]
 const mensaje = ref('')
 const usuarios = ref<Persona[]>([])
 const grupos = ref<Persona[]>([])
@@ -138,7 +155,9 @@ const editando = ref(false)
 const ampliando = ref<string>()
 const puedePublicar = computed(() => ampliando.value
   ? borrador.value.every(p => p.titulo.trim())
-  : Boolean(titulo.value.trim() && (usuarios.value.length || grupos.value.length)))
+  : Boolean(titulo.value.trim() && (esForo.value
+      ? usuarios.value.length || grupos.value.length
+      : visibilidad.value === 'PUBLICO' || usuarios.value.length)))
 const cargando = ref(false)
 const guardando = ref(false)
 const subiendo = ref(false)
@@ -232,11 +251,21 @@ async function cargar(mas = false) {
   error.value = ''
   cargando.value = true
   try {
-    const { data } = await $api2.get<Entrada[]>(ruta.value, { params: { antes: mas ? entradas.value.at(-1)?.id : undefined } })
+    const { data } = await $api2.get<Entrada[]>(ruta.value, {
+      params: { antes: mas ? entradas.value.at(-1)?.id : undefined, q: filtro.value || undefined },
+    })
     entradas.value = mas ? [...entradas.value, ...data] : data
     hayEntradas.value = data.length === 30
   } catch { error.value = 'No se pudo cargar esta sección.' }
   finally { cargando.value = false }
+}
+
+function buscarManuales() {
+  if (cargando.value) return
+  filtro.value = busqueda.value.trim()
+  entradas.value = []
+  hayEntradas.value = false
+  void cargar()
 }
 
 async function imagenes(filas: { archivos: Archivo[] }[], solicitud: number) {
@@ -309,12 +338,14 @@ async function publicar() {
     const destino = ampliando.value ? 'tk/manuales/' + ampliando.value + '/paginas' : ruta.value
     const { data } = await $api2.post<{ id: string }>(destino, {
       titulo: titulo.value,
-      usuarios: usuarios.value.map(u => u.id),
+      visibilidad: esForo.value ? undefined : visibilidad.value,
+      usuarios: !esForo.value && visibilidad.value === 'PUBLICO' ? [] : usuarios.value.map(u => u.id),
       grupos: grupos.value.map(g => g.id),
       paginas: borrador.value.map(p => ({ titulo: p.titulo.trim() || titulo.value, cuerpo: p.cuerpo, diapositiva: p.diapositiva, archivos: p.archivos.map(a => a.id) })),
     })
     ampliando.value = undefined
     titulo.value = ''
+    visibilidad.value = 'PRIVADO'
     usuarios.value = []
     grupos.value = []
     borrador.value = []
@@ -385,4 +416,7 @@ watch(() => props.solicitudCreacion, (solicitud) => {
 .tk-html :deep(img), .tk-respuesta img { display: block; max-width: 100%; max-height: 440px; }
 .tk-texto { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tk-comentarios { margin-top: 1.5rem; }
+.tk-busqueda { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: 1rem 0; max-width: 42rem; }
+.tk-busqueda :deep(.v-input) { flex: 1 1 14rem; }
+.tk-manual-editor :deep(.tiptap) { min-height: max(16rem, 38dvh); }
 </style>
