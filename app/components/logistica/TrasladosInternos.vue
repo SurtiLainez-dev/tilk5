@@ -4,6 +4,29 @@ import {
   enviarLote,
   type Progreso,
 } from "~/services/logistica/evidenciasTraslado";
+import { useTabsStore } from "~/store/tabs.store";
+const tabs = useTabsStore();
+function nuevaOrden() {
+  const numero =
+    Math.max(
+      0,
+      ...tabs.tabs
+        .filter((t) => t.appKey === "traslado_nuevo")
+        .map((t) => Number(t.params?.numero) || 0),
+    ) + 1;
+  tabs.openTab({
+    appKey: "traslado_nuevo",
+    id: "traslado-" + crypto.randomUUID(),
+    title: "Nuevo traslado " + numero,
+    icon: "mdi-truck-plus-outline",
+    closable: true,
+    params: {
+      numero,
+      path: "/apps/logistica/admin",
+      borrador: { origen: "", destino: "", motivo: "", lineas: [] },
+    },
+  });
+}
 import { useDisplay } from "vuetify";
 const { smAndDown } = useDisplay();
 const progreso = ref<Progreso>();
@@ -81,15 +104,9 @@ const fases: Record<string, string> = {
 type Fila = Record<string, any>;
 const datos = ref<Fila>({ ordenes: [], sucursales: [], personal: [] }),
   orden = ref<Fila>(),
-  nueva = ref(false),
   error = ref(""),
   ocupado = ref(false);
-const origen = ref(""),
-  destino = ref(""),
-  q = ref(""),
-  resultados = ref<Fila[]>([]),
-  items = ref<Fila[]>([]),
-  guia = ref<Fila>({}),
+const guia = ref<Fila>({}),
   confirmado = ref(false);
 const suc = (id: string) =>
   datos.value.sucursales.find((s: Fila) => String(s.id) === String(id))?.nombre;
@@ -252,46 +269,10 @@ let timer: ReturnType<typeof setInterval>;
 onMounted(() => {
   ejecutar(cargar);
   timer = setInterval(() => {
-    if (!document.hidden && !nueva.value && !orden.value) ejecutar(cargar);
+    if (!document.hidden && !orden.value) ejecutar(cargar);
   }, 30000);
 });
 onUnmounted(() => clearInterval(timer));
-function buscar() {
-  ejecutar(async () => {
-    const { data } = await api.get(base + "/articulos", {
-      params: { origen: origen.value, q: q.value },
-    });
-    resultados.value = data.map((x: Fila) => ({
-      ...x,
-      estado: Number(x.estado || 1),
-      cantidad: 1,
-    }));
-    if (!data.length) error.value = "Sin coincidencias disponibles en origen.";
-  });
-}
-function agregar(x: Fila) {
-  if (x.remision && items.value.some((l) => l.remision === x.remision)) {
-    error.value = "Serie ya agregada";
-    return;
-  }
-  items.value.push({ ...x });
-  error.value = "";
-}
-function crear() {
-  ejecutar(async () => {
-    const { data } = await api.post(base, {
-      origen: origen.value,
-      destino: destino.value,
-      lineas: items.value,
-    });
-    nueva.value = false;
-    items.value = [];
-    resultados.value = [];
-    q.value = "";
-    await cargar();
-    await abrir(data.id);
-  });
-}
 function accion(a: string, d: Fila = {}) {
   ejecutar(async () => {
     const id = orden.value!.id;
@@ -410,14 +391,11 @@ function imprimir() {
         color="#145b98"
         variant="flat"
         prepend-icon="mdi-plus"
-        @click="
-          nueva = true;
-          error = '';
-        "
+        @click="nuevaOrden"
         >Crear orden</v-btn
       >
     </div>
-    <v-alert v-if="error && !orden && !nueva" type="error">{{ error }}</v-alert>
+    <v-alert v-if="error && !orden" type="error">{{ error }}</v-alert>
     <nav v-if="smAndDown" class="etapas" aria-label="Filtrar por etapa">
       <button :aria-pressed="!etapa" @click="etapa = ''">Todas</button>
       <button
@@ -530,103 +508,6 @@ function imprimir() {
         </div>
       </section>
     </div>
-    <v-dialog
-      v-model="nueva"
-      :fullscreen="smAndDown"
-      max-width="850"
-      persistent
-      scrollable
-    >
-      <v-card title="Nueva orden de traslado"
-        ><v-card-text>
-          <div class="barra">
-            <label
-              >Origen<select
-                v-model="origen"
-                @change="
-                  items = [];
-                  resultados = [];
-                "
-              >
-                <option
-                  v-for="s in datos.sucursales"
-                  :key="s.id"
-                  :value="String(s.id)"
-                >
-                  {{ s.nombre }}
-                </option>
-              </select></label
-            >
-            <label
-              >Destino<select v-model="destino">
-                <option
-                  v-for="s in datos.sucursales"
-                  :key="s.id"
-                  :disabled="String(s.id) === origen"
-                  :value="String(s.id)"
-                >
-                  {{ s.nombre }}
-                </option>
-              </select></label
-            >
-          </div>
-          <form class="barra" @submit.prevent="buscar">
-            <input
-              v-model="q"
-              placeholder="Nombre, código o serie"
-              required
-              minlength="2"
-            /><v-btn type="submit" :disabled="!origen || ocupado">Buscar</v-btn>
-          </form>
-          <div class="resultados">
-            <article v-for="(x, i) in resultados" :key="i">
-              {{ x.codigo }} · {{ x.nombre }}
-              <div class="barra">
-                <span v-if="x.remision"
-                  >{{ x.serie_sistema }} {{ x.serie_fabricante }} ·
-                  {{ estados[x.estado] }}</span
-                >
-                <template v-else
-                  ><span>Sin serie · {{ estados[x.estado] }}</span>
-                  <input type="number" min="1" v-model.number="x.cantidad"
-                /></template>
-                Disponible
-                {{
-                  [0, x.stock_actual, x.stock_consignado, x.stock_reingreso][
-                    x.estado
-                  ]
-                }}
-                <v-btn size="small" @click="agregar(x)">Agregar</v-btn>
-              </div>
-            </article>
-          </div>
-          <h4>Artículos seleccionados ({{ items.length }})</h4>
-          <div v-for="(x, i) in items" :key="i" class="barra">
-            {{ x.cantidad }} × {{ x.nombre }} · {{ estados[x.estado] }}
-            {{ x.serie_sistema }} {{ x.serie_fabricante
-            }}<v-btn size="small" variant="text" @click="items.splice(i, 1)"
-              >Quitar</v-btn
-            >
-          </div> </v-card-text
-        ><v-alert v-if="error" type="error">{{ error }}</v-alert
-        ><v-card-actions
-          ><v-btn
-            :disabled="ocupado"
-            @click="
-              nueva = false;
-              error = '';
-            "
-            >Cancelar</v-btn
-          ><v-btn
-            color="primary"
-            :loading="ocupado"
-            :disabled="!items.length || !destino || destino === origen"
-            @click="crear"
-            >Guardar en espera</v-btn
-          ></v-card-actions
-        ></v-card
-      >
-    </v-dialog>
 
     <v-dialog
       :model-value="!!orden"
@@ -684,6 +565,7 @@ function imprimir() {
                 {{ suc(orden.origen) }} → {{ suc(orden.destino) }} ·
                 {{ fases[orden.fase] }}
               </p>
+              <p v-if="orden.motivo">Motivo: {{ orden.motivo }}</p>
               <p v-if="orden.retorno_de">
                 Devolución de TI-{{ orden.retorno_de }}
               </p>
@@ -1285,10 +1167,7 @@ article {
   padding: 16px 0;
   border-top: 1px solid #899caf66;
 }
-.resultados {
-  max-height: 265px;
-  overflow: auto;
-}
+
 .foto,
 a {
   cursor: pointer;

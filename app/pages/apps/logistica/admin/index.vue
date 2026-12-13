@@ -94,7 +94,12 @@
 <script setup lang="ts">
 import TrasladosInternos from "~/components/logistica/TrasladosInternos.vue"
 
-const vista = ref('entregas')
+import { useTabsStore } from "~/store/tabs.store"
+const tabAdmin = useTabsStore().tabs.find(t => t.appKey === 'logistica_admin')
+const vista = ref(tabAdmin?.params?.vistaTraslados ? 'traslados' : 'entregas')
+watch(vista, valor => {
+  if (tabAdmin?.params) tabAdmin.params.vistaTraslados = valor === 'traslados'
+})
 import { ref, onMounted } from 'vue'
 
 import { LogisticaAdminService }

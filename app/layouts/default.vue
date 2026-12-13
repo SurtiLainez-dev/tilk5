@@ -133,6 +133,7 @@ import SideOnline from "~/components/layouts/Sides/SideOnline.vue";
 
 import LogisticaSide from "~/components/layouts/Sides/LogisticaSide.vue";
 import Logistica_admin from "~/pages/apps/logistica_admin.vue";
+import NuevaOrdenTraslado from "~/components/logistica/NuevaOrdenTraslado.vue";
 import LogisticaApp from "~/pages/apps/logistica_user.vue";
 import LogisticaDriver from "~/pages/apps/logistica_driver.vue";
 import ColeccionApp from "@/pages/apps/coleccion.vue";
@@ -163,6 +164,7 @@ const side = computed(() => ui.side);
 // asíncrona y las entregas se consultan al montar el panel.
 const rutasLogistica: Partial<Record<import("~/store/tabs.store").AppKey, string>> = {
   logistica_admin: "/apps/logistica/admin",
+  traslado_nuevo: "/apps/logistica/admin",
   logistica: "/apps/logistica_user",
   logistica_driver: "/apps/logistica_driver",
 };
@@ -188,6 +190,7 @@ const resolverComponent = (appKey: string) => {
     case "facturacion": return FacturacionApp;
     case "blog": return OnlineSurtilainez;
     case "logistica_admin": return Logistica_admin;
+    case "traslado_nuevo": return NuevaOrdenTraslado;
     case "logistica": return LogisticaApp;
     case "logistica_driver": return LogisticaDriver;
     case "auditoria": return AuditoriaApp;

@@ -18,6 +18,7 @@ export type AppKey =
     | "tk"
     | "notificaciones"
     | "logistica_admin"
+    | "traslado_nuevo"
     | "logistica"
     | "logistica_driver"
     | "settings";
@@ -94,7 +95,7 @@ export const useTabsStore = defineStore("tabs", {
                 if (focus) this.activeId = payload.id;
                 return payload.id;
             }
-            if (payload.appKey !== "tilk" && payload.appKey !== "coleccion_ciclo" && payload.appKey !== "auditoria_caja_chica") {
+            if (payload.appKey !== "traslado_nuevo" && payload.appKey !== "tilk" && payload.appKey !== "coleccion_ciclo" && payload.appKey !== "auditoria_caja_chica") {
                 const found = this.tabs.find(t => t.appKey === payload.appKey);
 
                 if (found) {
