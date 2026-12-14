@@ -65,6 +65,7 @@
               <v-btn size="small" variant="tonal" color="primary" prepend-icon="mdi-book-open-variant" @click="verPartida(mov)">{{ mov.partida }}</v-btn>
               <v-btn v-if="mov.tiene_comprobante" size="small" variant="text" prepend-icon="mdi-file-document-outline" @click="verComprobante(mov)">Factura</v-btn>
               <v-btn v-if="mov.tiene_recibo" size="small" variant="text" prepend-icon="mdi-receipt-text-outline" @click="verComprobante(mov, true)">Recibo</v-btn>
+              <v-btn size="small" variant="text" prepend-icon="mdi-comment-text-outline" @click="abrirComentarios(mov)">Comentarios</v-btn>
             </div>
             <footer class="movimiento-revision">
               <div>
@@ -101,6 +102,28 @@
       </section>
     </template>
 
+    <v-dialog v-model="dialogoComentarios" max-width="680" scrollable :persistent="guardandoComentario">
+      <v-card :title="'Comentarios · ' + partidaComentario">
+        <v-card-text>
+          <v-alert v-if="errorComentario" type="error" variant="tonal" class="mb-3">{{ errorComentario }}</v-alert>
+          <v-progress-linear v-if="cargandoComentarios" indeterminate />
+          <p v-else-if="!comentarios.length && !errorComentario" class="mb-3">Todavía no hay comentarios.</p>
+          <article v-for="item in comentarios" :key="item.id" class="mb-4">
+            <strong>{{ item.autor || 'Usuario ' + item.usuario_id }}</strong>
+            <time class="ml-2 text-caption">{{ item.fecha }}</time>
+            <p class="texto-comentario">{{ item.comentario }}</p>
+          </article>
+          <v-textarea v-model="textoComentario" label="Agregar comentario de auditoría" :maxlength="2000"
+            :disabled="guardandoComentario" counter rows="3" />
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn :disabled="guardandoComentario" @click="dialogoComentarios = false">Cerrar</v-btn>
+          <v-btn color="primary" :loading="guardandoComentario" :disabled="cargandoComentarios || !textoComentario.trim()"
+            @click="guardarComentario">Guardar comentario</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
     <v-dialog v-model="dialogoPartida" max-width="980" scrollable>
       <v-card v-if="partida" class="partida-documento">
         <header class="partida-cabecera">
@@ -194,6 +217,52 @@ const destino = ref('')
 const comentario = ref('')
 const confirmarCierre = ref(false)
 const dialogoPartida = ref(false)
+const dialogoComentarios = ref(false)
+const partidaComentario = ref('')
+const rutaComentarios = ref('')
+const comentarios = ref<{ id: string; usuario_id: string; autor: string | null; comentario: string; fecha: string }[]>([])
+const textoComentario = ref('')
+const cargandoComentarios = ref(false)
+const guardandoComentario = ref(false)
+const errorComentario = ref('')
+
+async function cargarComentarios(ruta: string) {
+  cargandoComentarios.value = true
+  try {
+    const { data } = await $api2.get<typeof comentarios.value>(ruta)
+    if (rutaComentarios.value === ruta) comentarios.value = data
+  } catch {
+    if (rutaComentarios.value === ruta) errorComentario.value = 'No se pudieron cargar los comentarios.'
+  } finally {
+    if (rutaComentarios.value === ruta) cargandoComentarios.value = false
+  }
+}
+
+function abrirComentarios(mov: Movimiento) {
+  rutaComentarios.value = rutaCaja.value + '/movimientos/' + mov.id + '/comentarios'
+  partidaComentario.value = mov.partida
+  comentarios.value = []
+  textoComentario.value = ''
+  errorComentario.value = ''
+  dialogoComentarios.value = true
+  void cargarComentarios(rutaComentarios.value)
+}
+
+async function guardarComentario() {
+  if (guardandoComentario.value || cargandoComentarios.value || !textoComentario.value.trim()) return
+  const ruta = rutaComentarios.value
+  guardandoComentario.value = true
+  errorComentario.value = ''
+  try {
+    await $api2.post(ruta, { comentario: textoComentario.value.trim() })
+    textoComentario.value = ''
+    await cargarComentarios(ruta)
+  } catch {
+    errorComentario.value = 'No se pudo guardar el comentario.'
+  } finally {
+    guardandoComentario.value = false
+  }
+}
 const dialogoReversion = ref(false)
 const partida = ref<{ mov: Movimiento; documento: DocumentoPartida }>()
 const reversion = ref<Movimiento>()
@@ -425,6 +494,7 @@ h2 { font-size: 1.22rem; }
   .movimiento-cabecera, .movimiento-datos, .movimiento-documentos, .movimiento-revision { grid-area: auto; }
 }
 .movimiento.revisado { border-color: #24836370; }
+.texto-comentario { white-space: pre-wrap; overflow-wrap: anywhere; }
 .movimiento-cabecera { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 14px 16px; }
 .movimiento-identidad { display: flex; flex: 1; flex-direction: column; font-weight: 650; }
 .movimiento-identidad time, .movimiento-proveedor { font-size: .83rem; font-weight: 400; }
