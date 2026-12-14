@@ -468,6 +468,10 @@ function agregarArticuloAlCarrito(articulo: ArticuloDisponible) {
   )
 
   if (existente) {
+    if (articulo.esMotocicleta) {
+      errorVenta.value = 'Ya agregaste este modelo. Vincula su unidad en el carrito.'
+      return
+    }
     if (articulo.tipo === 'SERIE') {
       errorVenta.value = 'Esta unidad con serie ya está agregada.'
       return
@@ -508,6 +512,7 @@ function agregarArticuloAlCarrito(articulo: ArticuloDisponible) {
       planSlug: null,
       tk2PrecioId: articulo.tk2PrecioId,
       tipoArticulo: articulo.tipo,
+      esMotocicleta: articulo.esMotocicleta,
       cantidadDisponible: disponible,
     })
   }
@@ -526,7 +531,7 @@ function aumentarArticulo(clave: string) {
 
   if (!linea) return
 
-  if (linea.tipoArticulo === 'SERIE' || linea.serieSistema || linea.serieFabricante) {
+  if (linea.esMotocicleta || linea.tipoArticulo === 'SERIE' || linea.serieSistema || linea.serieFabricante) {
     errorVenta.value = 'Las unidades con serie deben agregarse individualmente.'
     return
   }

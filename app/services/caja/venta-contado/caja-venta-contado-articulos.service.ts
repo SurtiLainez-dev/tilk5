@@ -21,6 +21,7 @@ export interface ArticuloDisponible {
     precio: number
     tk2PrecioId: string | null
     tipo: TipoArticuloDisponible
+    esMotocicleta?: boolean
 }
 
 export interface ResultadoCargaArticulos {
@@ -248,7 +249,7 @@ const normalizar = (
         : `INVENTARIO:${slug}`
 
     // ========================================
-    // EXCLUIR MOTOCICLETAS
+    // IDENTIFICAR MOTOCICLETAS
     // ========================================
 
     const esMotocicleta =
@@ -263,11 +264,11 @@ const normalizar = (
             'es_motocicleta',
         )
 
-    if (
+    const requiereVincularMoto =
         esMotocicleta === true ||
         esMotocicleta === 1 ||
         esMotocicleta === '1'
-    ) {
+    if (requiereVincularMoto && tipo === 'SERIE') {
         return null
     }
 
@@ -308,6 +309,7 @@ const normalizar = (
 
     return {
         clave,
+        esMotocicleta: requiereVincularMoto,
 
         articuloSlug: slug,
 
