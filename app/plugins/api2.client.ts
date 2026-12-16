@@ -68,12 +68,14 @@ export default defineNuxtPlugin(() => {
             const original = error.config as
                 | RetryConfig
                 | undefined
+            const url = String(original?.url || '')
+            const esChatInterno = /^\/?chat-interno(?:\/|$)/.test(url)
 
             // ----------------------------------
             // 1. ERROR DE CONEXIÓN
             // ----------------------------------
             if (!error.response) {
-                ui.notify(
+                if (!esChatInterno) ui.notify(
                     'Sin conexión con TILK API v2',
                     'error',
                 )
@@ -82,7 +84,6 @@ export default defineNuxtPlugin(() => {
             }
 
             const status = error.response.status
-            const url = String(original?.url || '')
 
             // ----------------------------------
             // 2. IDENTIFICAR LOGIN DE CAJA
@@ -143,6 +144,8 @@ export default defineNuxtPlugin(() => {
             // ----------------------------------
             // 4. OBTENER MENSAJE DEL BACKEND
             // ----------------------------------
+            if (esChatInterno) return Promise.reject(error)
+
             const data = error.response.data
 
             const message =

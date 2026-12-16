@@ -28,7 +28,7 @@
       <section class="apps-section">
         <div class="apps-grid">
           <button
-              v-for="app in apps"
+              v-for="app in appsVisibles"
               :key="`${app.key}-${app.title}`"
               type="button"
               class="app-tile"
@@ -109,6 +109,21 @@ const useUi = useUiStore()
 
 const modulosStore = useModulosStore()
 const { activos: apps } = storeToRefs(modulosStore)
+const { abierto: chatAbierto, disponible: chatDisponible } = useChatInterno()
+const esChat = (app: LauncherApp) => app.title.trim().toLowerCase() === 'chat'
+const chatInterno: LauncherApp = {
+  key: 'chat-interno',
+  title: 'Chat interno',
+  description: 'Conversaciones con usuarios de Tilk',
+  icon: 'mdi-message-text-outline',
+  color: 'green',
+  disable: false,
+}
+const appsVisibles = computed(() => {
+  if (!chatDisponible.value) return apps.value
+  if (!apps.value.some(esChat)) return [chatInterno, ...apps.value]
+  return apps.value.map(app => esChat(app) ? chatInterno : app)
+})
 const confirmarLogout = ref(false)
 const cerrandoSesion = ref(false)
 
@@ -143,6 +158,10 @@ onMounted(() => {
 })
 
 const open = async (app: LauncherApp) => {
+  if (app.key === chatInterno.key && chatDisponible.value) {
+    chatAbierto.value = true
+    return
+  }
   if (app.disable) return
 
   const path = app.params?.path || ""

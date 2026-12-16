@@ -1,119 +1,121 @@
 <template>
-  <div v-if="mostrarBoton" class="notif-floating-wrapper">
+  <div v-if="mostrarBoton" :class="inHeader ? 'notif-header' : 'notif-floating-wrapper'">
     <div class="acciones-flotantes">
       <v-btn v-if="acciones" icon="mdi-ticket-confirmation-outline" color="primary"
           aria-label="Crear ticket" title="Crear ticket" @click="ticket = true" />
-    <v-menu
-        v-model="menu"
-        location="top end"
-        :close-on-content-click="false"
-    >
-      <template #activator="{ props }">
-        <v-btn
-            aria-label="Notificaciones"
-            v-bind="props"
-            icon
-            size="large"
-            class="notif-btn"
-            :class="{ shake: avisoNuevo }"
-            color="cyan-darken-1"
-        >
-          <v-badge
-              v-if="cantNotificacionesPendientes > 0"
-              :content="cantNotificacionesPendientes"
-              color="red"
-              floating
-          >
-            <v-icon size="28">mdi-bell-ring-outline</v-icon>
-          </v-badge>
-
-          <v-icon v-else size="28">mdi-bell-outline</v-icon>
-        </v-btn>
-      </template>
-
-      <v-card class="notif-panel" elevation="8">
-        <div class="notif-panel-header">
-          <div>
-            <h3>Notificaciones</h3>
-            <p>{{ cantNotificacionesPendientes }} pendientes</p>
-          </div>
-
+      <v-menu
+          v-model="menu"
+          :location="inHeader ? 'bottom end' : 'top end'"
+          :close-on-content-click="false"
+      >
+        <template #activator="{ props }">
           <v-btn
-              icon="mdi-refresh"
-              variant="text"
-              size="small"
-              @click="getNotificaciones"
-          />
-        </div>
-
-        <v-divider />
-
-        <div v-if="loading" class="pa-6 text-center">
-          <v-progress-circular indeterminate color="cyan-darken-1" />
-        </div>
-
-        <div v-else-if="notificacionesOrdenadas.length === 0" class="empty-box">
-          <v-icon size="42">mdi-bell-off-outline</v-icon>
-          <p>No hay notificaciones</p>
-        </div>
-
-        <div v-else class="notif-list">
-          <div
-              v-for="item in notificacionesOrdenadas"
-              :key="item.id"
-              class="notif-item"
-              :class="{ unread: !Number(item.abierta) }"
-              @click="seleccionar(item)"
-          >
-            <div class="notif-icon">
-              <v-icon>
-                {{ Number(item.abierta) ? 'mdi-bell-check-outline' : 'mdi-bell-ring-outline' }}
-              </v-icon>
-            </div>
-
-            <div class="notif-info">
-              <div class="notif-title">
-                {{ item.nombre }}
-              </div>
-
-              <div class="notif-detail">
-                {{ item.detalle_breve || 'Sin detalle' }}
-              </div>
-
-              <div class="notif-date">
-                {{ formatFecha(item.created_at) }}
-              </div>
-            </div>
-
-            <div v-if="!Number(item.abierta)" class="notif-dot" />
-          </div>
-        </div>
-
-        <v-divider />
-
-        <div class="notif-footer">
-          <v-btn
-              block
-              variant="text"
-              disabled
+              aria-label="Notificaciones"
+              v-bind="props"
+              icon
+              :size="inHeader ? 'small' : 'large'"
+              class="notif-btn"
+              :class="{ shake: avisoNuevo }"
               color="cyan-darken-1"
-              @click="irPagina"
           >
-            Ver todas
+            <v-badge
+                v-if="cantNotificacionesPendientes > 0"
+                :content="cantNotificacionesPendientes"
+                color="red"
+                floating
+            >
+              <v-icon :size="inHeader ? 21 : 28">mdi-bell-ring-outline</v-icon>
+            </v-badge>
+
+            <v-icon v-else :size="inHeader ? 21 : 28">mdi-bell-outline</v-icon>
           </v-btn>
-        </div>
-      </v-card>
-    </v-menu>
-      <v-btn icon="mdi-cog-outline" size="large" color="cyan-darken-1"
-          aria-label="Acciones de Tilk" :aria-expanded="acciones" @click="acciones = !acciones" />
+        </template>
+
+        <v-card class="notif-panel" elevation="8">
+          <div class="notif-panel-header">
+            <div>
+              <h3>Notificaciones</h3>
+              <p>{{ cantNotificacionesPendientes }} pendientes</p>
+            </div>
+
+            <v-btn
+                icon="mdi-refresh"
+                variant="text"
+                size="small"
+                @click="getNotificaciones"
+            />
+          </div>
+
+          <v-divider />
+
+          <div v-if="loading" class="pa-6 text-center">
+            <v-progress-circular indeterminate color="cyan-darken-1" />
+          </div>
+
+          <div v-else-if="notificacionesOrdenadas.length === 0" class="empty-box">
+            <v-icon size="42">mdi-bell-off-outline</v-icon>
+            <p>No hay notificaciones</p>
+          </div>
+
+          <div v-else class="notif-list">
+            <div
+                v-for="item in notificacionesOrdenadas"
+                :key="item.id"
+                class="notif-item"
+                :class="{ unread: !Number(item.abierta) }"
+                @click="seleccionar(item)"
+            >
+              <div class="notif-icon">
+                <v-icon>
+                  {{ Number(item.abierta) ? 'mdi-bell-check-outline' : 'mdi-bell-ring-outline' }}
+                </v-icon>
+              </div>
+
+              <div class="notif-info">
+                <div class="notif-title">
+                  {{ item.nombre }}
+                </div>
+
+                <div class="notif-detail">
+                  {{ item.detalle_breve || 'Sin detalle' }}
+                </div>
+
+                <div class="notif-date">
+                  {{ formatFecha(item.created_at) }}
+                </div>
+              </div>
+
+              <div v-if="!Number(item.abierta)" class="notif-dot" />
+            </div>
+          </div>
+
+          <v-divider />
+
+          <div class="notif-footer">
+            <v-btn
+                block
+                variant="text"
+                disabled
+                color="cyan-darken-1"
+                @click="irPagina"
+            >
+              Ver todas
+            </v-btn>
+          </div>
+        </v-card>
+      </v-menu>
+      <v-btn icon="mdi-cog-outline" :size="inHeader ? 'small' : 'large'" color="cyan-darken-1"
+          aria-label="Configuración" title="Configuración" :aria-expanded="acciones" @click="acciones = !acciones" />
     </div>
+  </div>
+  <template v-if="mostrarBoton">
     <TicketGlobalDialog v-model="ticket" />
 
     <NotificacionModal
         v-model="modal"
         :notificacion="notificacionSeleccionada"
     />
-  </div>
+  </template>
 </template>
 
 <script setup lang="ts">
@@ -122,6 +124,7 @@ import { useNotificacion, type NotificacionType } from '~/store/notificacion.sto
 import TicketGlobalDialog from '~/components/tasks/TicketGlobalDialog.vue'
 import NotificacionModal from '~/components/notificaciones/NotificacionModal.vue'
 
+defineProps<{ inHeader?: boolean }>()
 const router = useRouter()
 const store = useNotificacion()
 const route = useRoute()
@@ -401,6 +404,13 @@ onBeforeUnmount(() => {
   .notif-list {
     max-height: 65vh;
   }
+}
+.notif-header .acciones-flotantes > .v-btn {
+  width: 36px;
+  height: 36px;
+  background: #ffffff14 !important;
+  color: white !important;
+  box-shadow: none;
 }
 .acciones-flotantes { display: flex; align-items: center; gap: 8px; }
 </style>

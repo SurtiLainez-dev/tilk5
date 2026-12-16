@@ -1,17 +1,20 @@
 <template>
   <v-navigation-drawer
       app
-      permanent
-      :rail="!drawerHover"
+      :permanent="!smAndDown"
+      :temporary="smAndDown"
+      :model-value="true"
+      :rail="!mostrarTitulos"
       :rail-width="railWidth"
       :width="drawerWidth"
       class="tilk-drawer"
+      @update:model-value="cerrarSiCorresponde"
       @mouseenter="drawerHover = true"
       @mouseleave="drawerHover = false"
   >
     <v-list density="compact" nav>
       <!-- Tabs abiertas -->
-      <v-list-subheader v-if="drawerHover" class="tilk-subheader">
+      <v-list-subheader v-if="mostrarTitulos" class="tilk-subheader">
         Abierto
       </v-list-subheader>
 
@@ -23,7 +26,7 @@
           @click="setActive(tab.id)"
       >
         <template #prepend>
-          <v-tooltip v-if="!drawerHover" location="right">
+          <v-tooltip v-if="!mostrarTitulos" location="right">
             <template #activator="{ props }">
               <v-icon v-bind="props">{{ tab.icon || 'mdi-application' }}</v-icon>
             </template>
@@ -37,7 +40,7 @@
 
         <template #append>
           <v-btn
-              v-if="drawerHover && tab.closable !== false"
+              v-if="mostrarTitulos && tab.closable !== false"
               icon
               size="x-small"
               variant="text"
@@ -51,13 +54,13 @@
       <v-divider class="my-2" />
 
       <!-- Accesos fijos (opcional) -->
-      <v-list-subheader v-if="drawerHover" class="tilk-subheader">
+      <v-list-subheader v-if="mostrarTitulos" class="tilk-subheader">
         Opciones
       </v-list-subheader>
 
       <v-list-item class="tilk-item" @click="toggleLeftDrawer">
         <template #prepend>
-          <v-tooltip v-if="!drawerHover" location="right">
+          <v-tooltip v-if="!mostrarTitulos" location="right">
             <template #activator="{ props }">
               <v-icon v-bind="props">mdi-cog</v-icon>
             </template>
@@ -72,7 +75,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { useDisplay } from "vuetify";
 import { storeToRefs } from "pinia";
 import { useTabsStore } from "@/store/tabs.store";
 import {useUiStore} from "~/store/ui";
@@ -80,12 +84,15 @@ import {useUiStore} from "~/store/ui";
 const props = defineProps<{
   railWidth?: number;
   drawerWidth?: number;
+  expanded?: boolean;
 }>();
 
 const railWidth = props.railWidth ?? 64;
 const drawerWidth = props.drawerWidth ?? 220;
 
+const { smAndDown } = useDisplay();
 const drawerHover = ref(false);
+const mostrarTitulos = computed(() => props.expanded || drawerHover.value);
 
 const tabsStore = useTabsStore();
 const { tabs, activeId } = storeToRefs(tabsStore);
@@ -101,6 +108,10 @@ function closeTab(id: string) {
 const useUi = useUiStore();
 const toggleLeftDrawer = () =>{
   useUi.setSide();
+}
+
+function cerrarSiCorresponde(abierto: boolean) {
+  if (!abierto && useUi.side) useUi.setSide();
 }
 
 function openWelcome() {

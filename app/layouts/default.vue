@@ -1,46 +1,22 @@
 
 <template>
   <v-app>
-    <LeftSide v-if="side" />
-
-    <SideTilk
-        v-if="activeTab?.appKey === 'tilk'"
-        :tab-id="activeTab.id"
-    />
-    <SideReportes
-        v-if="activeTab?.appKey === 'reportes'"
-        :tab-id="activeTab.id"
-    />
-    <ContabilidadSide
-        v-if="activeTab?.appKey === 'contabilidad'"
-        :tab-id="activeTab.id"
-    />
-    <AuditoriaSide v-if="activeTab?.appKey === 'auditoria' || activeTab?.appKey === 'auditoria_caja_chica'" />
-    <DireccionesSide
-        v-if="activeTab?.appKey === 'direcciones'"
-        :tab-id="activeTab.id"
-    />
-    <SacSide
-        v-if="activeTab?.appKey === 'sac'"
-        :tab-id="activeTab.id"
-    />
-    <SideGenerico
-        v-if="activeTab?.appKey === 'facturacion'"
-        :tab-id="activeTab.id"
-    />
-    <SideOnline
-        v-if="activeTab?.appKey === 'blog'"
-        :tab-id="activeTab.id"
-    />
-    <LogisticaSide
-        v-if="activeTab?.appKey === 'logistica_admin' || activeTab?.appKey === 'traslado_nuevo'"
-        :tab-id="activeTab.id"
-    />
-    <AdminSide v-if="activeTab?.appKey === 'admin'" :tab-id="activeTab.id"/>
-    <ColeccionSide v-if="activeTab?.appKey === 'coleccion'" :tab-id="activeTab.id"/>
-    <ColeccionAdminSide v-if="activeTab?.appKey === 'coleccion_admin'" :tab-id="activeTab.id"/>
+    <LeftSide v-if="side" id="tilk-open-tabs" expanded />
 
     <v-main class="main-layout">
+      <ModuleHeader :title="headerTitle" :menu-open="side" @toggle-menu="ui.setSide()">
+        <template v-if="activeTab?.appKey === 'reportes' || activeTab?.appKey === 'sac'" #default>
+          <ReportesMenu v-if="activeTab.appKey === 'reportes'" />
+          <MenuSac v-else :tab-id="activeTab.id" />
+        </template>
+        <template #actions>
+          <ClientOnly>
+            <ChatInternoDrawer v-if="mostrarChat" in-header />
+          </ClientOnly>
+          <NotificacionFloatingButton in-header />
+        </template>
+      </ModuleHeader>
+
       <div class="content-wrap">
         <div class="content-inner">
           <KeepAlive
@@ -98,6 +74,11 @@ import { useTabsStore } from "@/store/tabs.store";
 import { useTabStateStore } from "@/store/tabState.store";
 
 import LeftSide from "@/components/layouts/LeftSide.vue";
+import ChatInternoDrawer from "~/components/chat-interno/ChatInternoDrawer.vue";
+import NotificacionFloatingButton from "~/components/notificaciones/NotificacionFloatingButton.vue";
+import ModuleHeader from "~/components/layouts/ModuleHeader.vue";
+import ReportesMenu from "~/components/layouts/menu/ReportesMenu.vue";
+import MenuSac from "~/components/layouts/menu/MenuSac.vue";
 import TabRenderer from "@/components/layouts/TabRenderer.vue";
 
 import TodoApp from "@/pages/apps/todo.vue";
@@ -105,33 +86,22 @@ import WelcomeApp from "@/pages/inicio/index.vue";
 import TilkApp from "@/pages/apps/tilk.vue";
 import ReportesApp from "@/pages/apps/reportes.vue";
 
-import SideTilk from "@/components/layouts/SideTilk.vue";
-import SideReportes from "@/components/layouts/SideReportes.vue";
 
 import { useVentasStore } from "@/store/ventas/ventas.store";
 
 import ContabilidadApp from "@/pages/apps/contabilidad.vue";
 
-import ContabilidadSide from "@/components/layouts/Sides/ContabilidadSide.vue";
-import AuditoriaSide from "@/components/layouts/Sides/AuditoriaSide.vue";
 
 import DireccionesApp from "@/pages/apps/direcciones";
-import DireccionesSide from "@/components/layouts/Sides/DireccionesSide.vue";
-import ColeccionSide from "@/components/layouts/Sides/ColeccionSide.vue";
-import ColeccionAdminSide from "@/components/layouts/Sides/ColeccionAdminSide.vue";
 
 import SacApp from "@/pages/apps/sac.vue";
-import SacSide from "@/components/layouts/Sides/SacSide.vue";
 
 import TKApp from "~/pages/apps/tk";
 
 import FacturacionApp from "~/pages/apps/facturacion.vue";
-import SideGenerico from "@app/components/layouts/Sides/SideGenerico.vue";
 
 import OnlineSurtilainez from "~/pages/apps/online_surtilainez.vue";
-import SideOnline from "~/components/layouts/Sides/SideOnline.vue";
 
-import LogisticaSide from "~/components/layouts/Sides/LogisticaSide.vue";
 import Logistica_admin from "~/pages/apps/logistica_admin.vue";
 import NuevaOrdenTraslado from "~/components/logistica/NuevaOrdenTraslado.vue";
 import LogisticaApp from "~/pages/apps/logistica_user.vue";
@@ -143,7 +113,6 @@ import CicloCobrosTab from "@/components/cobros/CicloCobrosTab.vue";
 import AuditoriaApp from "~/pages/apps/auditoria";
 import AuditoriaCajaChica from "~/components/layouts/Shellls/AuditoriaCajaChicaTab.vue";
 import AdminApp from "~/pages/apps/admin";
-import AdminSide from "@app/components/layouts/Sides/AdminSide.vue";
 
 const ventasStore = useVentasStore();
 const ui = useUiStore();
@@ -159,6 +128,30 @@ const {
 const cerrandoSesion = ref(false);
 
 const side = computed(() => ui.side);
+
+const headerTitles: Partial<Record<import("~/store/tabs.store").AppKey, string>> = {
+  welcome: "Inicio",
+  tilk: "Ventas",
+  contabilidad: "Contabilidad",
+  auditoria: "Auditoría",
+  auditoria_caja_chica: "Auditoría",
+  direcciones: "API - Direcciones",
+  sac: "SAC",
+  blog: "Surti Lainez",
+  logistica_admin: "Logística Administrador",
+  traslado_nuevo: "Logística Administrador",
+  admin: "Panel Administrativo",
+  coleccion_admin: "Colección Admin",
+};
+const headerTitle = computed(() => {
+  const tab = activeTab.value;
+  return tab ? headerTitles[tab.appKey] ?? tab.title : "Inicio";
+});
+const route = useRoute();
+const { disponible } = useChatInterno();
+const mostrarChat = computed(() => disponible.value
+  && (/^\/inicio\/?$/.test(route.path) || route.path.startsWith("/apps/")));
+
 
 // Laravel valida X-Frontend-Path. Abrir la pestaña precede a la navegación
 // asíncrona y las entregas se consultan al montar el panel.
@@ -405,7 +398,6 @@ watch(
 
 @media (max-width: 1264px) {
   .main-layout {
-    padding-left: 72px !important;
     padding-top: 0 !important;
   }
 
@@ -435,7 +427,7 @@ watch(
 
 @media (max-width: 600px) {
   .main-layout {
-    padding: 0 !important;
+    padding-top: 0 !important;
     margin: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
