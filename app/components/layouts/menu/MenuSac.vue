@@ -51,6 +51,17 @@
 <!--      </v-list>-->
 <!--    </v-card>-->
 <!--  </v-menu>-->
+  <v-menu offset="10">
+    <template #activator="{ props }">
+      <v-btn v-bind="props" variant="text" class="menu-btn text-white" prepend-icon="mdi-headset" append-icon="mdi-chevron-down">Gestiones</v-btn>
+    </template>
+    <v-list density="comfortable" class="menu-card">
+      <v-list-item title="Crear preguntas" prepend-icon="mdi-text-box-edit-outline" to="/apps/sac/gestiones?vista=preguntas" />
+      <v-list-item title="Gestiones pendientes" prepend-icon="mdi-phone-clock-outline" to="/apps/sac/gestiones?vista=pendientes" />
+      <v-list-item title="Gestiones realizadas" prepend-icon="mdi-check-circle-outline" to="/apps/sac/gestiones?vista=realizadas" />
+      <v-list-item title="Informes" prepend-icon="mdi-chart-box-outline" to="/apps/sac/gestiones?vista=informes" />
+    </v-list>
+  </v-menu>
 </template>
 
 <script lang="ts" setup>

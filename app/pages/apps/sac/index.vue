@@ -12,6 +12,15 @@
     </div>
 
     <v-row dense>
+      <v-col cols="12" sm="6" md="4">
+        <v-card class="module-card" elevation="0" to="/apps/sac/gestiones?vista=pendientes">
+          <div class="module-content">
+            <div class="module-icon"><v-icon size="32" icon="mdi-headset" /></div>
+            <div class="module-text"><h3>Gestiones</h3><p>Llamadas de seguimiento y encuestas posventa</p></div>
+            <v-icon class="arrow-icon" icon="mdi-chevron-right" />
+          </div>
+        </v-card>
+      </v-col>
       <!-- TRASPASOS -->
       <v-col cols="12" sm="6" md="4" lg="4">
         <v-card class="module-card" elevation="0">
