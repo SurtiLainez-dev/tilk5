@@ -40,7 +40,7 @@
         <tbody>
           <tr v-for="fila in filas" :key="fila.venta_id">
             <td><strong>{{ fila.cliente || 'Cliente sin identificar' }}</strong><small>{{ fila.telefono || 'Sin teléfono' }}</small></td>
-            <td><strong>{{ fila.factura }}</strong><small>{{ fila.fecha }}</small></td>
+            <td><strong>{{ fila.factura }}</strong><small v-if="fila.cuenta">Cuenta {{ fila.cuenta }}</small><small>{{ fila.fecha }}</small></td>
             <td>{{ tipoCompra(fila.tipo_venta) }}</td>
             <td>{{ fila.sucursal || '—' }}</td>
             <td><span class="status" :class="fila.estado">{{ estados[fila.estado] }}</span><small v-if="fila.agente">{{ fila.agente }}</small></td>
@@ -107,7 +107,7 @@
     <v-dialog v-model="entrevista" max-width="920" scrollable :persistent="guardando">
       <v-card v-if="gestion" class="interview">
         <header class="interview-header">
-          <div><span class="eyebrow">FACTURA {{ gestion.factura }}</span><h2>{{ gestion.cliente || 'Cliente sin identificar' }}</h2></div>
+          <div><span class="eyebrow">FACTURA {{ gestion.factura }}<template v-if="gestion.cuenta"> · CUENTA {{ gestion.cuenta }}</template></span><h2>{{ gestion.cliente || 'Cliente sin identificar' }}</h2></div>
           <v-btn icon="mdi-close" variant="text" aria-label="Cerrar gestión" :disabled="guardando" @click="entrevista = false" />
         </header>
         <v-card-text class="dialog-body">
@@ -198,7 +198,7 @@ type Tipo = 'estrellas' | 'opcion' | 'texto'
 type Vista = 'pendientes' | 'realizadas' | 'preguntas' | 'informes'
 type Estado = 'pendiente' | 'en_curso' | 'realizada'
 interface Pregunta { id?: number; texto: string; tipo: Tipo; orden: number; opciones?: string[] | null; activa: boolean; requerida: boolean }
-interface Fila { venta_id: string; factura: string; fecha: string; sucursal?: string; tipo_venta: number; cliente: string; estado: Estado; telefono?: string; agente?: string }
+interface Fila { venta_id: string; factura: string; cuenta?: string; fecha: string; sucursal?: string; tipo_venta: number; cliente: string; estado: Estado; telefono?: string; agente?: string }
 interface Gestion extends Fila {
   cuestionario: (Pregunta & { id: number })[]
   respuestas: Record<number, string | number>

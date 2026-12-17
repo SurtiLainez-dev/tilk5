@@ -23,7 +23,7 @@
     <template v-else-if="Venta">
       <CuentaHeader :venta="Venta" />
 
-      <div class="tabs-shell">
+      <div v-if="!compacto" class="tabs-shell">
         <v-tabs
             v-model="tab"
             grow
@@ -43,6 +43,7 @@
             <v-icon start>mdi-file-document-outline</v-icon>
             Documentos
           </v-tab>
+          <v-tab value="historial" prepend-icon="mdi-history">Historial de cuenta</v-tab>
         </v-tabs>
       </div>
 
@@ -58,7 +59,32 @@
         <v-window-item value="documentos">
           <CuentaDocumentos :venta="Venta" />
         </v-window-item>
+        <v-window-item value="historial">
+          <v-card variant="outlined" rounded="xl" class="pa-4">
+            <h2 class="text-h6 mb-3">Historial de cuenta</h2>
+            <v-progress-linear v-if="historial?.loading" indeterminate />
+            <v-alert v-else-if="historial?.error" variant="tonal" type="error">No se pudo consultar el historial.</v-alert>
+            <v-table v-else-if="historial?.data?.length" density="comfortable">
+              <thead><tr><th>Recibo / fecha</th><th>Abono</th><th>Capital</th><th>Interés</th><th>Mora</th><th>Saldo anterior</th><th>Nuevo saldo</th></tr></thead>
+              <tbody>
+                <tr v-for="r in historial.data" :key="r.codigo">
+                  <td><strong>{{ r.codigo }}</strong><br>{{ r.fecha?.slice(0, 10) }}</td>
+                  <td>{{ moneda.format(r.total) }}</td><td>{{ moneda.format(r.total_capital) }}</td>
+                  <td>{{ moneda.format(r.total_interes) }}</td><td>{{ moneda.format(r.total_mora) }}</td>
+                  <td>{{ moneda.format(r.saldo_anterior) }}</td><td>{{ moneda.format(r.saldo_nuevo) }}</td>
+                </tr>
+              </tbody>
+            </v-table>
+            <p v-else>Esta cuenta no tiene movimientos registrados en recibos.</p>
+          </v-card>
+        </v-window-item>
       </v-window>
+      <v-bottom-navigation v-if="compacto" v-model="tab" :mandatory="true" color="primary" class="cuenta-bottom">
+        <v-btn value="resumen"><v-icon>mdi-view-dashboard-outline</v-icon><span>Resumen</span></v-btn>
+        <v-btn value="pagos"><v-icon>mdi-calendar-check</v-icon><span>Pagos</span></v-btn>
+        <v-btn value="documentos"><v-icon>mdi-file-document-outline</v-icon><span>Documentos</span></v-btn>
+        <v-btn value="historial"><v-icon>mdi-history</v-icon><span>Historial</span></v-btn>
+      </v-bottom-navigation>
     </template>
 
     <v-alert
@@ -74,8 +100,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watchEffect } from "vue";
+import { computed, ref, watch, watchEffect } from "vue";
 import { useRoute } from "vue-router";
+import { useDisplay } from "vuetify";
 import { useTabsStore } from "~/store/tabs.store";
 import { useTilkPestanasStore } from "~/store/tilk.store";
 
@@ -88,10 +115,17 @@ const route = useRoute();
 const tabs = useTabsStore();
 const tilk = useTilkPestanasStore();
 
-const tab = ref("resumen");
-
-
-const tabId = computed(() => tabs.activeId);
+const compacto = useDisplay().mdAndDown;
+const tabId = ref(String(tabs.activeId || ""));
+const seccionLocal = ref('resumen');
+const cuentaTab = computed(() => tabs.tabs.find(t => t.id === tabId.value));
+const tab = computed({
+  get: () => cuentaTab.value?.params?.seccionCuenta || seccionLocal.value,
+  set: (valor: string) => {
+    seccionLocal.value = valor;
+    if (cuentaTab.value) cuentaTab.value.params = { ...cuentaTab.value.params, seccionCuenta: valor };
+  },
+});
 
 const ventaCod = computed(() => String(route.params.venta ?? ""));
 
@@ -104,6 +138,16 @@ const st = computed(() =>
 );
 
 const Venta = computed(() => st.value?.data?.venta ?? null);
+const datosHistorial = computed(() => ({ slug: Venta.value?.slug || ventaCod.value }));
+const historial = computed(() => tabId.value && datosHistorial.value.slug
+  ? tilk.getState(tabId.value, "venta_historial", datosHistorial.value) : null);
+const moneda = new Intl.NumberFormat("es-HN", { style: "currency", currency: "HNL" });
+
+watch([tab, datosHistorial, () => tabs.activeId], ([seccion, datos, activa]) => {
+  if (tabId.value && activa === tabId.value && seccion === "historial" && datos.slug) {
+    void tilk.fetchData(tabId.value, "venta_historial", datos);
+  }
+}, { immediate: true });
 
 watchEffect(() => {
   if (!tabId.value) return;
@@ -115,7 +159,7 @@ watchEffect(() => {
 watchEffect(() => {
   if (!Venta.value) return;
 
-  const title = `Venta ${Venta.value.cod ?? ventaCod.value}`;
+  const title = `Cuenta ${Venta.value.cod ?? ventaCod.value}`;
   tabs.updateTitle(tabId.value, title);
 });
 </script>
@@ -143,6 +187,8 @@ watchEffect(() => {
 .content-window {
   padding: 18px;
 }
+.cuenta-bottom :deep(.v-btn) { min-width: 0; padding-inline: 5px; }
+@media (max-width: 1279px) { .cuenta-page { padding-bottom: 64px; } }
 
 @media (max-width: 700px) {
   .content-window {

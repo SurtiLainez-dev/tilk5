@@ -101,6 +101,13 @@ export const useTilkPestanasStore = defineStore("tilk_p_s", {
                     inventario: () => useInventarioStore().getInventario(),
                     inventario_precio_articulo: (p) => useInventarioStore().getPrecioArticulo(p.id),
                     venta_id: (p:{id:string, token:string}) => VentasService().getVenta(p.id, p.token),
+                    venta_historial: async ({ slug }) => {
+                        const { $api2 } = useNuxtApp();
+                        const { data } = await $api2.get<{ data: { recibos: TilkRegistrys['venta_historial']['response'] } }>(
+                            'cuentas/' + encodeURIComponent(slug) + '/recibos',
+                        );
+                        return data.data.recibos;
+                    },
                     venta_nueva_from_sdc_and_perfil: (p:{id_cliente:string, id_sdc:string, token:string}) => SdcV2Service().cargarSdcToVenta(p.id_cliente, p.id_sdc, p.token)
                 };
                 st.data = await handlers[key](payload as any);

@@ -103,9 +103,10 @@ function money(value: number) {
 
 <style scoped>
 .cuenta-hero {
-  background: linear-gradient(135deg, #0b4c8c, #155a9c);
+  background: linear-gradient(125deg, #103452, #135a75);
   color: white;
-  padding: 28px;
+  padding: clamp(16px, 3vw, 28px);
+  border-radius: 20px 20px 0 0;
 }
 
 .hero-top {
@@ -126,7 +127,7 @@ function money(value: number) {
 
 h1 {
   margin: 6px 0 0;
-  font-size: clamp(24px, 4vw, 42px);
+  font-size: clamp(22px, 3vw, 34px);
   line-height: 1.05;
   font-weight: 950;
 }
@@ -167,7 +168,7 @@ p span {
 
 .hero-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 12px;
 }
 
@@ -189,10 +190,11 @@ p span {
 
 .metric strong {
   display: block;
-  font-size: clamp(17px, 2vw, 24px);
+  font-size: clamp(15px, 1.6vw, 20px);
   font-weight: 950;
   line-height: 1.1;
-  word-break: break-word;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .metric.danger strong {

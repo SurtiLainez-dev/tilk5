@@ -231,7 +231,7 @@ function date(value: string) {
   align-items: center;
   gap: 10px;
   font-size: 18px;
-  font-weight: 950;
+  font-weight: 750;
   color: #26313d;
 }
 
@@ -242,7 +242,7 @@ function date(value: string) {
 
 .info-row {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: minmax(100px, 38%) minmax(0, 1fr);
   gap: 12px;
   padding: 14px 18px;
   border-bottom: 1px solid #f0f2f5;
@@ -250,7 +250,7 @@ function date(value: string) {
 
 .info-row span {
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 650;
   color: #667586;
 }
 
@@ -277,14 +277,16 @@ function date(value: string) {
 .money-grid span {
   display: block;
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 650;
   color: #667586;
   margin-bottom: 8px;
 }
 
 .money-grid strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   font-size: 18px;
-  font-weight: 950;
+  font-weight: 750;
   color: #26313d;
 }
 
@@ -293,7 +295,7 @@ function date(value: string) {
   padding: 5px 10px;
   border-radius: 999px;
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 650;
 }
 
 .mini-status.ok {
@@ -331,7 +333,7 @@ function date(value: string) {
 .item-card h3 {
   margin: 0;
   font-size: 16px;
-  font-weight: 950;
+  font-weight: 750;
 }
 
 .item-card p {

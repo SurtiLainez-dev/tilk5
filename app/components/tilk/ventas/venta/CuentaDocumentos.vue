@@ -7,7 +7,7 @@
           <p>{{ recibos.length }} recibos aplicados a la cuenta</p>
         </div>
       </div>
-      <pre>{{props.venta.reccibos}}</pre>
+      <v-alert v-if="error" type="error" variant="tonal" class="ma-3">{{ error }}</v-alert>
 
       <div v-if="recibos.length" class="recibos-list">
         <button
@@ -53,6 +53,7 @@
           </v-toolbar-title>
 
           <v-spacer />
+          <v-btn prepend-icon="mdi-printer" @click="imprimir">Imprimir</v-btn>
 
           <v-btn icon @click="cerrarViewer">
             <v-icon>mdi-close</v-icon>
@@ -84,79 +85,49 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import { useNuxtApp } from "#app";
-import { useUiStore } from "@/store/ui";
-
-const props = defineProps<{
-  venta: any;
-}>();
-
-const { $api } = useNuxtApp();
-const ui = useUiStore();
-
-const loading = ref(false);
-const dialogViewer = ref(false);
-const urlSelected = ref<string | null>(null);
-const selectedRecibo = ref<any | null>(null);
-
-const recibos = computed(() => props.venta?.recibos ?? []);
-
-const usuarioId = computed(() => {
-  return ui?.user?.id || ui?.usuario?.id || "";
-});
-
-function money(value: number) {
-  return Number(value || 0).toLocaleString("es-HN", {
-    style: "currency",
-    currency: "HNL",
-  });
-}
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+const props = defineProps<{ venta: any }>()
+const { $api2 } = useNuxtApp()
+const recibos = computed(() => props.venta?.recibos ?? [])
+const dialogViewer = ref(false)
+const loading = ref(false)
+const urlSelected = ref<string | null>(null)
+const selectedRecibo = ref<any>(null)
+const visor = ref<HTMLIFrameElement>()
+const error = ref('')
+let activo = true
+const money = (value: number) => Number(value || 0).toLocaleString('es-HN', { style: 'currency', currency: 'HNL' })
 
 async function abrirRecibo(recibo: any) {
-  if (!recibo?.codigo) return;
-
-  loading.value = true;
-
-  const usuario = localStorage.getItem("usuario")
+  if (!recibo?.codigo || loading.value) return
+  loading.value = true
+  error.value = ''
   try {
-    const res: any = await $api.post("solicitar_clave_doucmento");
-
-    const clave = res?.data?.clave || res?.clave;
-
-    if (!clave) return;
-
-    const tipo = Number(recibo.file || recibo.tipo || 1);
-
-    let path = "";
-
-    if (!tipo || tipo === 1) {
-      path = `/documentos/cajas/recibos/usuario=${usuario}/recibo=${recibo.codigo}/${clave}`;
-    } else if (tipo === 2) {
-      path = `/documentos/cajas/recibo_dxc/usuario=${usuario}/recibo=${recibo.codigo}/${clave}`;
-    }
-
-    const baseURL =
-        $api.defaults?.baseURL ||
-        $api.defaults?.baseUrl ||
-        "";
-
-    urlSelected.value = `${baseURL}${path}`;
-    selectedRecibo.value = recibo;
-
-    dialogViewer.value = true;
-  } catch (error) {
-    console.error(error);
-  } finally {
-    loading.value = false;
-  }
+    const { data } = await $api2.get<Blob>('documentos/recibo/' + encodeURIComponent(recibo.codigo) + '/pdf', {
+      responseType: 'blob', timeout: 60000,
+    })
+    if (!activo) return
+    if (!data.type.includes('application/pdf')) throw new Error('Documento inválido')
+    urlSelected.value = URL.createObjectURL(data)
+    selectedRecibo.value = recibo
+    dialogViewer.value = true
+  } catch {
+    if (activo) error.value = 'No se pudo cargar el recibo desde la API de documentos.'
+  } finally { loading.value = false }
 }
 
-function cerrarViewer() {
-  dialogViewer.value = false;
-  selectedRecibo.value = null;
-  urlSelected.value = null;
+function imprimir() {
+  visor.value?.contentWindow?.focus()
+  visor.value?.contentWindow?.print()
 }
+function limpiar() {
+  if (urlSelected.value) URL.revokeObjectURL(urlSelected.value)
+  urlSelected.value = null
+  selectedRecibo.value = null
+}
+function cerrarViewer() { dialogViewer.value = false }
+watch(dialogViewer, visible => { if (!visible) limpiar() })
+onBeforeUnmount(() => { activo = false; limpiar() })
 </script>
 
 <style scoped>

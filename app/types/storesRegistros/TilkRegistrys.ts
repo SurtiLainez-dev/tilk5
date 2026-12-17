@@ -53,6 +53,14 @@ export type TilkRegistrys = {
         payload:{id:string, token:string},
         response: VentaResponse
     },
+    venta_historial: {
+        payload: { slug: string },
+        response: Array<{
+            codigo: string; fecha: string; observacion: string | null;
+            total: number; total_capital: number; total_interes: number; total_mora: number;
+            saldo_anterior: number; saldo_nuevo: number;
+        }>
+    },
     venta_nueva_from_sdc_and_perfil:{
         payload:{id_cliente:string, id_sdc:string, token: string},
         response: SdcResponse
