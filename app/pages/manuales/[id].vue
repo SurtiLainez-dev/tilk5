@@ -4,6 +4,7 @@ import { useUiStore } from '~/store/ui'
 
 definePageMeta({
   name: 'tk-manual-lectura',
+  path: '/apps/tk/manuales/:id',
   layout: false,
   validate: route => typeof route.params.id === 'string' && /^[1-9]\d{0,19}$/.test(route.params.id),
 })
