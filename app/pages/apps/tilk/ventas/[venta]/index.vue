@@ -65,12 +65,12 @@
             <v-progress-linear v-if="historial?.loading" indeterminate />
             <v-alert v-else-if="historial?.error" variant="tonal" type="error">No se pudo consultar el historial.</v-alert>
             <v-table v-else-if="historial?.data?.length" density="comfortable">
-              <thead><tr><th>Recibo / fecha</th><th>Abono</th><th>Capital</th><th>Interés</th><th>Mora</th><th>Saldo anterior</th><th>Nuevo saldo</th></tr></thead>
+              <thead><tr><th>Recibo / fecha</th><th>Abono</th><th>Mora</th><th>Saldo anterior</th><th>Nuevo saldo</th></tr></thead>
               <tbody>
                 <tr v-for="r in historial.data" :key="r.codigo">
                   <td><strong>{{ r.codigo }}</strong><br>{{ r.fecha?.slice(0, 10) }}</td>
-                  <td>{{ moneda.format(r.total) }}</td><td>{{ moneda.format(r.total_capital) }}</td>
-                  <td>{{ moneda.format(r.total_interes) }}</td><td>{{ moneda.format(r.total_mora) }}</td>
+                  <td>{{ moneda.format(r.total) }}</td>
+                  <td>{{ moneda.format(r.total_mora) }}</td>
                   <td>{{ moneda.format(r.saldo_anterior) }}</td><td>{{ moneda.format(r.saldo_nuevo) }}</td>
                 </tr>
               </tbody>
