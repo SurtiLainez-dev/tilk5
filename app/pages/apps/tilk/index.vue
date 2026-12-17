@@ -11,6 +11,24 @@
     </div>
 
     <v-row dense>
+      <v-col cols="12" sm="6" md="4">
+        <v-card class="module-card" elevation="0">
+          <button class="module-content w-100 text-left" type="button" :aria-expanded="openMenu === 'gestiones'" @click="toggleMenu('gestiones')">
+            <div class="module-icon"><v-icon size="32">mdi-clipboard-text-outline</v-icon></div>
+            <div class="module-text"><h3>Gestiones</h3><p>Documentos de posventa</p></div>
+            <v-icon class="arrow-icon">{{ openMenu === 'gestiones' ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+          </button>
+          <v-expand-transition>
+            <div v-if="openMenu === 'gestiones'" class="submenu-list">
+              <button @click="goTo('/apps/tilk/gestiones/permisos-sin-placa')">
+                <v-icon>mdi-motorbike</v-icon>
+                <span>Imprimir permiso para circular sin placa</span>
+              </button>
+            </div>
+          </v-expand-transition>
+        </v-card>
+      </v-col>
+
       <!-- PERFILES -->
       <v-col cols="12" sm="6" md="4" lg="4">
         <v-card
