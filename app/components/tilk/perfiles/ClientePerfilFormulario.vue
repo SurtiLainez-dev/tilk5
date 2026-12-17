@@ -39,14 +39,6 @@ const grupos: { title: string; campos: Campo[] }[] = [
     { key: 'otros_ingresos', label: 'Descripción de otros ingresos' },
     { key: 'total_otros_ingresos', label: 'Total de otros ingresos (L)', type: 'decimal' },
   ] },
-  { title: 'Datos complementarios', campos: [
-    { key: 'porcentaje_datos', label: 'Porcentaje de datos', type: 'decimal' },
-    { key: 'detalles', label: 'Detalles históricos', type: 'json' },
-    { key: 'archivos', label: 'Archivos históricos', type: 'json' },
-    { key: 'telefonos', label: 'Teléfonos históricos', type: 'json' },
-    { key: 'direcciones', label: 'Direcciones históricas', type: 'json' },
-    { key: 'notas', label: 'Notas', type: 'json' },
-  ] },
 ]
 const form = ref<Record<string, Valor>>({})
 const original = ref<Record<string, Valor>>({})
@@ -66,14 +58,7 @@ async function cargar() {
     for (const campo of grupos.flatMap(grupo => grupo.campos)) {
       const valor = data[campo.key]
       if (valor == null) form.value[campo.key] = null
-      else if (campo.type === 'json') {
-        try {
-          const json = typeof valor === 'string' ? JSON.parse(valor) : valor
-          form.value[campo.key] = JSON.stringify(json, null, 2)
-        } catch {
-          form.value[campo.key] = String(valor)
-        }
-      } else if (campo.options && typeof campo.options[0]?.value === 'number') {
+      else if (campo.options && typeof campo.options[0]?.value === 'number') {
         form.value[campo.key] = Number(valor)
       } else {
         form.value[campo.key] = String(valor)
@@ -118,8 +103,6 @@ onMounted(cargar)
             <v-select v-if="campo.options" :id="'perfil-' + campo.key" v-model="form[campo.key]"
               :items="campo.options" :clearable="!['tipo_vivienda', 'contrato_laboral'].includes(campo.key)"
               variant="outlined" density="comfortable" hide-details />
-            <v-textarea v-else-if="campo.type === 'json'" :id="'perfil-' + campo.key" v-model="form[campo.key]"
-              rows="2" variant="outlined" density="comfortable" placeholder="JSON" hide-details />
             <v-text-field v-else :id="'perfil-' + campo.key" v-model="form[campo.key]"
               :type="['decimal', 'entero'].includes(campo.type ?? '') ? 'number' : (campo.type ?? 'text')"
               :step="campo.type === 'entero' ? '1' : campo.type === 'decimal' ? 'any' : undefined"
