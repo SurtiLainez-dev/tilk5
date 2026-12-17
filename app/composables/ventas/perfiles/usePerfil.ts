@@ -3,7 +3,6 @@ import { useTabsStore } from "@/store/tabs.store";
 import {useUiStore} from "@/store/ui";
 import type {ClienteType, DireccionClienteType} from "@/types/api/cliente/ClienteType";
 import type {PerfilEditFieldRequest, TelefonoEditRequest} from "@/types/request/PerfilesRequest";
-import type {DataEditFieldPerfil} from "@/types/response/ventas/ClientesReponse";
 import {useTilkPestanasStore} from "@/store/tilk.store";
 import type {EditDireccionClienteRequest} from "@apptypes/request/DireccionesRequest";
 import {DireccionesRountes} from "@apptypes/routes/direcciones";
@@ -11,7 +10,7 @@ import type {TelefonoClienteType, TokenDireccionesType} from "@apptypes/api/clie
 import type {newFilePerfilRequest, newRegistroPerfilequest} from "@apptypes/request/PerfilesRequest";
 
 export function usePerfil() {
-    const { $api } = useNuxtApp()
+    const { $api, $api2 } = useNuxtApp()
     const loadPost = ref(false);
     const tabsStore = useTabsStore();
     const useUi     = useUiStore();
@@ -21,19 +20,17 @@ export function usePerfil() {
     const formTelefono = ref<TelefonoClienteType>({});
     const pinesActivos = ref<TokenDireccionesType[]>([])
     const saveMigrateInfoCliente = async (clienteId: number, tabId: string)=>{
-        const url = VentasRoutes.clientes_migracion_info;
         loadPost.value = true;
 
         try {
-            // @ts-ignore
-            const { data } = await $api.post(url, {
+            await $api2.post('clientes/perfil/migrar', {
                 id: clienteId,
             });
 
+            await tilk.fetchData(tabId, "perfiles_id", { id: clienteId }, { force: true });
             useUi.notify("Se ha migrado exitosamente la info del cliente", "success")
-            tabsStore.closeTab(tabId);
         } catch (error: any) {
-            useUi.notify("Hubo un error al migrar la informacion del cliente", "error")
+            useUi.notify(error?.response?.data?.message || "Hubo un error al migrar la informacion del cliente", "error")
         } finally {
             loadPost.value = false;
         }
@@ -66,6 +63,7 @@ export function usePerfil() {
         formEditPerfil.value.sexo             = cliente.sexo;
         formEditPerfil.value.nacionalidad     = cliente.nacionalidad;
         formEditPerfil.value.salario          = cliente.salario
+        formEditPerfil.value.rating           = cliente.rating
         formEditPerfil.value.empresa_trabaja  = cliente.empresa_trabaja;
         formEditPerfil.value.is_trabaja       = cliente.is_trabaja;
         formEditPerfil.value.is_casa          = cliente.is_casa;
@@ -84,7 +82,6 @@ export function usePerfil() {
         formEditPerfil.value.tiempo_laborando     = cliente.tiempo_laborando;
     }
     const onEditfieldPerfil = async ({cliente_id, field, value}:PerfilEditFieldRequest, tabId: string) =>{
-        const url = VentasRoutes.cliente_edit_field;
         loadPost.value = true;
         const payload: PerfilEditFieldRequest = {
             cliente_id,
@@ -92,12 +89,11 @@ export function usePerfil() {
             value,
         }
         try {
-            // @ts-ignore
-            const { data } = await $api.post<DataEditFieldPerfil>(url,payload)
+            await $api2.post('clientes/perfil/campo', payload)
             await tilk.fetchData(tabId, "perfiles_id", { id: cliente_id }, { force: true });
             useUi.notify("Se ha actualizado exitosamente el campo "+field, "success")
-        }catch (e){
-            useUi.notify("Hubo un error al actualizar el campo "+field, "error")
+        }catch (e: any){
+            useUi.notify(e?.response?.data?.message || "Hubo un error al actualizar el campo "+field, "error")
         }finally {
             loadPost.value = false
         }
