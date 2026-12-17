@@ -66,7 +66,9 @@
               <div class="ticket-form-grid">
                 <v-autocomplete v-if="modo === 'asignar'" v-model="responsable" label="Responsable" :items="responsables"
                   item-title="nombre" item-value="id" variant="outlined" density="compact" />
-                <v-autocomplete v-if="seleccion.puede_asignar" v-model="auditor" label="Auditor" :items="auditores"
+                <v-text-field v-if="autoauditoria" :model-value="'Mi usuario'" label="Auditor"
+                  variant="outlined" density="compact" readonly />
+                <v-autocomplete v-else-if="seleccion.puede_asignar" v-model="auditor" label="Auditor" :items="auditores"
                   item-title="nombre" item-value="id" variant="outlined" density="compact" />
                 <v-select v-model="categoria" label="Categoría" :items="catalogos.categorias" item-title="nombre" item-value="id" variant="outlined" density="compact" />
                 <v-select v-model="prioridad" label="Prioridad" :items="catalogos.prioridades" item-title="nombre" item-value="id" variant="outlined" density="compact" />
@@ -143,6 +145,7 @@ interface DetalleTicket extends Ticket {
   fecha_inicio: string | null
   usuario_id: string
   puede_asignar: boolean
+  autoauditoria_al_tomar: boolean
   puede_tomar: boolean
   puede_entregar: boolean
   puede_auditar: boolean
@@ -186,9 +189,10 @@ let refresco: ReturnType<typeof setInterval> | undefined
 
 const responsableElegido = computed(() => modo.value === 'asignar' ? responsable.value : seleccion.value?.usuario_id)
 const responsables = computed(() => catalogos.value.participantes.filter(item => item.id !== seleccion.value?.usuario_id))
+const autoauditoria = computed(() => modo.value === 'tomar' && Boolean(seleccion.value?.autoauditoria_al_tomar))
 const auditores = computed(() => catalogos.value.participantes.filter(item => item.id !== responsableElegido.value))
 const asignacionValida = computed(() => !!(categoria.value && prioridad.value && etiquetas.value.length
-  && responsableElegido.value && (!seleccion.value?.puede_asignar || (auditor.value && auditor.value !== responsableElegido.value))))
+  && responsableElegido.value && (!seleccion.value?.puede_asignar || autoauditoria.value || (auditor.value && auditor.value !== responsableElegido.value))))
 const tareaDocumentos = computed(() => ({ id: Number(seleccion.value?.id), attachments: documentos.value }))
 
 function estado(ticket: Ticket) {
@@ -322,7 +326,7 @@ async function guardar(accion: 'tomar' | 'entregar' | 'aprobar' | 'devolver') {
     if (accion === 'tomar') {
       await $api2.post(base + '/' + ticket.id + '/tomar', {
         categoria: categoria.value, prioridad: prioridad.value, etiquetas: etiquetas.value,
-        ...(ticket.puede_asignar ? { responsable_id: responsableElegido.value, auditor_id: auditor.value } : {}),
+        ...(ticket.puede_asignar ? { responsable_id: responsableElegido.value, auditor_id: autoauditoria.value ? responsableElegido.value : auditor.value } : {}),
       })
     } else {
       await $api2.post(base + '/' + ticket.id + '/decision', { accion, comentario: comentario.value })
