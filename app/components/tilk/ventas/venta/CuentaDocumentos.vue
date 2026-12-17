@@ -53,7 +53,7 @@
           </v-toolbar-title>
 
           <v-spacer />
-          <v-btn prepend-icon="mdi-printer" @click="imprimir">Imprimir</v-btn>
+          <v-btn prepend-icon="mdi-printer" :disabled="!listo" @click="imprimir">Imprimir</v-btn>
 
           <v-btn icon @click="cerrarViewer">
             <v-icon>mdi-close</v-icon>
@@ -63,6 +63,9 @@
         <v-card-text class="pa-0 viewer-body">
           <iframe
               v-if="urlSelected"
+              ref="visor"
+              title="Vista previa del recibo"
+              @load="listo = true"
               :src="urlSelected"
               class="viewer-frame"
           />
@@ -95,6 +98,7 @@ const urlSelected = ref<string | null>(null)
 const selectedRecibo = ref<any>(null)
 const visor = ref<HTMLIFrameElement>()
 const error = ref('')
+const listo = ref(false)
 let activo = true
 const money = (value: number) => Number(value || 0).toLocaleString('es-HN', { style: 'currency', currency: 'HNL' })
 
@@ -124,6 +128,7 @@ function limpiar() {
   if (urlSelected.value) URL.revokeObjectURL(urlSelected.value)
   urlSelected.value = null
   selectedRecibo.value = null
+  listo.value = false
 }
 function cerrarViewer() { dialogViewer.value = false }
 watch(dialogViewer, visible => { if (!visible) limpiar() })
