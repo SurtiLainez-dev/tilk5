@@ -73,6 +73,7 @@ definePageMeta({
 })
 
 const ui = useUiStore()
+const route = useRoute()
 
 const { login } = useLoginAuthUser()
 
@@ -112,7 +113,7 @@ const onLogin = async () => {
         'success'
     )
 
-    const manual = useRoute().query.manual
+    const manual = route.query.manual
     const destino = typeof manual === 'string' && /^[1-9]\d{0,19}$/.test(manual)
       ? '/apps/tk/manuales/' + manual
       : '/inicio'
