@@ -319,261 +319,34 @@
         </v-row>
       </v-card-text>
 
-      <v-card-text v-else class="d-flex align-center justify-center">
-        <v-card flat width="85%">
-          <v-form ref="formRef">
-            <v-row dense>
-              <v-col cols="12" md="4">
-                <v-text-field
-                    v-model="formEditPerfil.nombres"
-                    label="Nombres"
-                    variant="outlined"
-                    density="compact"
-                >
-                  <template #append-inner>
-                    <v-btn icon size="small" variant="text" color="green" @click="editfield('nombres')">
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-text-field>
-              </v-col>
-
-              <v-col cols="12" md="4">
-                <v-text-field
-                    v-model="formEditPerfil.apellidos"
-                    label="Apellidos"
-                    variant="outlined"
-                    density="compact"
-                >
-                  <template #append-inner>
-                    <v-btn icon size="small" variant="text" color="green" @click="editfield('apellidos')">
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-text-field>
-              </v-col>
-
-              <v-col cols="12" md="4">
-                <v-text-field
-                    v-model="formEditPerfil.identidad"
-                    label="Identidad"
-                    variant="outlined"
-                    density="compact"
-                    disabled
-                />
-              </v-col>
-
-              <v-col cols="12" md="4">
-                <v-text-field
-                    v-model="formEditPerfil.email"
-                    label="Correo electrónico"
-                    type="email"
-                    variant="outlined"
-                    density="compact"
-                >
-                  <template #append-inner>
-                    <v-btn icon size="small" variant="text" color="green" @click="editfield('email')">
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-text-field>
-              </v-col>
-
-              <v-col cols="12" md="4">
-                <v-text-field
-                    v-model="formEditPerfil.rtn"
-                    label="RTN"
-                    variant="outlined"
-                    density="compact"
-                >
-                  <template #append-inner>
-                    <v-btn icon size="small" variant="text" color="green" @click="editfield('rtn')">
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-text-field>
-              </v-col>
-
-              <v-col cols="12" md="4">
-                <v-text-field
-                    v-model="formEditPerfil.fecha_nacimiento"
-                    label="Fecha de nacimiento"
-                    type="date"
-                    variant="outlined"
-                    density="compact"
-                    clearable
-                >
-                  <template #append-inner>
-                    <v-btn icon size="small" variant="text" color="green" @click="editfield('fecha_nacimiento')">
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-text-field>
-              </v-col>
-
-              <v-col cols="12" md="4">
-                <v-select
-                    v-model="formEditPerfil.sexo"
-                    label="Sexo"
-                    variant="outlined"
-                    density="compact"
-                    :items="[
-                    { title: 'Masculino', value: 1 },
-                    { title: 'Femenino', value: 2 },
-                    { title: 'Empresa', value: 3 },
-                  ]"
-                    item-title="title"
-                    item-value="value"
-                >
-                  <template #append-inner>
-                    <v-btn icon size="small" variant="text" color="green" @click="editfield('sexo')">
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-select>
-              </v-col>
-
-              <v-col cols="12" md="4">
-                <v-text-field
-                    v-model="formEditPerfil.nacionalidad"
-                    label="Nacionalidad"
-                    variant="outlined"
-                    density="compact"
-                >
-                  <template #append-inner>
-                    <v-btn icon size="small" variant="text" color="green" @click="editfield('nacionalidad')">
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-text-field>
-              </v-col>
-
-              <v-col cols="12" md="4">
-                <v-text-field
-                    v-model="formEditPerfil.salario"
-                    label="Salario"
-                    type="number"
-                    variant="outlined"
-                    density="compact"
-                    prefix="L"
-                >
-                  <template #append-inner>
-                    <v-btn icon size="small" variant="text" color="green" @click="editfield('salario')">
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-text-field>
-              </v-col>
-
-              <v-col cols="12" md="4">
-                <v-text-field
-                    v-model="formEditPerfil.empresa_trabaja"
-                    label="Empresa donde trabaja"
-                    variant="outlined"
-                    density="compact"
-                >
-                  <template #append-inner>
-                    <v-btn icon size="small" variant="text" color="green" @click="editfield('empresa_trabaja')">
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-text-field>
-              </v-col>
-
-              <v-col cols="12" md="4">
-                <v-select
-                    v-model="formEditPerfil.is_trabaja"
-                    label="Trabaja"
-                    variant="outlined"
-                    density="compact"
-                    :items="[
-                    { title: 'Sí', value: 1 },
-                    { title: 'No', value: 0 },
-                  ]"
-                    item-title="title"
-                    item-value="value"
-                >
-                  <template #append-inner>
-                    <v-btn icon size="small" variant="text" color="green" @click="editfield('is_trabaja')">
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-select>
-              </v-col>
-
-              <v-col cols="12" md="4">
-                <v-select
-                    v-model="formEditPerfil.is_casa"
-                    label="Tiene casa"
-                    variant="outlined"
-                    density="compact"
-                    :items="[
-                    { title: 'Sí', value: 1 },
-                    { title: 'No', value: 0 },
-                  ]"
-                    item-title="title"
-                    item-value="value"
-                >
-                  <template #append-inner>
-                    <v-btn icon size="small" variant="text" color="green" @click="editfield('is_casa')">
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-select>
-              </v-col>
-
-              <v-col cols="12" md="4">
-                <v-text-field
-                    v-model="formEditPerfil.rating"
-                    label="Rating"
-                    type="number"
-                    variant="outlined"
-                    density="compact"
-                    min="0"
-                    max="5"
-                    step="0.5"
-                >
-                  <template #append-inner>
-                    <v-btn icon size="small" variant="text" color="green" @click="editfield('rating')">
-                      <v-icon>mdi-arrow-right</v-icon>
-                    </v-btn>
-                  </template>
-                </v-text-field>
-              </v-col>
-            </v-row>
-          </v-form>
-        </v-card>
+      <v-card-text v-else>
+        <ClientePerfilFormulario v-if="cliente?.id" :cliente-id="cliente.id" @guardado="despuesDeGuardar" />
       </v-card-text>
     </v-card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h, onMounted, ref } from "vue";
+import { computed, defineComponent, h, ref } from "vue";
 import { ClienteType } from "@/types/api/cliente/ClienteType";
 import { usePerfil } from "@/composables/ventas/perfiles/usePerfil";
 import { useTabsStore } from "@/store/tabs.store";
+import ClientePerfilFormulario from "./ClientePerfilFormulario.vue";
 import { fmtMoney } from "@/helpers/formatters";
 
 const props = defineProps<{
   cliente: ClienteType | null;
 }>();
 
-defineEmits<{
+const emit = defineEmits<{
   (e: "crear-precalificacion"): void;
+  (e: "perfil-guardado"): void;
 }>();
 
 const tabs = useTabsStore();
 const vista = ref(1);
 
-const {
-  formEditPerfil,
-  saveMigrateInfoCliente,
-  formatFormEditPerfil,
-  onEditfieldPerfil,
-} = usePerfil();
-
-const form = formEditPerfil;
+const { saveMigrateInfoCliente } = usePerfil();
 
 const fullName = computed(() => {
   const n = props.cliente?.nombres ?? "";
@@ -625,20 +398,9 @@ const startMigrateClienteInfo = async () => {
   await saveMigrateInfoCliente(props.cliente.id, tabId);
 };
 
-const editfield = async (field: string) => {
-  if (!props.cliente?.id) return;
-
-  const value = (form.value as any)[field];
-  const tabId = tabs.activeId;
-
-  await onEditfieldPerfil(
-      {
-        cliente_id: props.cliente.id,
-        field,
-        value,
-      },
-      tabId
-  );
+const despuesDeGuardar = () => {
+  vista.value = 1;
+  emit("perfil-guardado");
 };
 
 function sexoLabel(sexo: any) {
@@ -657,10 +419,6 @@ function initials(n?: string | null, a?: string | null) {
   const i2 = y ? y[0].toUpperCase() : "";
   return i1 + i2 || "—";
 }
-
-onMounted(() => {
-  formatFormEditPerfil(props.cliente);
-});
 
 const KeyVal = defineComponent({
   name: "KeyVal",
