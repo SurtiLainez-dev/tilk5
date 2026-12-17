@@ -87,11 +87,12 @@
             <h3>Todavía no hay mensajes</h3>
           </div>
           <article v-for="mensaje in mensajes" :key="mensaje.id" :data-mensaje="mensaje.id"
-            class="chat-mensaje" :class="{ propio: mensaje.autor_id === yo }">
-            <blockquote v-if="mensaje.respuesta_id" class="chat-cita">
+            class="chat-mensaje" tabindex="-1" :class="{ propio: mensaje.autor_id === yo, 'chat-destacado': destacado === mensaje.id }">
+            <button v-if="mensaje.respuesta_id" type="button" class="chat-cita chat-cita-enlace"
+              aria-label="Ir al mensaje original" :disabled="buscandoCita" @click="irAlMensaje(mensaje.respuesta_id)">
               <strong>{{ autorCita(mensaje.respuesta_autor_id, 'Tú') }}</strong>
               <span>{{ mensaje.respuesta_texto || 'Foto adjunta' }}</span>
-            </blockquote>
+            </button>
             <button v-if="mensaje.imagen" type="button" class="chat-foto-abrir"
               aria-label="Ampliar foto adjunta" @click="abrirVisor(mensaje.id)">
               <img :src="mensaje.imagen" class="chat-foto" alt="Foto adjunta" loading="lazy" />
@@ -360,6 +361,43 @@ async function cargarMensajes(chat: string, antes?: string, bajar = false) {
   }
 }
 
+const destacado = ref<string | null>(null)
+const buscandoCita = ref(false)
+let quitarDestacado: ReturnType<typeof setTimeout> | undefined
+
+async function irAlMensaje(id: string) {
+  const chat = actual.value?.id
+  if (!chat || buscandoCita.value) return
+  buscandoCita.value = true
+  try {
+    while (consultasHistorial.has(chat) && actual.value?.id === chat && abierto.value) {
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    while (actual.value?.id === chat && abierto.value && !mensajes.value.some(m => m.id === id) && masMensajes.value) {
+      const primero = mensajes.value[0]?.id
+      if (!primero || BigInt(primero) <= BigInt(id)) break
+      await cargarMensajes(chat, primero)
+      if (mensajes.value[0]?.id === primero) break
+    }
+    if (actual.value?.id !== chat || !abierto.value) return
+    await nextTick()
+    const original = historial.value?.querySelector<HTMLElement>('[data-mensaje="' + CSS.escape(id) + '"]')
+    if (!original) {
+      error.value = 'No se encontró el mensaje original en el historial.'
+      return
+    }
+    destacado.value = id
+    clearTimeout(quitarDestacado)
+    quitarDestacado = setTimeout(() => { destacado.value = null }, 2200)
+    original.focus({ preventScroll: true })
+    original.scrollIntoView({ block: 'center', behavior: 'auto' })
+  } catch {
+    if (actual.value?.id === chat) error.value = 'No se pudo cargar el mensaje original. Intenta de nuevo.'
+  } finally {
+    buscandoCita.value = false
+  }
+}
+
 async function cargarAnteriores() {
   if (!actual.value || !mensajes.value[0] || refrescando) return
   refrescando = true
@@ -541,6 +579,7 @@ onMounted(() => {
   window.addEventListener('focus', actualizarChat)
 })
 onBeforeUnmount(() => {
+  clearTimeout(quitarDestacado)
   quitarFoto()
   for (const envio of pendientesEnvio.values()) if (envio.foto) URL.revokeObjectURL(envio.foto.url)
   document.removeEventListener('visibilitychange', actualizarChat)
@@ -715,6 +754,9 @@ onBeforeUnmount(() => {
   padding: 5px 8px;
   margin: 0 0 6px;
 }
+.chat-cita-enlace { display: block; width: 100%; text-align: start; cursor: pointer; }
+.chat-cita-enlace:hover, .chat-cita-enlace:focus-visible { background: #16868c25; }
+.chat-destacado { outline: 2px solid #087981; outline-offset: 3px; }
 .chat-cita strong, .chat-cita span { display: block; }
 .chat-cita strong { font-size: .74rem; color: #09595c; }
 .chat-cita span { font-size: .79rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

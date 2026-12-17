@@ -127,6 +127,7 @@
 
             <v-col cols="12">
               <v-text-field
+                  v-if="!guardarTicket"
                   v-model="form.nombre"
                   label="Nombre"
                   variant="outlined"
@@ -220,7 +221,8 @@ import {useUiStore} from "~/store/ui";
 import {useGoInOrNew} from "~/composables/useGoInOrNew";
 
 const props = defineProps<{
-  task: TKTaskType
+  task: Pick<TKTaskType, "id" | "attachments">
+  guardarTicket?: (archivo: File, detalle: string | null) => Promise<void>
 }>()
 
 const {solicitarTokenDocumento, leerDocumentoS3} = useUiStore();
@@ -229,7 +231,7 @@ const {saveAttachment} = TKAttachmentService()
 const loading = ref(false)
 const saving = ref(false)
 const dialogCreate = ref(false)
-const urlSelected = ref(null)
+const urlSelected = ref<string | null>(null)
 const dialogViewer = ref(false)
 const selectedDocument = ref<TKTaskAttachemntsType | null>(null)
 const documentos = ref<TKTaskAttachemntsType[]>([])
@@ -238,7 +240,7 @@ const { goInOrNew } = useGoInOrNew();
 
 const taskId = computed(() => props.task?.id)
 
-const acceptedFiles = [
+const formatosTarea = [
   ".pdf",
   ".doc",
   ".docx",
@@ -249,6 +251,7 @@ const acceptedFiles = [
   ".png",
   ".webp"
 ].join(",")
+const acceptedFiles = computed(() => props.guardarTicket ? ".pdf,.jpg,.jpeg,.png,.webp" : formatosTarea)
 
 const form = reactive<{
   file: File | null
@@ -304,6 +307,20 @@ const submitDocument = async () => {
   if (!validateForm()) return
   if (!taskId.value) return
 
+  if (props.guardarTicket && form.file) {
+    saving.value = true
+    try {
+      await props.guardarTicket(form.file, form.detalle)
+      dialogCreate.value = false
+      resetForm()
+    } catch {
+      errors.file = ["No se pudo guardar el archivo. Verifica el formato y el límite de 10 MB."]
+    } finally {
+      saving.value = false
+    }
+    return
+  }
+
   dialogCreate.value = false;
   const payload = {
     task_id: props.task.id,
@@ -350,7 +367,7 @@ const handleOpenDocument = async (doc: TKTaskAttachemntsType) => {
     return
   }
 
-  urlSelected.value = await leerDocumentoS3(doc.ruta)
+  urlSelected.value = props.guardarTicket ? (doc.url ?? null) : await leerDocumentoS3(doc.ruta)
   selectedDocument.value = doc
   dialogViewer.value = true
 }
