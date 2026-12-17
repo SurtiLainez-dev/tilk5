@@ -58,7 +58,7 @@ async function imprimir(moto: Motocicleta) {
   ventana.opener = null
   imprimiendo.value = moto.id
   try {
-    const { data } = await $api2.get<Blob>(endpoint + '/' + moto.id + '/pdf', { responseType: 'blob', timeout: 60000 })
+    const { data } = await $api2.post<Blob>(endpoint + '/' + moto.id + '/pdf', {}, { responseType: 'blob', timeout: 60000 })
     const url = URL.createObjectURL(data)
     ventana.location.replace(url)
     window.setTimeout(() => URL.revokeObjectURL(url), 120000)
