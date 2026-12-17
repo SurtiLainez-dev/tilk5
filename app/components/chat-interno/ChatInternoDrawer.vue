@@ -88,6 +88,10 @@
           </div>
           <article v-for="mensaje in mensajes" :key="mensaje.id" :data-mensaje="mensaje.id"
             class="chat-mensaje" :class="{ propio: mensaje.autor_id === yo }">
+            <blockquote v-if="mensaje.respuesta_id" class="chat-cita">
+              <strong>{{ autorCita(mensaje.respuesta_autor_id, 'Tú') }}</strong>
+              <span>{{ mensaje.respuesta_texto || 'Foto adjunta' }}</span>
+            </blockquote>
             <button v-if="mensaje.imagen" type="button" class="chat-foto-abrir"
               aria-label="Ampliar foto adjunta" @click="abrirVisor(mensaje.id)">
               <img :src="mensaje.imagen" class="chat-foto" alt="Foto adjunta" loading="lazy" />
@@ -95,6 +99,10 @@
             </button>
             <div v-if="mensaje.contenido">{{ mensaje.contenido }}</div>
             <div class="chat-message-meta">
+              <button type="button" class="chat-responder" aria-label="Responder mensaje" title="Responder"
+                @click="prepararRespuesta(mensaje)">
+                <v-icon icon="mdi-reply" size="17" />
+              </button>
               <time v-if="mensaje.created_at" :datetime="mensaje.created_at">{{ horaMensaje.format(new Date(mensaje.created_at)) }}</time>
               <span v-if="mensaje.autor_id === yo" class="chat-receipt" :class="{ 'chat-receipt-read': mensaje.leido_at }">
                 <v-icon :icon="mensaje.recibido_at ? 'mdi-check-all' : 'mdi-check'" size="15" />
@@ -103,6 +111,10 @@
             </div>
           </article>
           <article v-if="envioVisible" class="chat-mensaje propio chat-mensaje-pendiente" :aria-busy="enviando">
+            <blockquote v-if="envioVisible.cita" class="chat-cita">
+              <strong>{{ autorCita(envioVisible.cita.autor_id, 'Tú') }}</strong>
+              <span>{{ envioVisible.cita.contenido || 'Foto adjunta' }}</span>
+            </blockquote>
             <img v-if="envioVisible.foto" :src="envioVisible.foto.url" class="chat-foto" alt="Foto pendiente de envío" />
             <div v-if="envioVisible.texto">{{ envioVisible.texto }}</div>
             <div class="chat-message-meta" role="status">
@@ -113,13 +125,20 @@
             </div>
           </article>
         </div>
+        <div v-if="cita" class="chat-respuesta-previa">
+          <blockquote class="chat-cita">
+            <strong>Respondiendo a {{ autorCita(cita.autor_id) }}</strong>
+            <span>{{ cita.contenido || 'Foto adjunta' }}</span>
+          </blockquote>
+          <v-btn icon="mdi-close" variant="text" size="small" aria-label="Cancelar respuesta" @click="cita = null" />
+        </div>
         <div v-if="foto" class="chat-foto-previa">
           <img :src="foto.url" alt="Vista previa de la foto" />
           <span>Foto lista para enviar</span>
           <v-btn icon="mdi-close" variant="text" size="small" aria-label="Quitar foto" @click="quitarFoto" />
         </div>
         <form class="chat-compositor" @submit.prevent="enviar()" @paste="pegarFoto">
-          <v-textarea v-model="borrador" aria-label="Mensaje" placeholder="Escribe un mensaje…" auto-grow rows="1"
+          <v-textarea ref="compositor" v-model="borrador" aria-label="Mensaje" placeholder="Escribe un mensaje…" auto-grow rows="1"
             max-rows="5" maxlength="4000" density="comfortable" variant="outlined" hide-details :readonly="enviando" />
           <v-btn type="submit" icon="mdi-send" aria-label="Enviar mensaje" title="Enviar mensaje" class="chat-primary"
             :loading="enviando" :disabled="enviando || !!envioVisible || (!borrador.trim() && !foto)" />
@@ -150,7 +169,7 @@ import { useAuthStore } from '~/store/auth.store'
 
 interface Persona { id: string; nombre: string; nombre_completo?: string | null }
 interface Conversacion extends Persona { ultimo?: string; ultimo_id?: string | null; pendientes?: number | string }
-interface Mensaje { id: string; autor_id: string; contenido: string | null; created_at: string; recibido_at: string | null; leido_at: string | null; imagen?: string | null }
+interface Mensaje { id: string; autor_id: string; contenido: string | null; created_at: string; recibido_at: string | null; leido_at: string | null; imagen?: string | null; respuesta_id?: string | null; respuesta_autor_id?: string | null; respuesta_texto?: string | null }
 interface Foto { archivo: File; url: string }
 
 const { $api2 } = useNuxtApp()
@@ -198,7 +217,21 @@ const masMensajes = ref(false)
 const historiales = new Map<string, { mensajes: Mensaje[]; anteriores: boolean; consultado: number }>()
 const consultasHistorial = new Set<string>()
 const foto = shallowRef<Foto>()
-const pendientesEnvio = reactive(new Map<string, { texto: string; uuid: string; fecha: string; foto?: Foto }>())
+const cita = ref<Pick<Mensaje, 'id' | 'autor_id' | 'contenido'> | null>(null)
+const compositor = ref<{ focus: () => void } | null>(null)
+watch(() => actual.value?.id, () => { cita.value = null })
+
+function autorCita(autor?: string | null, propio = 'ti') {
+  return autor === yo.value ? propio : actual.value?.nombre || 'Participante'
+}
+
+async function prepararRespuesta(mensaje: Mensaje) {
+  cita.value = { id: mensaje.id, autor_id: mensaje.autor_id, contenido: mensaje.contenido?.slice(0, 160) ?? null }
+  await nextTick()
+  compositor.value?.focus()
+}
+
+const pendientesEnvio = reactive(new Map<string, { texto: string; uuid: string; fecha: string; foto?: Foto; cita?: NonNullable<typeof cita.value> }>())
 const envioVisible = computed(() => actual.value ? pendientesEnvio.get(actual.value.id) : undefined)
 const historialCargado = ref(false)
 let refrescando = false
@@ -431,25 +464,27 @@ async function enviar(reintentar = false) {
   const texto = borrador.value.trim()
   if (!chat || enviando.value) return
   if (!reintentar && (envioVisible.value || (!texto && !foto.value))) return
-  const envio = reintentar ? envioVisible.value : { texto, uuid: crypto.randomUUID(), fecha: new Date().toISOString(), foto: foto.value }
+  const envio = reintentar ? envioVisible.value : { texto, uuid: crypto.randomUUID(), fecha: new Date().toISOString(), foto: foto.value, cita: cita.value ?? undefined }
   if (!envio) return
   pendientesEnvio.set(chat.id, envio)
   enviando.value = true
   if (!reintentar) {
     borrador.value = ''
     foto.value = undefined
+    cita.value = null
   }
   error.value = ''
   await nextTick()
   if (historial.value) historial.value.scrollTop = historial.value.scrollHeight
   try {
     const cuerpo = {
-      contenido: envio.texto, envio_uuid: envio.uuid,
+      contenido: envio.texto, envio_uuid: envio.uuid, respuesta_id: envio.cita?.id,
     }
     const formulario = envio.foto ? new FormData() : undefined
     if (formulario && envio.foto) {
       formulario.append('contenido', cuerpo.contenido)
       formulario.append('envio_uuid', cuerpo.envio_uuid)
+      if (cuerpo.respuesta_id) formulario.append('respuesta_id', cuerpo.respuesta_id)
       formulario.append('imagen', envio.foto.archivo)
     }
     const { data } = await $api2.post<{ id: string; imagen?: string }>('/chat-interno/conversaciones/' + chat.id + '/mensajes',
@@ -458,7 +493,8 @@ async function enviar(reintentar = false) {
     const lista = actual.value?.id === chat.id ? mensajes.value : guardado?.mensajes ?? []
     const id = String(data.id)
     if (!lista.some(m => m.id === id)) {
-      lista.push({ id, autor_id: yo.value, contenido: envio.texto, created_at: envio.fecha, recibido_at: null, leido_at: null, imagen: data.imagen })
+      lista.push({ id, autor_id: yo.value, contenido: envio.texto, created_at: envio.fecha, recibido_at: null, leido_at: null, imagen: data.imagen,
+        respuesta_id: envio.cita?.id, respuesta_autor_id: envio.cita?.autor_id, respuesta_texto: envio.cita?.contenido })
       lista.sort((a, b) => BigInt(a.id) < BigInt(b.id) ? -1 : 1)
     }
     const fila = conversaciones.value.find(item => item.id === chat.id)
@@ -672,6 +708,20 @@ onBeforeUnmount(() => {
   font-size: .92rem;
 }
 .chat-mensaje.propio { align-self: flex-end; border-color: #c4e3ec; border-radius: 14px 4px 14px 14px; background: #def3f8; }
+.chat-cita {
+  border-inline-start: 3px solid #16868c;
+  border-radius: 6px;
+  background: #154f6c10;
+  padding: 5px 8px;
+  margin: 0 0 6px;
+}
+.chat-cita strong, .chat-cita span { display: block; }
+.chat-cita strong { font-size: .74rem; color: #09595c; }
+.chat-cita span { font-size: .79rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-respuesta-previa { display: flex; align-items: center; padding: 6px 12px 0; gap: 8px; }
+.chat-respuesta-previa .chat-cita { flex: 1; min-width: 0; }
+.chat-responder { display: inline-grid; place-items: center; min-width: 25px; min-height: 25px; color: inherit; border-radius: 5px; }
+.chat-responder:hover, .chat-responder:focus-visible { background: #154f6c18; }
 .chat-message-meta { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 3px 8px; margin-top: 3px; color: var(--chat-muted); font-size: .72rem; }
 .chat-receipt { display: inline-flex; align-items: center; gap: 3px; }
 .chat-receipt-read { color: #07546d; font-weight: 750; }

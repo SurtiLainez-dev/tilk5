@@ -4,8 +4,11 @@
       <h2 class="text-subtitle-1 font-weight-bold">Tickets de soporte</h2>
       <v-btn icon="mdi-refresh" variant="text" size="small" aria-label="Actualizar tickets" :loading="cargando" @click="cargar" />
     </div>
+    <p v-if="veCola && !esAgente" class="text-caption mb-3">
+      Puedes consultar los tickets sin asignar. Solo un agente activo con auditor asignado puede tomarlos.
+    </p>
     <v-alert v-if="error && !seleccion" type="error" density="compact" variant="tonal">{{ error }}</v-alert>
-    <p v-else-if="!tickets.length && !cargando" class="text-body-2">No tienes tickets en esta bandeja.</p>
+    <p v-else-if="!tickets.length && !cargando" class="text-body-2">{{ veCola ? 'No hay tickets en esta bandeja.' : 'Aquí aparecen los tickets que creaste, los que te asignaron y los que debes auditar.' }}</p>
     <v-list v-else density="compact" class="lista-tickets">
       <v-list-item v-for="ticket in tickets" :key="ticket.id" :title="ticket.titulo"
           :subtitle="estado(ticket)" prepend-icon="mdi-ticket-confirmation-outline"
@@ -72,6 +75,8 @@ interface DetalleTicket extends Ticket {
 interface Opcion { id: string; nombre: string }
 const { $api2 } = useNuxtApp()
 const tickets = ref<Ticket[]>([])
+const esAgente = ref(false)
+const veCola = ref(false)
 const seleccion = ref<DetalleTicket | null>(null)
 const catalogos = ref<{ categorias: Opcion[]; prioridades: Opcion[]; etiquetas: Opcion[] }>({
   categorias: [], prioridades: [], etiquetas: [],
@@ -101,8 +106,11 @@ async function cargar() {
   if (cargando.value) return
   cargando.value = true
   try {
-    const { data } = await $api2.get<{ tickets: Ticket[] }>('tk/tickets')
+    const { data } = await $api2.get<{ tickets: Ticket[]; es_agente: boolean; ve_cola_soporte?: boolean }>('tk/tickets')
     tickets.value = data.tickets
+    esAgente.value = data.es_agente
+    veCola.value = data.ve_cola_soporte ?? data.es_agente
+    if (!seleccion.value) error.value = ''
   } catch {
     error.value = 'No se pudo actualizar la bandeja de tickets.'
   } finally {
