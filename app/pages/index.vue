@@ -112,7 +112,11 @@ const onLogin = async () => {
         'success'
     )
 
-    await navigateTo('/inicio', {
+    const manual = useRoute().query.manual
+    const destino = typeof manual === 'string' && /^[1-9]\d{0,19}$/.test(manual)
+      ? '/apps/tk/manuales/' + manual
+      : '/inicio'
+    await navigateTo(destino, {
       replace: true
     })
   } catch (e: any) {

@@ -19,6 +19,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
     const inicio = Date.now()
     const path = to.path
+    const destinoLogin = /^\/apps\/tk\/manuales\/[1-9]\d{0,19}$/.test(path)
+        ? { path: '/', query: { manual: path.split('/').at(-1) } }
+        : '/'
 
     if (
         path === '/surtilainez' ||
@@ -64,7 +67,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
         )
 
         session.clearSession()
-        return navigateTo('/', { replace: true })
+        return navigateTo(destinoLogin, { replace: true })
     }
 
     if (!token) {
@@ -73,7 +76,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
         )
 
         session.clearSession()
-        return navigateTo('/', { replace: true })
+        return navigateTo(destinoLogin, { replace: true })
     }
 
     // Si ya están cargados los datos del usuario,
@@ -182,7 +185,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
         session.clearSession()
 
-        return navigateTo('/', { replace: true })
+        return navigateTo(destinoLogin, { replace: true })
     }
 })
 

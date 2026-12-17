@@ -1,6 +1,6 @@
 <template>
   <section class="tk-contenido">
-    <header class="tk-barra">
+    <header v-if="!manualId" class="tk-barra">
       <h3>{{ esForo ? 'Comunicados del equipo' : 'Manuales de trabajo' }}</h3>
       <v-btn v-if="esAdmin" prepend-icon="mdi-plus" color="primary" @click="iniciarPublicacion()">
         {{ esForo ? 'Nuevo comunicado' : 'Nuevo manual' }}
@@ -9,9 +9,17 @@
     <v-alert v-if="error && !editando" type="error" variant="tonal" class="my-3">{{ error }}</v-alert>
     <v-progress-linear v-if="cargando" indeterminate />
     <template v-if="detalle">
-      <v-btn variant="text" prepend-icon="mdi-arrow-left" @click="volver">Volver</v-btn>
+      <v-btn v-if="manualId" variant="text" prepend-icon="mdi-arrow-left" to="/apps/tk?contenido=MANUAL">Volver a manuales</v-btn>
+      <v-btn v-else variant="text" prepend-icon="mdi-arrow-left" @click="volver">Volver</v-btn>
       <div class="tk-barra">
-        <h2>{{ detalle.titulo }}</h2>
+        <h1 v-if="manualId" class="text-h4 font-weight-bold">{{ detalle.titulo }}</h1>
+        <h2 v-else>{{ detalle.titulo }}</h2>
+        <div v-if="!esForo" class="d-flex flex-wrap ga-2">
+          <v-btn v-if="!manualId" variant="text" prepend-icon="mdi-open-in-new" :to="enlaceManual">
+            Abrir en página completa
+          </v-btn>
+          <v-btn variant="tonal" prepend-icon="mdi-link-variant" @click="copiarEnlace">Copiar enlace</v-btn>
+        </div>
         <v-btn v-if="esAdmin && detalle.puede_ampliar" variant="tonal" prepend-icon="mdi-plus"
             @click="iniciarPublicacion(detalle.id)">Añadir páginas</v-btn>
       </div>
@@ -58,7 +66,7 @@
         </form>
       </section>
     </template>
-    <template v-else>
+    <template v-else-if="!manualId">
       <form v-if="!esForo" class="tk-busqueda" @submit.prevent="buscarManuales">
         <v-text-field v-model="busqueda" label="Buscar manual por título" maxlength="160"
             density="comfortable" variant="outlined" hide-details />
@@ -122,6 +130,7 @@
 <script setup lang="ts">
 import TkEditor from './TkEditor.vue'
 import TkSelectorAudiencia from './TkSelectorAudiencia.vue'
+import { useUiStore } from '~/store/ui'
 
 interface Persona { id: string; nombre: string }
 interface Archivo { id: string; nombre: string; mime: string }
@@ -131,13 +140,23 @@ interface Respuesta { id: string; autor: string | null; mensaje: string; archivo
 interface Detalle extends Entrada { contenido: string; paginas: Pagina[]; respuestas: Respuesta[]; puede_ampliar?: boolean }
 interface Borrador { clave: number; titulo: string; cuerpo: string; diapositiva: boolean; archivos: Archivo[] }
 
-const props = defineProps<{ tipo: 'FORO' | 'MANUAL'; esAdmin?: boolean; solicitudCreacion?: number }>()
+const props = defineProps<{ tipo: 'FORO' | 'MANUAL'; esAdmin?: boolean; solicitudCreacion?: number; manualId?: string }>()
 const { $api2 } = useNuxtApp()
 const actual = useRoute()
 const esForo = computed(() => props.tipo === 'FORO')
 const ruta = computed(() => 'tk/contenido/' + props.tipo)
 const entradas = ref<Entrada[]>([])
 const detalle = ref<Detalle | null>(null)
+const enlaceManual = computed(() => '/apps/tk/manuales/' + encodeURIComponent(detalle.value?.id ?? ''))
+const ui = useUiStore()
+async function copiarEnlace() {
+  try {
+    await navigator.clipboard.writeText(new URL(enlaceManual.value, window.location.origin).href)
+    ui.notify('Enlace del manual copiado.', 'success')
+  } catch {
+    ui.notify('No se pudo copiar. Puedes copiar el enlace desde la barra de direcciones de la página completa.', 'error')
+  }
+}
 const error = ref('')
 const titulo = ref('')
 const busqueda = ref('')
@@ -391,11 +410,12 @@ async function descargar(archivo: Archivo) {
 }
 
 onMounted(() => {
-  if (actual.query.contenido === props.tipo && typeof actual.query.publicacion === 'string') void abrir(actual.query.publicacion)
+  if (props.manualId) void abrir(props.manualId)
+  else if (actual.query.contenido === props.tipo && typeof actual.query.publicacion === 'string') void abrir(actual.query.publicacion)
   else void cargar()
 })
 watch(() => actual.query.publicacion, id => {
-  if (actual.query.contenido === props.tipo && typeof id === 'string') void abrir(id)
+  if (!props.manualId && actual.query.contenido === props.tipo && typeof id === 'string') void abrir(id)
 })
 onBeforeUnmount(() => { version++ })
 const emit = defineEmits<{ (event: "creacion-abierta"): void }>()
