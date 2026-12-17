@@ -1,5 +1,5 @@
 <template>
-  <section class="tk-contenido">
+  <section class="tk-contenido" :class="{ 'tk-lector': manualId }">
     <header v-if="!manualId" class="tk-barra">
       <h3>{{ esForo ? 'Comunicados del equipo' : 'Manuales de trabajo' }}</h3>
       <v-btn v-if="esAdmin" prepend-icon="mdi-plus" color="primary" @click="iniciarPublicacion()">
@@ -434,6 +434,15 @@ watch(() => props.solicitudCreacion, (solicitud) => {
 .tk-html { overflow-wrap: anywhere; }
 .tk-html :deep(:is(ol,ul)) { padding-left: 1.5rem; }
 .tk-html :deep(img), .tk-respuesta img { display: block; max-width: 100%; max-height: 440px; }
+.tk-lector .tk-pagina {
+  padding: clamp(1rem, 4vw, 3rem);
+  margin-block: 1.25rem;
+  border-radius: 18px;
+  background: rgb(var(--v-theme-surface));
+}
+.tk-lector .tk-pagina > h3 { margin-bottom: 1rem; font-size: clamp(1.2rem, 2vw, 1.6rem); }
+.tk-lector .tk-html { line-height: 1.75; }
+.tk-lector .tk-html :deep(img) { max-height: none; height: auto; margin-block: 1rem; border-radius: 8px; }
 .tk-texto { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tk-comentarios { margin-top: 1.5rem; }
 .tk-busqueda { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: 1rem 0; max-width: 42rem; }
