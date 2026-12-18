@@ -196,6 +196,21 @@
       </v-col>
 
 
+      <v-col cols="12" sm="6" md="4" lg="4">
+        <v-card class="module-card" elevation="0">
+          <v-btn block variant="plain" class="text-none" @click="toggleMenu('ordenes-entrada')"
+            :aria-expanded="openMenu === 'ordenes-entrada'" prepend-icon="mdi-package-down" append-icon="mdi-chevron-down">
+            Órdenes de Entradas
+          </v-btn>
+          <v-expand-transition>
+            <v-list v-if="openMenu === 'ordenes-entrada'" density="compact">
+              <v-list-item title="Crear orden" prepend-icon="mdi-plus" @click="abrirOrdenes(true)" />
+              <v-list-item title="Ver órdenes de la sucursal" prepend-icon="mdi-format-list-bulleted" @click="abrirOrdenes(false)" />
+            </v-list>
+          </v-expand-transition>
+        </v-card>
+      </v-col>
+
       <!-- INVENTARIO -->
       <v-col cols="12" sm="6" md="4" lg="4">
         <v-card
@@ -236,6 +251,16 @@ function toggleMenu(menu: string) {
 
 function goTo(path: string) {
   router.push(path);
+}
+
+function abrirOrdenes(nueva: boolean) {
+  void goInOrNew(null, {
+    appKey: "tilk",
+    path: nueva ? "/apps/tilk/ordenes-entrada/nueva" : "/apps/tilk/ordenes-entrada",
+    title: nueva ? "Crear orden de entrada" : "Órdenes de la sucursal",
+    icon: "mdi-package-down",
+    forceNew: true,
+  });
 }
 
 function abrirInventario(event: MouseEvent) {

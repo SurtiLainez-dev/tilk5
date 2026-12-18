@@ -1,7 +1,7 @@
 <template>
   <div class="cuenta-page">
     <v-alert
-        v-if="st?.loading"
+        v-if="!Venta && st?.loading"
         type="info"
         variant="tonal"
         density="comfortable"
@@ -11,7 +11,7 @@
     </v-alert>
 
     <v-alert
-        v-else-if="st?.error"
+        v-else-if="!Venta && st?.error"
         type="error"
         variant="tonal"
         density="comfortable"
@@ -62,8 +62,8 @@
         <v-window-item value="historial">
           <v-card variant="outlined" rounded="xl" class="pa-4">
             <h2 class="text-h6 mb-3">Historial de cuenta</h2>
-            <v-progress-linear v-if="historial?.loading" indeterminate />
-            <v-alert v-else-if="historial?.error" variant="tonal" type="error">No se pudo consultar el historial.</v-alert>
+            <v-progress-linear v-if="historial?.loading && historial.data == null" indeterminate />
+            <v-alert v-else-if="historial?.error && historial.data == null" variant="tonal" type="error">No se pudo consultar el historial.</v-alert>
             <v-table v-else-if="historial?.data?.length" density="comfortable">
               <thead><tr><th>Recibo / fecha</th><th>Abono</th><th>Mora</th><th>Saldo anterior</th><th>Nuevo saldo</th></tr></thead>
               <tbody>
@@ -145,16 +145,14 @@ const moneda = new Intl.NumberFormat("es-HN", { style: "currency", currency: "HN
 
 watch([tab, datosHistorial, () => tabs.activeId], ([seccion, datos, activa]) => {
   if (tabId.value && activa === tabId.value && seccion === "historial" && datos.slug) {
-    void tilk.fetchData(tabId.value, "venta_historial", datos);
+    void tilk.fetchData(tabId.value, "venta_historial", datos, { ttlMs: 0 });
   }
 }, { immediate: true });
 
-watchEffect(() => {
-  if (!tabId.value) return;
-  if (!ventaCod.value) return;
-
-  tilk.fetchData(tabId.value, "venta_id", payload.value);
-});
+watch([() => tabs.activeId, ventaCod], ([activa, codigo]) => {
+  if (!tabId.value || activa !== tabId.value || !codigo) return;
+  void tilk.fetchData(tabId.value, "venta_id", { id: codigo }, { ttlMs: 0 });
+}, { immediate: true });
 
 watchEffect(() => {
   if (!Venta.value) return;
