@@ -23,7 +23,7 @@
           </div>
           <v-row dense>
             <v-col cols="12" sm="6"><v-text-field v-model.number="linea.cantidad" type="number" min="1" step="1" label="Cantidad" :disabled="ocupado" /></v-col>
-            <v-col cols="12" sm="6"><v-select v-model="linea.estado" :items="estados" label="Estado del artículo" :disabled="ocupado" /></v-col>
+            <v-col cols="12" sm="6"><v-text-field model-value="Nuevo" label="Estado del artículo" readonly /></v-col>
           </v-row>
           <v-select v-if="linea.compuestos.length" v-model="linea.incluidos" :items="linea.compuestos"
             item-title="nombre" item-value="id" label="Componentes recibidos" multiple chips :disabled="ocupado" />
@@ -38,7 +38,7 @@
 <script setup lang="ts">
 const { $api } = useNuxtApp()
 type Articulo = { articulo: number; etiqueta: string; is_compuesto: boolean | number; is_motocicleta: boolean | number }
-type Linea = Articulo & { cantidad: number; estado: number; compuestos: {id: number; nombre: string}[]; incluidos: number[] }
+type Linea = Articulo & { cantidad: number; compuestos: {id: number; nombre: string}[]; incluidos: number[] }
 const { consultarSucursal } = useSucursalOrdenEntrada()
 const sucursal = ref<Awaited<ReturnType<typeof consultarSucursal>>>(null)
 const errorSucursal = ref('')
@@ -54,7 +54,7 @@ const articulos = ref<Articulo[]>([])
 const articulo = ref<Articulo>()
 const observacion = ref('')
 const lineas = ref<Linea[]>([])
-const estados = [{ title: 'Nuevo', value: 1 }, { title: 'Reingreso', value: 3 }]
+
 const ocupado = computed(() => inicio.value || guardando.value || agregando.value)
 const valido = computed(() => sucursal.value && proveedor.value && lineas.value.length &&
   lineas.value.every(f => Number.isSafeInteger(f.cantidad) && f.cantidad > 0 &&
@@ -112,7 +112,7 @@ async function agregar() {
       compuestos = data.compuestos.map((c: any) => ({ id: Number(c.id), nombre: c.nombre || c.descripcion || 'Componente ' + c.id }))
       if (!compuestos.length) throw new Error('Sin componentes')
     }
-    lineas.value.push({ ...seleccionado, cantidad: 1, estado: 1, compuestos, incluidos: compuestos.map(c => c.id) })
+    lineas.value.push({ ...seleccionado, cantidad: 1, compuestos, incluidos: compuestos.map(c => c.id) })
     articulo.value = undefined
   } catch {
     error.value = 'No se pudieron cargar los componentes del artículo.'
@@ -138,7 +138,7 @@ async function guardar() {
     const { data } = await $api.post('ordenes_entrada', {
       tipo: 3, sucursal: actual.id, proveedor: proveedor.value, observacion: observacion.value.trim(),
       articulos: lineas.value.map(f => ({
-        articulo: f.articulo, cantidad: f.cantidad, estado: f.estado, isCompuesto: Number(f.is_compuesto) === 1,
+        articulo: f.articulo, cantidad: f.cantidad, estado: 1, isCompuesto: Number(f.is_compuesto) === 1,
         rCompuestos: f.incluidos.map(id => ({ compuesto_id: id, is: true })),
       })),
     }, { timeout: 60000 })

@@ -209,6 +209,14 @@ export const contabilidadMenu: MenuModulo[] = [
             },
 
             {
+                key: 'editar_articulos',
+                title: 'Editar artículos',
+                icon: 'mdi-pencil-outline',
+                path: '/apps/contabilidad/articulos/editar',
+                newTab: true,
+            },
+
+            {
                 key: 'lista_precios',
                 title: 'Imprimir Lista de Precio',
                 tabTitle: 'Lista de Precios',
