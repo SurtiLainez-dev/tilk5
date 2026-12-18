@@ -1,12 +1,14 @@
 <template>
   <v-container style="max-width: 950px">
     <h1 class="text-h5 mb-4">Crear orden de entrada manual</h1>
+    <p v-if="sucursal" class="text-body-2 mb-4">Sucursal: <strong>{{ sucursal.nombre }}</strong></p>
+    <v-alert v-if="errorSucursal" type="warning" variant="tonal" class="mb-4">{{ errorSucursal }}</v-alert>
     <v-alert v-if="error" type="error" variant="tonal" class="mb-4">{{ error }}</v-alert>
     <v-alert v-if="orden" type="success" variant="tonal">Orden registrada. Referencia interna {{ orden }}.</v-alert>
     <v-form v-else @submit.prevent="guardar">
       <v-card variant="outlined" rounded="lg" class="pa-4">
         <v-autocomplete v-model="proveedor" :items="proveedores" item-title="nombre" item-value="id"
-          label="Proveedor" :loading="inicio" :disabled="ocupado || !sucursal" @update:model-value="cargarArticulos" />
+          label="Proveedor" :loading="inicio" :disabled="ocupado || inicio" @update:model-value="cargarArticulos" />
         <v-textarea v-model="observacion" label="Observación" rows="2" auto-grow :disabled="ocupado" />
         <v-autocomplete v-model="articulo" :items="articulos" item-title="etiqueta" item-value="articulo"
           label="Buscar artículo por nombre, código o modelo" return-object clearable
@@ -37,7 +39,9 @@
 const { $api } = useNuxtApp()
 type Articulo = { articulo: number; etiqueta: string; is_compuesto: boolean | number; is_motocicleta: boolean | number }
 type Linea = Articulo & { cantidad: number; estado: number; compuestos: {id: number; nombre: string}[]; incluidos: number[] }
-const sucursal = ref(0)
+const { consultarSucursal } = useSucursalOrdenEntrada()
+const sucursal = ref<Awaited<ReturnType<typeof consultarSucursal>>>(null)
+const errorSucursal = ref('')
 const inicio = ref(true)
 const cargandoArticulos = ref(false)
 const agregando = ref(false)
@@ -56,17 +60,21 @@ const valido = computed(() => sucursal.value && proveedor.value && lineas.value.
   lineas.value.every(f => Number.isSafeInteger(f.cantidad) && f.cantidad > 0 &&
     (Number(f.is_compuesto) !== 1 || f.incluidos.length)))
 
-onMounted(async () => {
-  try {
-    const [{ data: sesion }, { data }] = await Promise.all([$api.post('details'), $api.get('proveedores')])
-    sucursal.value = Number(sesion.success?.sucursal_id)
-    if (!sucursal.value) throw new Error('Sucursal sin asignar')
+onMounted(() => {
+  void consultarSucursal().then(actual => {
+    sucursal.value = actual
+    if (!actual) errorSucursal.value = 'El usuario no tiene una sucursal asignada.'
+  }).catch(() => {
+    errorSucursal.value = 'No se pudo consultar la sucursal asignada.'
+  })
+  void $api.get('proveedores').then(({ data }) => {
+    if (!Array.isArray(data.proveedores)) throw new Error('Respuesta inválida')
     proveedores.value = data.proveedores
-  } catch {
-    error.value = 'No se pudo cargar la sucursal o los proveedores.'
-  } finally {
+  }).catch(() => {
+    error.value = 'No se pudieron cargar los proveedores.'
+  }).finally(() => {
     inicio.value = false
-  }
+  })
 })
 
 async function cargarArticulos(id?: number) {
@@ -118,8 +126,17 @@ async function guardar() {
   guardando.value = true
   error.value = ''
   try {
+    const actual = await consultarSucursal()
+    if (!actual || actual.id !== sucursal.value?.id) {
+      sucursal.value = actual
+      errorSucursal.value = actual
+        ? 'Tu sucursal cambió. Verifica la sucursal indicada antes de registrar.'
+        : 'El usuario no tiene una sucursal asignada.'
+      return
+    }
+    errorSucursal.value = ''
     const { data } = await $api.post('ordenes_entrada', {
-      tipo: 3, sucursal: sucursal.value, proveedor: proveedor.value, observacion: observacion.value.trim(),
+      tipo: 3, sucursal: actual.id, proveedor: proveedor.value, observacion: observacion.value.trim(),
       articulos: lineas.value.map(f => ({
         articulo: f.articulo, cantidad: f.cantidad, estado: f.estado, isCompuesto: Number(f.is_compuesto) === 1,
         rCompuestos: f.incluidos.map(id => ({ compuesto_id: id, is: true })),

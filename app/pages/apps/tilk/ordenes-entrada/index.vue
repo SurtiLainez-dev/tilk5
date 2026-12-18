@@ -1,6 +1,7 @@
 <template>
   <v-container style="max-width: 1100px">
     <h1 class="text-h5 mb-4">Órdenes de la sucursal</h1>
+    <p v-if="nombreSucursal" class="text-body-2 mb-4">{{ nombreSucursal }}</p>
     <v-progress-linear v-if="cargando" indeterminate />
     <v-alert v-else-if="error" type="error" variant="tonal">No se pudieron consultar las órdenes de la sucursal.</v-alert>
     <v-card v-else variant="outlined" rounded="lg">
@@ -24,6 +25,8 @@
 
 <script setup lang="ts">
 const { $api } = useNuxtApp()
+const { consultarSucursal } = useSucursalOrdenEntrada()
+const nombreSucursal = ref('')
 const cargando = ref(true)
 const error = ref(false)
 const ordenes = ref<any[]>([])
@@ -36,10 +39,10 @@ const columnas = [
 ]
 onMounted(async () => {
   try {
-    const { data: sesion } = await $api.post('details')
-    const sucursal = Number(sesion.success?.sucursal_id)
+    const sucursal = await consultarSucursal()
     if (!sucursal) throw new Error('Sucursal sin asignar')
-    const { data } = await $api.get('orden_entradas/sucursal/' + sucursal)
+    nombreSucursal.value = sucursal.nombre
+    const { data } = await $api.get('orden_entradas/sucursal/' + sucursal.id)
     ordenes.value = [...data.ordenes].sort((a, b) => Number(b.id) - Number(a.id))
   } catch {
     error.value = true
