@@ -198,15 +198,34 @@
 
       <v-col cols="12" sm="6" md="4" lg="4">
         <v-card class="module-card" elevation="0">
-          <v-btn block variant="plain" class="text-none" @click="toggleMenu('ordenes-entrada')"
-            :aria-expanded="openMenu === 'ordenes-entrada'" prepend-icon="mdi-package-down" append-icon="mdi-chevron-down">
-            Órdenes de Entradas
-          </v-btn>
+          <div class="module-content" role="button" tabindex="0"
+            :aria-expanded="openMenu === 'ordenes-entrada'"
+            @click="toggleMenu('ordenes-entrada')"
+            @keydown.enter.prevent="toggleMenu('ordenes-entrada')"
+            @keydown.space.prevent="toggleMenu('ordenes-entrada')">
+            <div class="module-icon">
+              <v-icon size="32">mdi-package-down</v-icon>
+            </div>
+            <div class="module-text">
+              <h3>Órdenes de Entradas</h3>
+              <p>Recepción de artículos por sucursal</p>
+            </div>
+            <v-icon class="arrow-icon">
+              {{ openMenu === 'ordenes-entrada' ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
+            </v-icon>
+          </div>
+
           <v-expand-transition>
-            <v-list v-if="openMenu === 'ordenes-entrada'" density="compact">
-              <v-list-item title="Crear orden" prepend-icon="mdi-plus" @click="abrirOrdenes(true)" />
-              <v-list-item title="Ver órdenes de la sucursal" prepend-icon="mdi-format-list-bulleted" @click="abrirOrdenes(false)" />
-            </v-list>
+            <div v-if="openMenu === 'ordenes-entrada'" class="submenu-list">
+              <button type="button" @click="abrirOrdenes(true)">
+                <v-icon>mdi-plus</v-icon>
+                <span>Crear orden</span>
+              </button>
+              <button type="button" @click="abrirOrdenes(false)">
+                <v-icon>mdi-format-list-bulleted</v-icon>
+                <span>Ver órdenes de la sucursal</span>
+              </button>
+            </div>
           </v-expand-transition>
         </v-card>
       </v-col>
