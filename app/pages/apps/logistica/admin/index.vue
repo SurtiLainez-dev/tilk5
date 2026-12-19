@@ -100,7 +100,7 @@ const vista = ref(tabAdmin?.params?.vistaTraslados ? 'traslados' : 'entregas')
 watch(vista, valor => {
   if (tabAdmin?.params) tabAdmin.params.vistaTraslados = valor === 'traslados'
 })
-import { ref, onMounted } from 'vue'
+import { ref, watch } from 'vue'
 
 import { LogisticaAdminService }
   from '~/services/logistica/logistica_admin.service'
@@ -158,11 +158,9 @@ const {
 |--------------------------------------------------------------------------
 */
 
-onMounted(async () => {
-
-  await index()
-
-})
+watch(vista, async valor => {
+  if (valor === 'entregas') await index()
+}, { immediate: true })
 
 
 /*
